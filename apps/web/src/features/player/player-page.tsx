@@ -32,38 +32,70 @@ export function PlayerPage() {
   const [selection, setSelection] = useState('');
   const [calculator, setCalculator] = useState(false);
   const at = useSearchParams()[0].get('q'); // open on this question, e.g. from Search
-  const { test, questions } = usePlayer();
+  const { test, questions, busy, actionError } = usePlayer();
+  const [questionError, setQuestionError] = useState<string>();
+  const [retry, setRetry] = useState(0);
   const { fontSize, theme, appearance } = useSettings();
   const player = usePlayer.getState();
 
   useEffect(() => {
     setState('loading');
+    let cancelled = false;
     usePlayer
       .getState()
       .open(testId)
-      .then(r => {
-        const i = usePlayer.getState().test?.items.findIndex(it => it.qid === at) ?? -1;
-        if (i >= 0) usePlayer.getState().goTo(i);
-        setState(r);
-      }, setState);
+      .then(
+        r => {
+          if (cancelled) return;
+          const i = usePlayer.getState().test?.items.findIndex(it => it.qid === at) ?? -1;
+          if (i >= 0) usePlayer.getState().goTo(i);
+          setState(r);
+        },
+        error => {
+          if (!cancelled) setState(error);
+        },
+      );
+    return () => {
+      cancelled = true;
+    };
   }, [testId, at]);
 
   // Clock, plus saving when the tab is hidden or closed, and when leaving the player.
   useEffect(() => {
     const { tick, save } = usePlayer.getState();
-    const timer = setInterval(() => tick(1000), 1000);
-    const onHide = () => document.visibilityState === 'hidden' && save();
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') tick(1000);
+    }, 1000);
+    const persist = () => void save().catch(() => {});
+    const onHide = () => document.visibilityState === 'hidden' && persist();
     document.addEventListener('visibilitychange', onHide);
-    window.addEventListener('pagehide', save);
+    window.addEventListener('pagehide', persist);
     return () => {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onHide);
-      window.removeEventListener('pagehide', save);
-      save();
+      window.removeEventListener('pagehide', persist);
+      persist();
     };
   }, []);
 
-  const question = test && questions.get(test.items[test.position].qid);
+  const questionId = test?.id === testId ? test.items[test.position].qid : undefined;
+  const question = questionId ? questions.get(questionId) : undefined;
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Retry reruns the same question request.
+  useEffect(() => {
+    if (state !== 'ok' || !questionId) return;
+    let cancelled = false;
+    setQuestionError(undefined);
+    usePlayer
+      .getState()
+      .loadCurrent(testId, questionId)
+      .catch(error => {
+        if (!cancelled) setQuestionError(error instanceof Error ? error.message : 'Could not load this question.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [testId, questionId, state, retry]);
 
   useHotkeys(
     'a,b,c,d,e,f,g,h,i,j',
@@ -93,7 +125,17 @@ export function PlayerPage() {
     setSelection(html);
     setPanel(kind);
   };
-  const results = () => navigate(`/bank/${bankId}/tests/${testId}`);
+  const results = () => navigate(`/bank/${bankId}/tests/${testId}`, { replace: true });
+  const leave = async (action: 'suspend' | 'end') => {
+    if (usePlayer.getState().busy) return;
+    try {
+      await player[action]();
+      if (action === 'end') results();
+      else navigate(`/bank/${bankId}/tests`, { replace: true });
+    } catch {
+      // The player keeps the test open and exposes the save or grading error.
+    }
+  };
   const item = test.items[test.position];
   const nbme = appearance === 'nbme';
   const chrome: ChromeProps = {
@@ -107,14 +149,20 @@ export function PlayerPage() {
     onNotebook: () => tool('notebook')(selectionHtml()),
     onLabs: () => setPanel('labs'),
     onCalculator: () => setCalculator(v => !v),
-    onSuspend: () => player.suspend().then(() => navigate(`/bank/${bankId}/tests`)),
-    onEnd: () => player.end().then(results),
+    busy,
+    onSuspend: () => void leave('suspend'),
+    onEnd: () => void leave('end'),
     onExit: results,
   };
 
   return (
     <div className={cn('player flex h-dvh flex-col bg-background text-foreground', `theme-${theme}`, nbme && 'player-nbme')}>
       {nbme ? <NbmeTopBar {...chrome} /> : <UWorldTopBar {...chrome} />}
+      {actionError && (
+        <p role="alert" className="border-b px-4 py-2 text-destructive">
+          {actionError}
+        </p>
+      )}
       <div className="relative flex min-h-0 flex-1">
         <Watermark />
         {nbme && <NbmeStatusColumn test={test} />}
@@ -131,7 +179,14 @@ export function PlayerPage() {
               }}
             />
           ) : (
-            <p className="p-10 text-muted-foreground">This question is no longer available in the bank.</p>
+            <div className="p-10 text-muted-foreground">
+              <p role={questionError ? 'alert' : 'status'}>{questionError ?? 'Loading question…'}</p>
+              {questionError && (
+                <button type="button" className="mt-3 text-primary underline" onClick={() => setRetry(i => i + 1)}>
+                  Retry
+                </button>
+              )}
+            </div>
           )}
         </main>
       </div>

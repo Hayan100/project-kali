@@ -75,7 +75,17 @@ export function NbmeTopBar({ test, features, onSettings, onNotes, onLabs, onCalc
   );
 }
 
-export function NbmeBottomBar({ test, features, onSuspend, onEnd, onExit, onFlashcard, onNotebook, onFeedback }: ChromeProps) {
+export function NbmeBottomBar({
+  test,
+  features,
+  busy,
+  onSuspend,
+  onEnd,
+  onExit,
+  onFlashcard,
+  onNotebook,
+  onFeedback,
+}: ChromeProps) {
   const { showTimer, split, set } = useSettings();
   const done = test.status === 'completed';
   return (
@@ -109,9 +119,15 @@ export function NbmeBottomBar({ test, features, onSuspend, onEnd, onExit, onFlas
           <BarButton icon={CircleX} label="Exit" text="below" onClick={onExit} />
         ) : (
           <>
-            <BarButton icon={CirclePause} label="Suspend" text="below" onClick={onSuspend} />
+            <BarButton icon={CirclePause} label="Suspend" text="below" onClick={onSuspend} disabled={busy} />
             <EndBlockDialog test={test} onEnd={onEnd}>
-              <BarButton icon={CircleX} label="End Block" text="below" className="[&_svg]:fill-[#d9342b] [&_svg]:text-white" />
+              <BarButton
+                icon={CircleX}
+                label="Exit"
+                text="below"
+                disabled={busy}
+                className="[&_svg]:fill-[#d9342b] [&_svg]:text-white"
+              />
             </EndBlockDialog>
           </>
         )}

@@ -23,15 +23,15 @@ export function EndBlockDialog({ test, onEnd, children }: { test: TestRecord; on
       <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>End Block</AlertDialogTitle>
+          <AlertDialogTitle>Exit test?</AlertDialogTitle>
           <AlertDialogDescription>
-            {unanswered ? `You have ${unanswered} unanswered question${unanswered > 1 ? 's' : ''}. ` : ''}Are you sure you want to
-            end this block? Unanswered questions count as omitted.
+            {unanswered ? `You have ${unanswered} unanswered question${unanswered > 1 ? 's' : ''}. ` : ''}Ending the test opens
+            the results. Unanswered questions count as omitted.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>No</AlertDialogCancel>
-          <AlertDialogAction onClick={onEnd}>Yes</AlertDialogAction>
+          <AlertDialogCancel>Keep testing</AlertDialogCancel>
+          <AlertDialogAction onClick={onEnd}>End test</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

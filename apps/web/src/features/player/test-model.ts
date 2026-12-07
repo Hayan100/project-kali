@@ -43,13 +43,26 @@ export function submitItem(item: TestItem, correct: Letter): TestItem {
   return { ...item, submitted: true, correct: selected === null ? null : selected === correct, ...(changed && { changed }) };
 }
 
-/** Grades every unanswered item and closes the test. */
+/** Only the time spent answering questions counts toward a test's clock. */
+export function advanceClock(test: TestRecord, ms: number): TestRecord {
+  if (test.status !== 'active' || test.items[test.position]?.submitted) return test;
+  const spent = test.timeLimitMs === null ? ms : Math.max(0, Math.min(ms, test.timeLimitMs - test.elapsedMs));
+  if (!spent) return test;
+  return {
+    ...test,
+    elapsedMs: test.elapsedMs + spent,
+    items: test.items.map((item, i) => (i === test.position ? { ...item, timeMs: item.timeMs + spent } : item)),
+  };
+}
+
+/** Grades all answered questions and closes the test. */
 export function finishTest(test: TestRecord, questions: Map<string, Question>): TestRecord {
   return {
     ...test,
     status: 'completed',
     finishedAt: Date.now(),
     items: test.items.map(i => {
+      if (!i.selected) return { ...i, submitted: true };
       const q = questions.get(i.qid);
       return q ? submitItem(i, q.correct) : i;
     }),

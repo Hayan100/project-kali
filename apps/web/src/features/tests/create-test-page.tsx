@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
+import { Check as CheckIcon } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useBank } from '@/app/bank-shell';
@@ -7,7 +8,7 @@ import { createTest } from '@/features/player/test-model';
 import { type QuestionMeta, useIndex } from '@/lib/content';
 import { db } from '@/lib/db';
 import { cn } from '@/lib/utils';
-import { countBy, inPools, MAX_PER_BLOCK, nextName, POOLS, type Pool, parseIds, pick, questionPools, subjectsOf } from './pools';
+import { countBy, inPools, nextName, POOLS, type Pool, parseIds, pick, questionPools, subjectsOf } from './pools';
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
@@ -21,6 +22,7 @@ function FormTests() {
   const questions = useIndex(bank.id);
   const navigate = useNavigate();
   const [tutor, setTutor] = useState(true);
+  const [timed, setTimed] = useState(false);
   const [starting, setStarting] = useState(false);
   if (!questions) return null;
   const forms = new Map<string, QuestionMeta[]>();
@@ -33,7 +35,7 @@ function FormTests() {
     setStarting(true);
     try {
       const test = {
-        ...createTest({ bankId: bank.id, mode: tutor ? 'tutor' : 'timed', timed: false, questions: form }),
+        ...createTest({ bankId: bank.id, mode: tutor ? 'tutor' : 'timed', timed, questions: form }),
         name,
         pool: name,
       };
@@ -46,7 +48,10 @@ function FormTests() {
   return (
     <div className="mx-auto max-w-6xl rounded-xl border border-[#e7eaec] bg-white text-sm text-[#3c4a57]">
       <Section title="Test mode">
-        <Toggle label="Tutor feedback" checked={tutor} onChange={setTutor} />
+        <div className="flex gap-10">
+          <Toggle label="Tutor" checked={tutor} onChange={setTutor} />
+          <Toggle label="Timed" checked={timed} onChange={setTimed} />
+        </div>
       </Section>
       <Section title="Choose a form">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -87,8 +92,10 @@ function QuestionBankTests() {
   const [subjects, setSubjects] = useState<string[]>([]);
   const [systems, setSystems] = useState<string[]>([]);
   const [topic, setTopic] = useState('');
-  const [count, setCount] = useState(0);
+  const [count, setCount] = useState('');
   const [ids, setIds] = useState('');
+  const [generating, setGenerating] = useState(false);
+  const [error, setError] = useState<string>();
 
   if (!questions || !tests) return null;
 
@@ -103,8 +110,9 @@ function QuestionBankTests() {
   const chosen = selectedTopic ? inSystems.filter(q => q.topic === selectedTopic) : inSystems;
   const parsed = parseIds(ids, questions);
   const available = custom ? parsed.found.length : chosen.length;
-  const max = Math.min(MAX_PER_BLOCK, available);
-  const n = custom ? max : Math.min(count, max);
+  const countValue = Number(count);
+  const validCount = Number.isSafeInteger(countValue) && countValue > 0 && countValue <= available;
+  const n = custom ? available : validCount ? countValue : 0;
 
   const allSubjects = [...new Set(questions.flatMap(subjectsOf))].sort();
   const allSystems = [...new Set(questions.map(q => q.system))].sort();
@@ -116,14 +124,23 @@ function QuestionBankTests() {
   };
 
   const generate = async () => {
-    const picked = custom ? parsed.found.slice(0, MAX_PER_BLOCK) : pick(chosen, n);
+    if (n === 0 || generating) return;
+    setGenerating(true);
+    setError(undefined);
+    const picked = custom ? parsed.found : pick(chosen, n);
     const test = {
       ...createTest({ bankId: bank.id, mode: tutor ? 'tutor' : 'timed', timed, questions: picked }),
       name: nextName(tests),
       pool: custom ? 'Custom' : pools.map(cap).join(', '),
     };
-    await db.tests.add(test);
-    navigate(`/bank/${bank.id}/test/${test.id}`);
+    try {
+      await db.tests.add(test);
+      navigate(`/bank/${bank.id}/test/${test.id}`);
+    } catch {
+      setError('Could not save the test. Try again.');
+    } finally {
+      setGenerating(false);
+    }
   };
 
   return (
@@ -159,7 +176,7 @@ function QuestionBankTests() {
         {custom ? (
           <div>
             <label htmlFor="ids" className="mb-1 block text-[#8d99a6]">
-              Question IDs, separated by commas or spaces (up to {MAX_PER_BLOCK})
+              Question IDs, separated by commas or spaces
             </label>
             <textarea
               id="ids"
@@ -241,26 +258,39 @@ function QuestionBankTests() {
               <input
                 type="number"
                 aria-label="Number of questions"
-                min={0}
-                max={max}
-                value={n}
-                onChange={e => setCount(Math.max(0, Math.min(max, Number(e.target.value) || 0)))}
+                min={1}
+                max={available}
+                value={count}
+                aria-invalid={count !== '' && !validCount}
+                onChange={e => setCount(e.target.value)}
                 className="w-16 rounded border border-[#e5e6e7] bg-[#f3f3f4] px-2 py-1 text-center"
               />
-              Max allowed per block <Badge>{max}</Badge>
+              Available to select <Badge>{available}</Badge>
             </div>
           </Section>
         </>
       )}
 
       <div className="bg-[#f3f3f4] px-5 py-6">
+        {error && (
+          <p role="alert" className="mb-2 text-destructive">
+            {error}
+          </p>
+        )}
+        {!custom && !n && (
+          <p className="mb-2 text-muted-foreground">
+            {available
+              ? `Enter a question count from 1 to ${available}.`
+              : 'Select subjects and systems with available questions.'}
+          </p>
+        )}
         <button
           type="button"
-          disabled={!n}
+          disabled={!n || generating}
           onClick={generate}
           className="rounded bg-primary px-5 py-2 text-xs font-semibold uppercase text-white hover:bg-primary/90 disabled:opacity-40"
         >
-          Generate Test
+          {generating ? 'Creating test…' : 'Generate Test'}
         </button>
       </div>
     </div>
@@ -325,13 +355,20 @@ function Check({
 }) {
   return (
     <label className={cn('flex cursor-pointer items-center gap-2', disabled && 'cursor-default opacity-50')}>
-      <input
-        type="checkbox"
-        className="size-4 accent-primary"
-        checked={checked && !disabled}
-        disabled={disabled}
-        onChange={e => onChange(e.target.checked)}
-      />
+      <span className="relative grid size-4 shrink-0 place-items-center">
+        <input
+          type="checkbox"
+          className="peer size-full cursor-inherit appearance-none rounded-[3px] border-2 border-[#b6bcc2] checked:border-primary checked:bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          checked={checked && !disabled}
+          disabled={disabled}
+          onChange={e => onChange(e.target.checked)}
+        />
+        <CheckIcon
+          aria-hidden="true"
+          className="pointer-events-none absolute hidden size-3 text-primary-foreground peer-checked:block"
+          strokeWidth={3}
+        />
+      </span>
       {label}
       {count !== undefined && <Badge>{count}</Badge>}
     </label>

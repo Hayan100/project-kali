@@ -5,7 +5,6 @@ import type { TestRecord } from '@/lib/db';
 
 export const POOLS = ['unused', 'incorrect', 'marked', 'omitted', 'correct'] as const;
 export type Pool = (typeof POOLS)[number];
-export const MAX_PER_BLOCK = 40;
 
 /** Pools each seen question belongs to, from its latest attempt. Questions never seen are 'unused'. */
 export function questionPools(tests: TestRecord[]) {

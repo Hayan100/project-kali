@@ -36,6 +36,7 @@ export interface ChromeProps {
   onNotebook(): void;
   onLabs(): void;
   onCalculator(): void;
+  busy: boolean;
   onSuspend(): void;
   onEnd(): void;
   onExit(): void;
@@ -102,7 +103,7 @@ export function UWorldTopBar({
   );
 }
 
-export function UWorldBottomBar({ test, onSuspend, onEnd, onExit, onFeedback }: ChromeProps) {
+export function UWorldBottomBar({ test, busy, onSuspend, onEnd, onExit, onFeedback }: ChromeProps) {
   const { goTo } = usePlayer.getState();
   const done = test.status === 'completed';
   return (
@@ -113,9 +114,9 @@ export function UWorldBottomBar({ test, onSuspend, onEnd, onExit, onFeedback }: 
         ) : (
           <>
             <EndBlockDialog test={test} onEnd={onEnd}>
-              <BarButton icon={CircleStop} label="End" text="beside" />
+              <BarButton icon={CircleStop} label="Exit" text="beside" disabled={busy} />
             </EndBlockDialog>
-            <BarButton icon={CirclePause} label="Suspend" text="beside" onClick={onSuspend} />
+            <BarButton icon={CirclePause} label="Suspend" text="beside" onClick={onSuspend} disabled={busy} />
           </>
         )}
       </div>
