@@ -1,0 +1,65 @@
+name: Android APK
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      ANDROID_NDK_VERSION: '28.2.13676358'
+      ANDROID_BUILD_TOOLS: '36.0.0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - uses: actions/setup-java@v4
+        with: { java-version: '21', distribution: temurin }
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+          key: android-arm64
+      - name: Install Android SDK components
+        run: |
+          sdkmanager --install "platforms;android-36" "ndk;$ANDROID_NDK_VERSION" "build-tools;$ANDROID_BUILD_TOOLS"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION" >> "$GITHUB_ENV"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web build
+      - run: pnpm --filter desktop tauri android init --ci --skip-targets-install
+      - run: pnpm --filter desktop tauri icon ../web/public/icon.png
+      - run: pnpm --filter desktop tauri android build --ci --target aarch64 --apk
+      - name: Sign and verify the APK
+        env:
+          AORTA_ANDROID_KEYSTORE: ${{ secrets.AORTA_ANDROID_KEYSTORE }}
+          AORTA_ANDROID_STORE_PASSWORD: ${{ secrets.AORTA_ANDROID_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$AORTA_ANDROID_KEYSTORE"
+          test -n "$AORTA_ANDROID_STORE_PASSWORD"
+          umask 077
+          keystore="$RUNNER_TEMP/aortamed-android.p12"
+          trap 'unlink "$keystore"' EXIT
+          printf %s "$AORTA_ANDROID_KEYSTORE" | base64 --decode > "$keystore"
+          mapfile -t apks < <(find apps/desktop/src-tauri/gen/android/app/build/outputs/apk -name '*.apk')
+          test "${#apks[@]}" = 1
+          sdk_tools="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS"
+          mkdir -p android-release
+          "$sdk_tools/zipalign" -P 16 -f 4 "${apks[0]}" "$RUNNER_TEMP/aligned.apk"
+          "$sdk_tools/apksigner" sign --ks "$keystore" --ks-type PKCS12 --ks-key-alias aorta-med \
+            --ks-pass env:AORTA_ANDROID_STORE_PASSWORD --out android-release/AortaMed.apk "$RUNNER_TEMP/aligned.apk"
+          "$sdk_tools/apksigner" verify --verbose --print-certs android-release/AortaMed.apk
+          "$sdk_tools/aapt" dump badging android-release/AortaMed.apk | tee "$RUNNER_TEMP/aortamed-badging.txt"
+          grep -F "package: name='pk.aortamed.app'" "$RUNNER_TEMP/aortamed-badging.txt"
+          grep -F "native-code: 'arm64-v8a'" "$RUNNER_TEMP/aortamed-badging.txt"
+          (cd android-release && sha256sum AortaMed.apk > AortaMed.apk.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-arm64
+          path: android-release/
+          if-no-files-found: error

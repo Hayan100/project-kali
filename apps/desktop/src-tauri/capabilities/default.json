@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What the app's own pages may ask the desktop shell to do.",
+  "description": "Local file and sign-in permissions for the native app.",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -10,8 +10,6 @@
       "allow": [{ "url": "https://uxuhpcacdkjvlwqpwprh.supabase.co/auth/v1/authorize[?]*" }]
     },
     "deep-link:default",
-    "updater:default",
-    "process:allow-restart",
     {
       "identifier": "fs:scope",
       "allow": [{ "path": "$APPLOCALDATA/encrypted-banks" }, { "path": "$APPLOCALDATA/encrypted-banks/**" }]

@@ -106,11 +106,9 @@ export function LandingPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/downloads/AortaMed.apk', { method: 'HEAD', cache: 'no-store', signal: controller.signal })
-      .then(response => {
-        const type = response.headers.get('Content-Type') ?? '';
-        setAndroidApk(response.ok && /application\/(?:vnd\.android\.package-archive|octet-stream)/i.test(type));
-      })
+    fetch('/downloads/android-release.json', { cache: 'no-store', signal: controller.signal })
+      .then(response => response.ok && response.json())
+      .then(release => setAndroidApk(release?.file === 'AortaMed.apk' && /^[a-f0-9]{64}$/.test(release?.sha256)))
       .catch(() => {});
     return () => controller.abort();
   }, []);
@@ -165,7 +163,7 @@ export function LandingPage() {
                 <p>
                   {id === 'android'
                     ? androidApk
-                      ? 'Open the APK when it finishes downloading and follow the Android installation prompt.'
+                      ? 'For 64-bit Android phones and tablets. Open the APK after downloading and follow the installation prompt.'
                       : 'Open this page in Chrome and install Aorta Med from the browser.'
                     : instructions}
                 </p>

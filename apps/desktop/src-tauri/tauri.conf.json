@@ -22,7 +22,10 @@
     "linux": { "deb": { "depends": [] } }
   },
   "plugins": {
-    "deep-link": { "desktop": { "schemes": ["aortamed"] } },
+    "deep-link": {
+      "desktop": { "schemes": ["aortamed"] },
+      "mobile": [{ "scheme": ["aortamed"], "host": "auth", "appLink": false }]
+    },
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhBNjgxRkRFQzA4OEYxQkYKUldTLzhZakEzaDlvaXJKckNFVW00SW1oTklYelRRWmFWcmtrd0ZhSGZIRzVNQ1d4bnUzb3pLeWIK",
       "endpoints": ["https://usmle-prep-9r8.pages.dev/downloads/latest.json"],

@@ -3,6 +3,7 @@
 // app, so single-instance hands the link to the running window and closes the copy.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[allow(unused_mut)]
     let mut builder = tauri::Builder::default();
 
     #[cfg(any(windows, target_os = "linux"))]
@@ -16,12 +17,15 @@ pub fn run() {
         }));
     }
 
+    #[cfg(desktop)]
+    let builder = builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init());
+
     builder
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_fs::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_process::init())
         .setup(|_app| {
             // Linux and Windows development builds register aortamed:// at run time; installers do it on install.
             #[cfg(any(windows, target_os = "linux"))]

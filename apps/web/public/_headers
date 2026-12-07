@@ -12,3 +12,10 @@
   Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 /downloads/latest.json
   Cache-Control: no-store
+
+/downloads/AortaMed.apk
+  Content-Type: application/vnd.android.package-archive
+  X-Content-Type-Options: nosniff
+
+/downloads/android-release.json
+  Cache-Control: no-store

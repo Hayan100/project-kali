@@ -29,10 +29,11 @@ getCurrent().then(finishSignIn);
 onOpenUrl(finishSignIn);
 
 // Windows and Mac update themselves; Linux packages (.deb/.rpm) can't, so check() finds nothing there.
-check()
-  .then(async update => {
-    if (!update) return;
-    await update.downloadAndInstall();
-    if (confirm(`Aorta Med ${update.version} is installed. Restart now?`)) await relaunch();
-  })
-  .catch(() => {}); // offline or no update server: try again next launch
+if (!/Android|iPhone|iPad/i.test(navigator.userAgent))
+  check()
+    .then(async update => {
+      if (!update) return;
+      await update.downloadAndInstall();
+      if (confirm(`Aorta Med ${update.version} is installed. Restart now?`)) await relaunch();
+    })
+    .catch(() => {}); // offline or no update server: try again next launch
