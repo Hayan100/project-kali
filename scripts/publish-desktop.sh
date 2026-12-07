@@ -22,7 +22,7 @@ cp "$(pick '*.rpm')" "$out/AortaMed.rpm"
 for f in "$out"/*; do [ "$(stat -c %s "$f")" -lt 26214400 ] || { echo "Too big for Pages: $f"; exit 1; }; done
 
 node -e '
-const fs = require("fs"), dir = process.argv[1], site = "https://aortamed.pk/downloads/";
+const fs = require("fs"), dir = process.argv[1], site = "https://usmle-prep-9r8.pages.dev/downloads/";
 const sig = f => fs.readFileSync(`${dir}/${f}.sig`, "utf8");
 const win = { signature: sig("AortaMed-Setup.exe"), url: site + "AortaMed-Setup.exe" };
 const mac = { signature: sig("AortaMed.app.tar.gz"), url: site + "AortaMed.app.tar.gz" };

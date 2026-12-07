@@ -10,7 +10,7 @@ export const desktop = '__TAURI_INTERNALS__' in window;
 export const supabase =
   url && key ? createClient(url, key, desktop ? { auth: { flowType: 'pkce', detectSessionInUrl: false } } : undefined) : null;
 // Email links can't open the desktop app's own pages, so they go to the website.
-const site = desktop ? 'https://aortamed.pk' : location.origin;
+const site = desktop ? 'https://usmle-prep-9r8.pages.dev' : location.origin;
 
 /** undefined = still loading, null = signed out. */
 export function useSession() {

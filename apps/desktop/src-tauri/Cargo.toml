@@ -1,6 +1,6 @@
 [package]
 name = "aorta-med"
-version = "0.1.0"
+version = "0.1.1"
 description = "Aorta Med: free USMLE question bank"
 edition = "2021"
 

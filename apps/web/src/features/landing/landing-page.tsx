@@ -42,13 +42,13 @@ const STEPS: Record<Platform, string[]> = {
     SIGN_IN,
   ],
   android: [
-    'Open aortamed.pk in Google Chrome.',
+    'Open this page in Google Chrome.',
     'Tap Install app above, or open the menu ⋮ and choose Add to Home screen → Install.',
     'Open Aorta Med from your Home screen.',
     SIGN_IN,
   ],
   ios: [
-    'Open aortamed.pk in Safari.',
+    'Open this page in Safari.',
     'Tap the Share button, then Add to Home Screen.',
     'Open Aorta Med from your Home Screen.',
     SIGN_IN,
