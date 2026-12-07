@@ -2,6 +2,7 @@ import { Bank, decryptBytes, decryptJson, fromB64, Question } from '@usmle/core'
 import { useEffect, useState } from 'react';
 import bankList from '../../../../content/banks.json';
 import { api, remote } from './api';
+import { readLargeBankFile } from './bank-files';
 
 // The only place the app reads question content from.
 // Remote (VITE_API_URL set): an encrypted release from the CDN, unlocked with per-question keys from the API.
@@ -67,7 +68,8 @@ export const manifest = once(async (bankId): Promise<Manifest> => {
 export async function contentFile(bankId: string, path: string) {
   const url = `${CONTENT_URL}/${bankId}/${path}`;
   const hit = await caches.match(new URL(url, location.href).href, { cacheName: `bank-${bankId}` });
-  const res = hit ?? (await fetch(url, { cache: 'force-cache' })); // names are content hashes: safe to cache forever
+  const disk = hit ? undefined : await readLargeBankFile(bankId, path);
+  const res = hit ?? (disk ? new Response(disk) : await fetch(url, { cache: 'force-cache' }));
   if (!res.ok) throw new Error(`Could not load ${path} (${res.status}).`);
   return res;
 }
