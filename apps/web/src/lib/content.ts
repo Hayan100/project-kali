@@ -8,7 +8,7 @@ import { api, remote } from './api';
 // Development: plain JSON and images from the repo's content/ folder.
 
 // Remote: the server's list of published banks, filled in by every check-in (see account.ts) before any page needs it.
-export const banks: Bank[] = remote ? [] : Bank.array().parse(bankList);
+export const banks: Bank[] = import.meta.env.DEV && !remote ? Bank.array().parse(bankList) : [];
 export const setBanks = (list: Bank[]) => banks.splice(0, banks.length, ...list);
 
 /** What Create Test, the dashboard and results need. Not secret: no stem, choices or answer. */
@@ -23,8 +23,12 @@ export type Manifest = {
 };
 
 export const CONTENT_URL = (import.meta.env.VITE_CONTENT_URL as string | undefined) ?? '/releases';
-const devFiles = import.meta.glob<{ default: unknown }>(['../../../../content/*.json', '!**/banks.json']);
-const devImages = import.meta.glob<string>('../../../../content/images/**/*', { query: '?url', import: 'default', eager: true });
+const devFiles = import.meta.env.DEV
+  ? import.meta.glob<{ default: unknown }>(['../../../../content/*.json', '!**/banks.json'])
+  : {};
+const devImages = import.meta.env.DEV
+  ? import.meta.glob<string>('../../../../content/images/**/*', { query: '?url', import: 'default', eager: true })
+  : {};
 
 const once = <T>(fn: (bankId: string) => Promise<T>) => {
   const cache = new Map<string, Promise<T>>();
