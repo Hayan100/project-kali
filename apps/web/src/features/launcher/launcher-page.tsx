@@ -40,7 +40,8 @@ export function LauncherPage() {
   );
 }
 
-const mb = (bytes: number) => `${Math.max(0.1, bytes / 1_000_000).toFixed(1)} MB`;
+const mbFormat = new Intl.NumberFormat(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const mb = (bytes: number) => `${mbFormat.format(bytes / 1_000_000)} MB`;
 
 function BankCard({ bank }: { bank: Bank }) {
   const access = useAccount(s => s.access[bank.id]);
@@ -56,7 +57,9 @@ function BankCard({ bank }: { bank: Bank }) {
   const used = new Set(tests?.flatMap(t => t.items.map(i => i.qid))).size;
   const last = Math.max(0, ...(tests ?? []).map(t => t.updatedAt ?? t.createdAt));
   const downloaded = downloads[bank.id];
-  const pct = progress.get(bank.id);
+  const transfer = progress.get(bank.id);
+  const percent = transfer?.total ? Math.min(100, Math.floor((transfer.bytes / transfer.total) * 100)) : 0;
+  const downloadText = transfer?.total ? `${mb(transfer.bytes)} of ${mb(transfer.total)}` : 'Preparing download…';
   const ready = !remote || downloaded !== undefined;
   const run = (fn: () => Promise<void>) => fn().catch(e => setError(e.message));
 
@@ -71,13 +74,22 @@ function BankCard({ bank }: { bank: Bank }) {
         <Lock className="size-4" /> Locked
       </span>
     );
-  else if (pct !== undefined)
+  else if (transfer)
     action = (
-      <div className="w-40" role="progressbar" aria-valuenow={Math.round(pct * 100)} aria-label="Downloading">
+      <div
+        className="w-44 max-w-full"
+        role="progressbar"
+        aria-valuenow={transfer.total ? percent : undefined}
+        aria-valuetext={downloadText}
+        aria-label={`Downloading ${bank.name}`}
+      >
         <div className="h-2 overflow-hidden rounded bg-muted">
-          <div className="h-full bg-primary transition-all" style={{ width: `${pct * 100}%` }} />
+          <div className="h-full bg-primary transition-all" style={{ width: `${percent}%` }} />
         </div>
-        <div className="mt-1 text-right text-xs text-muted-foreground">Downloading {Math.round(pct * 100)}%</div>
+        <div className="mt-1 text-right text-xs tabular-nums text-muted-foreground">
+          {downloadText}
+          {transfer.total ? ` (${percent}%)` : ''}
+        </div>
       </div>
     );
   else if (!ready && m) action = <Button onClick={() => run(() => downloadBank(bank.id))}>Download ({mb(m.size)})</Button>;
@@ -100,13 +112,13 @@ function BankCard({ bank }: { bank: Bank }) {
           {error && <div className="mt-1 text-xs text-destructive">{error}</div>}
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {ready && m && downloaded !== undefined && m.release > downloaded && pct === undefined && !locked && (
+          {ready && m && downloaded !== undefined && m.release > downloaded && !transfer && !locked && (
             <Button variant="outline" onClick={() => run(() => downloadBank(bank.id))}>
               Update
             </Button>
           )}
           {action}
-          {remote && downloaded !== undefined && pct === undefined && (
+          {remote && downloaded !== undefined && !transfer && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon" aria-label={`More for ${bank.name}`}>

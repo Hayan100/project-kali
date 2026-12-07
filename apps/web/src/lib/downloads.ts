@@ -9,7 +9,8 @@ import { CONTENT_URL, manifest } from './content';
 const KEY = 'downloads'; // localStorage: bankId -> downloaded release number
 type State = Record<string, number>;
 let state: State = JSON.parse(localStorage.getItem(KEY) ?? '{}');
-const progress = new Map<string, number>(); // bankId -> 0..1 while downloading
+type DownloadProgress = { bytes: number; total: number };
+const progress = new Map<string, DownloadProgress>();
 const listeners = new Set<() => void>();
 let snapshot = { state, progress: new Map(progress) };
 const emit = () => {
@@ -31,9 +32,26 @@ export const useDownloads = () =>
     () => snapshot,
   );
 
-async function matchesFile(response: Response, size: number, file: string) {
+async function matchesFile(response: Response, size: number, file: string, onBytes?: (bytes: number) => void) {
   if (!response.ok) return false;
-  const bytes = new Uint8Array(await response.clone().arrayBuffer());
+  const copy = response.clone();
+  let source = copy;
+  if (copy.body && onBytes) {
+    let received = 0;
+    source = new Response(
+      copy.body.pipeThrough(
+        new TransformStream<Uint8Array, Uint8Array>({
+          transform(chunk, controller) {
+            received += chunk.byteLength;
+            if (received > size) throw new Error('A downloaded file is larger than expected. Try again to resume.');
+            onBytes(received);
+            controller.enqueue(chunk);
+          },
+        }),
+      ),
+    );
+  }
+  const bytes = new Uint8Array(await source.arrayBuffer());
   return bytes.length === size && (await sha256Hex(bytes)).slice(0, 32) === file.split('.')[0];
 }
 
@@ -52,10 +70,12 @@ async function fetchFile(url: string) {
 /** Verify the complete encrypted release before marking the bank downloaded. */
 export async function downloadBank(bankId: string) {
   if (progress.has(bankId)) return;
-  progress.set(bankId, 0);
+  progress.set(bankId, { bytes: 0, total: 0 });
   emit();
   try {
     const m = await manifest(bankId);
+    progress.set(bankId, { bytes: 0, total: m.size });
+    emit();
     const cache = await caches.open(`bank-${bankId}`);
     const disk = await largeBankFiles(bankId, m.size);
     const files = [
@@ -63,21 +83,39 @@ export async function downloadBank(bankId: string) {
       ...m.images.map(file => ({ ...file, kind: 'images' })),
     ];
     const keep = new Set<string>();
-    for (const [i, { file, size, kind }] of files.entries()) {
+    let verified = 0;
+    const reportBytes = (bytes: number) => {
+      if (progress.get(bankId)?.bytes === bytes) return;
+      progress.set(bankId, { bytes, total: m.size });
+      emit();
+    };
+    for (const { file, size, kind } of files) {
       const url = new URL(`${CONTENT_URL}/${bankId}/${kind}/${file}`, location.href).href;
       if (!disk) keep.add(url);
       const path = `${kind}/${file}`;
       const cached = disk ? await disk.get(path) : await cache.match(url);
       if (!cached || !(await matchesFile(cached, size, file))) {
         const oldCache = disk ? await cache.match(url) : undefined;
-        const response = oldCache && (await matchesFile(oldCache, size, file)) ? oldCache : await fetchFile(url);
-        if (!(await matchesFile(response, size, file)))
-          throw new Error('A downloaded file failed verification. Try again to resume.');
+        let response: Response;
+        if (oldCache && (await matchesFile(oldCache, size, file))) {
+          response = oldCache;
+        } else {
+          response = await fetchFile(url);
+          let lastReport = verified;
+          const reportTransfer = (received: number) => {
+            const total = verified + received;
+            if (total - lastReport < 100_000 && received !== size) return;
+            lastReport = total;
+            reportBytes(total);
+          };
+          if (!(await matchesFile(response, size, file, reportTransfer)))
+            throw new Error('A downloaded file failed verification. Try again to resume.');
+        }
         if (disk) await disk.put(path, response);
         else await cache.put(url, response);
       }
-      progress.set(bankId, (i + 1) / files.length);
-      emit();
+      verified += size;
+      reportBytes(verified);
     }
     await disk?.prune(files.map(({ kind, file }) => `${kind}/${file}`));
     for (const req of await cache.keys()) if (!keep.has(req.url)) await cache.delete(req);
