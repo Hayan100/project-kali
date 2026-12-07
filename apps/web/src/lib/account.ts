@@ -18,7 +18,7 @@ interface AccountState {
   needsHuman: boolean;
   mark?: string; // this account's copy mark (see core/mark.ts)
   admin?: boolean; // may open the admin portal
-  checkin(opts?: { claim?: boolean; turnstile?: string }): Promise<void>;
+  checkin(opts?: { claim?: boolean; turnstile?: string }): Promise<boolean>;
   removeDevice(id: string): Promise<void>;
 }
 
@@ -54,9 +54,11 @@ export const useAccount = create<AccountState>((set, get) => ({
       const { banks, ...rest } = data;
       setBanks(banks ?? []);
       set({ ...rest, message: undefined });
+      return true;
     } catch (e) {
       // A failed periodic check keeps the current state; only the first one blocks the app.
       if (get().status === 'loading') set({ status: 'error', message: (e as Error).message });
+      return false;
     }
   },
 

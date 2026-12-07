@@ -68,9 +68,9 @@ export const manifest = once(async (bankId): Promise<Manifest> => {
 /** A release file: from the bank's download (Cache Storage) when there is one, else the network. */
 export async function contentFile(bankId: string, path: string) {
   const url = `${CONTENT_URL}/${bankId}/${path}`;
-  const hit = await caches.match(new URL(url, location.href).href, { cacheName: `bank-${bankId}` });
-  const disk = hit ? undefined : await readLargeBankFile(bankId, path);
-  const res = hit ?? (disk ? new Response(disk) : await fetch(url, { cache: 'force-cache' }));
+  const disk = await readLargeBankFile(bankId, path);
+  const hit = disk ? undefined : await caches.match(new URL(url, location.href).href, { cacheName: `bank-${bankId}` });
+  const res = disk ? new Response(disk) : (hit ?? (await fetch(url, { cache: 'force-cache' })));
   if (!res.ok) throw new Error(`Could not load ${path} (${res.status}).`);
   return res;
 }

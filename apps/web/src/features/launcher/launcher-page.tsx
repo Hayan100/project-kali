@@ -1,6 +1,6 @@
 import { type Bank, EXAMS } from '@usmle/core';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Lock, MoreVertical } from 'lucide-react';
+import { Lock, MoreVertical, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { UserMenu } from '@/app/user-menu';
@@ -16,6 +16,18 @@ import { downloadBank, removeDownload, useDownloads } from '@/lib/downloads';
 // Start screen after sign-in: every bank the student can see, grouped by exam, with access and download state.
 export function LauncherPage() {
   const access = useAccount(s => s.access);
+  const checkin = useAccount(s => s.checkin);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState(false);
+  const refresh = async () => {
+    setRefreshing(true);
+    setRefreshError(false);
+    try {
+      setRefreshError(!(await checkin()));
+    } finally {
+      setRefreshing(false);
+    }
+  };
   const visible = banks.filter(b => !(remote && access[b.id]?.state === 'locked' && b.lockedCard === 'hide'));
   const groups = Object.entries(Object.groupBy(visible, b => b.exam));
   return (
@@ -26,7 +38,19 @@ export function LauncherPage() {
       </header>
 
       <main className="mx-auto max-w-4xl space-y-8 p-6">
-        <h1 className="text-3xl font-semibold">My QBanks</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-3xl font-semibold">My QBanks</h1>
+          {remote && (
+            <Button variant="outline" onClick={() => void refresh()} disabled={refreshing}>
+              <RefreshCw className={refreshing ? 'animate-spin' : undefined} /> {refreshing ? 'Refreshing…' : 'Refresh QBanks'}
+            </Button>
+          )}
+        </div>
+        {refreshError && (
+          <p role="status" className="text-sm text-destructive">
+            Could not refresh the catalog. Try again.
+          </p>
+        )}
         {groups.map(([exam, list]) => (
           <section key={exam} className="space-y-3">
             <h2 className="border-b pb-2 text-lg font-medium">{EXAMS[exam as keyof typeof EXAMS]}</h2>
@@ -45,7 +69,7 @@ const mb = (bytes: number) => `${mbFormat.format(bytes / 1_000_000)} MB`;
 
 function BankCard({ bank }: { bank: Bank }) {
   const access = useAccount(s => s.access[bank.id]);
-  const { state: downloads, progress } = useDownloads();
+  const { state: downloads, partials, progress } = useDownloads();
   const [m, setM] = useState<Manifest>();
   const [error, setError] = useState<string>();
   const locked = remote && access?.state === 'locked';
@@ -61,7 +85,14 @@ function BankCard({ bank }: { bank: Bank }) {
   const percent = transfer?.total ? Math.min(100, Math.floor((transfer.bytes / transfer.total) * 100)) : 0;
   const downloadText = transfer?.total ? `${mb(transfer.bytes)} of ${mb(transfer.total)}` : 'Preparing download…';
   const ready = !remote || downloaded !== undefined;
-  const run = (fn: () => Promise<void>) => fn().catch(e => setError(e.message));
+  const run = async (fn: () => Promise<void>) => {
+    setError(undefined);
+    try {
+      await fn();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : String(error));
+    }
+  };
 
   let action = (
     <Button asChild>
@@ -80,19 +111,25 @@ function BankCard({ bank }: { bank: Bank }) {
         className="w-44 max-w-full"
         role="progressbar"
         aria-valuenow={transfer.total ? percent : undefined}
-        aria-valuetext={downloadText}
+        aria-valuetext={transfer.retrying ? `Retrying · ${downloadText}` : downloadText}
         aria-label={`Downloading ${bank.name}`}
       >
         <div className="h-2 overflow-hidden rounded bg-muted">
           <div className="h-full bg-primary transition-all" style={{ width: `${percent}%` }} />
         </div>
         <div className="mt-1 text-right text-xs tabular-nums text-muted-foreground">
+          {transfer.retrying ? 'Retrying · ' : ''}
           {downloadText}
           {transfer.total ? ` (${percent}%)` : ''}
         </div>
       </div>
     );
-  else if (!ready && m) action = <Button onClick={() => run(() => downloadBank(bank.id))}>Download ({mb(m.size)})</Button>;
+  else if (!ready && m)
+    action = (
+      <Button onClick={() => run(() => downloadBank(bank.id))}>
+        {partials[bank.id] === m.release ? 'Resume download' : `Download (${mb(m.size)})`}
+      </Button>
+    );
 
   return (
     <Card className="py-4">
@@ -114,7 +151,7 @@ function BankCard({ bank }: { bank: Bank }) {
         <div className="flex shrink-0 items-center gap-2">
           {ready && m && downloaded !== undefined && m.release > downloaded && !transfer && !locked && (
             <Button variant="outline" onClick={() => run(() => downloadBank(bank.id))}>
-              Update
+              {partials[bank.id] === m.release ? 'Resume update' : 'Update'}
             </Button>
           )}
           {action}
