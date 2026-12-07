@@ -1,0 +1,32 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Aorta Med",
+  "version": "../package.json",
+  "identifier": "pk.aortamed.app",
+  "build": {
+    "frontendDist": "../../web/dist",
+    "devUrl": "http://localhost:5173"
+  },
+  "app": {
+    "windows": [{ "label": "main", "title": "Aorta Med", "width": 1280, "height": 820, "minWidth": 900, "minHeight": 600 }],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "dmg", "app", "deb", "rpm"],
+    "createUpdaterArtifacts": true,
+    "category": "Education",
+    "shortDescription": "Free USMLE question bank",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "windows": { "nsis": { "installMode": "currentUser" } },
+    "linux": { "deb": { "depends": [] } }
+  },
+  "plugins": {
+    "deep-link": { "desktop": { "schemes": ["aortamed"] } },
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhBNjgxRkRFQzA4OEYxQkYKUldTLzhZakEzaDlvaXJKckNFVW00SW1oTklYelRRWmFWcmtrd0ZhSGZIRzVNQ1d4bnUzb3pLeWIK",
+      "endpoints": ["https://aortamed.pk/downloads/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
+  }
+}

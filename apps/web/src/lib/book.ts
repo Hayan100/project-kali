@@ -1,0 +1,190 @@
+import * as pdfjs from 'pdfjs-dist';
+import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import { type Book, db, type TocNode } from './db';
+
+pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+
+export { pdfjs };
+export type Pdf = pdfjs.PDFDocumentProxy;
+
+// The student's own PDF stays on their device (IndexedDB). Only their highlights and clips back up.
+
+/** Opens a PDF blob; `destroy()` on the returned task closes it and frees its worker. */
+export const openPdf = (blob: Blob) => pdfjs.getDocument({ url: URL.createObjectURL(blob) });
+
+type Vp = { convertToViewportPoint(x: number, y: number): number[] };
+/** PDF rect [x1, y1, x2, y2] to viewport pixels, normalized so x1 < x2 and y1 < y2. */
+export const toViewRect = (vp: Vp, r: number[]) => {
+  const [a, b] = vp.convertToViewportPoint(r[0] ?? 0, r[1] ?? 0) as [number, number];
+  const [c, d] = vp.convertToViewportPoint(r[2] ?? 0, r[3] ?? 0) as [number, number];
+  return [Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d)];
+};
+
+const slug = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 60) || 'section';
+
+type Outline = Awaited<ReturnType<Pdf['getOutline']>>;
+
+/** Table of contents from the PDF's own bookmarks: each node's page, in-page position and last page. */
+export async function buildToc(pdf: Pdf): Promise<TocNode[]> {
+  let outline: Outline = (await pdf.getOutline()) ?? [];
+  // A single wrapping bookmark (the book's title) is skipped so its sections become the groups.
+  if (outline.length === 1 && outline[0]?.items.length) outline = outline[0].items;
+
+  const where = async (dest: unknown) => {
+    const d = (typeof dest === 'string' ? await pdf.getDestination(dest) : dest) as unknown[] | null;
+    if (!d) return null;
+    const ref = d[0];
+    const page = (typeof ref === 'number' ? ref : await pdf.getPageIndex(ref as never)) + 1;
+    const kind = (d[1] as { name?: string } | undefined)?.name;
+    const num = (v: unknown) => (typeof v === 'number' ? v : undefined);
+    if (kind === 'XYZ') return { page, left: num(d[2]), top: num(d[3]) };
+    if (kind === 'FitH' || kind === 'FitBH') return { page, top: num(d[2]) };
+    return { page };
+  };
+
+  const walk = async (items: Outline, parent: string, last: number): Promise<TocNode[]> => {
+    const nodes: TocNode[] = [];
+    for (const item of items) {
+      const at = await where(item.dest);
+      if (!at) continue;
+      nodes.push({ id: `${parent}${slug(item.title)}-${at.page}`, title: item.title.trim(), ...at, end: last, children: [] });
+      const node = nodes.at(-1) as TocNode;
+      node.children = await walk(item.items, `${node.id}/`, last);
+    }
+    // A node ends where the next one starts (or on the same page, when they share it).
+    for (const [i, n] of nodes.entries()) {
+      const next = nodes[i + 1];
+      if (next) n.end = Math.max(n.page, next.page - 1);
+      for (const c of n.children) c.end = Math.min(c.end, n.end);
+    }
+    return nodes;
+  };
+  return walk(outline, '', pdf.numPages);
+}
+
+/** Stores the student's PDF on this device with its contents table and page labels. */
+export async function importBook(file: File, onStep?: (s: string) => void): Promise<Book> {
+  onStep?.('Checking the file…');
+  const id = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()))]
+    .map(b => b.toString(16).padStart(2, '0'))
+    .join('');
+  const existing = await db.books.get(id);
+  if (existing) return existing;
+  const task = openPdf(file);
+  const pdf = await task.promise;
+  onStep?.('Reading the bookmarks…');
+  const labels = (await pdf.getPageLabels()) ?? Array.from({ length: pdf.numPages }, (_, i) => String(i + 1));
+  const book: Book = { id, name: file.name, size: file.size, blob: file, pages: pdf.numPages, labels, toc: await buildToc(pdf) };
+  await task.destroy();
+  await db.books.put(book);
+  return book;
+}
+
+/** Every node in reading order, with its path of titles. */
+export function flatten(toc: TocNode[], path: string[] = []): { node: TocNode; path: string[] }[] {
+  return toc.flatMap(node => [{ node, path }, ...flatten(node.children, [...path, node.title])]);
+}
+
+/** The deepest node that starts on or before `page`. */
+export function nodeAt(toc: TocNode[], page: number): TocNode | undefined {
+  const n = toc.filter(x => x.page <= page && page <= x.end).at(-1);
+  return n && (nodeAt(n.children, page) ?? n);
+}
+
+type CatTopic = {
+  id: string;
+  title: string;
+  start: { pdfPage: number; left?: number; top?: number };
+  endPdfPage?: number;
+  topics?: CatTopic[];
+};
+type Catalog = { book?: { pdf?: { sha256?: string } }; groups?: { id: string; title: string; chapters?: CatTopic[] }[] };
+
+/**
+ * Contents from a catalog file the student loads (groups → chapters → nested topics), kept on the device like the book.
+ * Ids are the catalog's own, so saved links survive. Throws if it isn't for this exact PDF or a page is out of range.
+ */
+export function fromCatalog(json: unknown, book: Pick<Book, 'id' | 'pages'>): TocNode[] {
+  const cat = json as Catalog;
+  if (cat?.book?.pdf?.sha256 !== book.id) throw new Error('This catalog is for a different copy of the book.');
+  const ok = (p: unknown): p is number => Number.isInteger(p) && (p as number) >= 1 && (p as number) <= book.pages;
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+  const node = (t: CatTopic, last: number): TocNode => {
+    if (typeof t?.id !== 'string' || typeof t.title !== 'string' || !ok(t.start?.pdfPage))
+      throw new Error('The catalog has a bad entry.');
+    const end = ok(t.endPdfPage) ? t.endPdfPage : last;
+    return {
+      id: t.id,
+      title: t.title,
+      page: t.start.pdfPage,
+      end,
+      left: num(t.start.left),
+      top: num(t.start.top),
+      children: list(t.topics ?? [], end),
+    };
+  };
+  const list = (ts: CatTopic[], last: number) => {
+    const nodes = ts.map(t => node(t, last));
+    for (const [i, n] of nodes.entries()) {
+      const next = nodes[i + 1];
+      if (next && !ts[i]?.endPdfPage) n.end = Math.max(n.page, next.page - 1);
+      for (const c of n.children) c.end = Math.min(c.end, n.end);
+    }
+    return nodes;
+  };
+  return (cat.groups ?? []).map(g => {
+    const children = list(g.chapters ?? [], book.pages);
+    const first = children[0];
+    if (!first || typeof g.id !== 'string') throw new Error('The catalog has an empty group.');
+    return { id: g.id, title: String(g.title), page: first.page, end: children.at(-1)?.end ?? first.end, children };
+  });
+}
+
+/** Replaces a book's contents with a catalog file's. */
+export async function loadCatalog(file: File, book: Book) {
+  const toc = fromCatalog(JSON.parse(await file.text()), book);
+  await db.books.put({ ...book, toc });
+}
+
+// Parts of a review book that aren't study material: cover, authors, guides, indexes and so on.
+const SKIP =
+  /front matter|reference|exam prep|special situations|acknowledg|^index$|about the|back matter|abbreviation|top-rated|^contents$|dedication|preface|how to|contribut|faculty|checklist|laboratory values|everything you need/i;
+
+export type Subject = { group: string; node: TocNode };
+
+/** The study subjects in reading order (e.g. Biochemistry, Cardiovascular), skipping front and back matter and overviews. */
+export function contentOf(toc: TocNode[]): Subject[] {
+  const out: Subject[] = [];
+  for (const g of toc) {
+    if (SKIP.test(g.title) || SKIP.test(g.id)) continue;
+    const kids = g.children.filter(c => !/overview/i.test(c.title) && !SKIP.test(c.title));
+    if (kids.length) out.push(...kids.map(node => ({ group: g.title, node })));
+    else out.push({ group: g.title, node: g });
+  }
+  return out;
+}
+
+/** Every page of the study subjects, in order, once each. */
+export const contentPages = (subjects: Subject[]) =>
+  [...new Set(subjects.flatMap(s => Array.from({ length: s.node.end - s.node.page + 1 }, (_, i) => s.node.page + i)))].sort(
+    (a, b) => a - b,
+  );
+
+/**
+ * The topic being read at a point of the book: the last topic (in reading order) that starts at or above it.
+ * `y` is in PDF user space (up is larger); a topic without a position starts at the top of its page.
+ */
+export function topicAt(flat: { node: TocNode }[], page: number, y: number) {
+  let found: TocNode | undefined;
+  for (const { node } of flat) {
+    if (node.page < page || (node.page === page && (node.top ?? Number.POSITIVE_INFINITY) >= y)) found = node;
+    else if (node.page > page) break;
+  }
+  return found;
+}

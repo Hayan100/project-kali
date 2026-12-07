@@ -1,0 +1,35 @@
+// API Worker: content keys, progress backups, answer stats. Local: `pnpm --filter api dev` (secrets in .dev.vars).
+// Production secrets: `wrangler secret put CONTENT_MASTER_KEY` (also ADMIN_TOKEN, TURNSTILE_SECRET). SUPABASE_URL and ALLOWED_ORIGIN below are the production values.
+{
+  "name": "usmle-prep-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "vars": {
+    "SUPABASE_URL": "https://uxuhpcacdkjvlwqpwprh.supabase.co",
+    "ALLOWED_ORIGIN": "https://aortamed.pk,https://usmle-prep-9r8.pages.dev,tauri://localhost,http://tauri.localhost,https://tauri.localhost", // comma-separated; .dev.vars overrides it locally
+    "DAILY_KEY_LIMIT": "300",
+    "MAX_DEVICES": "3",
+    "ADMIN_EMAILS": "mhayankhan100@gmail.com" // accounts that may open the admin portal
+  },
+  "ratelimits": [{ "name": "LIMITER", "namespace_id": "1001", "simple": { "limit": 60, "period": 10 } }],
+  "r2_buckets": [
+    { "binding": "BACKUPS", "bucket_name": "usmle-prep-backups" },
+    { "binding": "CONTENT_FILES", "bucket_name": "usmle-prep-content" }
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "MEMBER", "class_name": "Member" },
+      { "name": "ACCESS", "class_name": "Access" },
+      { "name": "STATS", "class_name": "Stats" },
+      { "name": "USAGE", "class_name": "Usage" },
+      { "name": "MARKS", "class_name": "Marks" },
+      { "name": "CONTENT", "class_name": "Content" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Member", "Access", "Stats"] },
+    { "tag": "v2", "new_sqlite_classes": ["Usage"] },
+    { "tag": "v3", "new_sqlite_classes": ["Marks"] },
+    { "tag": "v4", "new_sqlite_classes": ["Content"] }
+  ]
+}

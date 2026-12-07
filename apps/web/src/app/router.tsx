@@ -1,0 +1,75 @@
+import { createBrowserRouter } from 'react-router';
+import { DashboardPage } from '@/features/dashboard/dashboard-page';
+import { FlashcardsPage } from '@/features/flashcards/flashcards-page';
+import { LauncherPage } from '@/features/launcher/launcher-page';
+import { NotebookPage } from '@/features/notebook/notebook-page';
+import { NotesPage } from '@/features/notes/notes-page';
+import { GraphsPage } from '@/features/performance/graphs-page';
+import { PerformancePage } from '@/features/performance/performance-page';
+import { ReportsPage } from '@/features/performance/reports-page';
+import { PlannerPage } from '@/features/planner/planner-page';
+import { PlayerPage } from '@/features/player/player-page';
+import { ResetPage } from '@/features/reset/reset-page';
+import { SearchPage } from '@/features/search/search-page';
+import { CreateTestPage } from '@/features/tests/create-test-page';
+import { PreviousTestsPage } from '@/features/tests/previous-tests-page';
+import { ResultsPage } from '@/features/tests/results-page';
+import { LabValues } from '@/features/tools/lab-values';
+import { AuthGate } from './auth-gate';
+import { BankShell } from './bank-shell';
+
+const admin = () => import('@/features/admin/admin-page'); // admin pages load only for admins
+
+// One line per page. New features add their route here.
+export const router = createBrowserRouter([
+  {
+    element: <AuthGate />,
+    children: [
+      { index: true, element: <LauncherPage /> },
+      {
+        path: 'bank/:bankId',
+        element: <BankShell />,
+        children: [
+          { index: true, element: <DashboardPage />, handle: { title: 'Dashboard' } },
+          { path: 'create', element: <CreateTestPage />, handle: { title: 'Create Test' } },
+          { path: 'tests', element: <PreviousTestsPage />, handle: { title: 'Previous Tests' } },
+          { path: 'performance', element: <PerformancePage />, handle: { title: 'Overall Performance' } },
+          { path: 'performance/reports', element: <ReportsPage />, handle: { title: 'Reports' } },
+          { path: 'performance/graphs', element: <GraphsPage />, handle: { title: 'Graphs' } },
+          { path: 'tests/:testId', element: <ResultsPage />, handle: { title: 'Test Results' } },
+          { path: 'search', element: <SearchPage />, handle: { title: 'Search Questions' } },
+          { path: 'notes', element: <NotesPage />, handle: { title: 'Notes' } },
+          { path: 'flashcards', element: <FlashcardsPage />, handle: { title: 'Flashcards' } },
+          { path: 'notebook', element: <NotebookPage />, handle: { title: 'My Notebook' } },
+          {
+            path: 'library',
+            lazy: async () => ({ Component: (await import('@/features/library/library-page')).LibraryPage }),
+            handle: { title: 'Medical Library' },
+          },
+          { path: 'planner', element: <PlannerPage />, handle: { title: 'Study Planner' } },
+          { path: 'reset', element: <ResetPage />, handle: { title: 'Reset Options' } },
+          { path: 'lab-values', element: <LabValues className="h-[calc(100vh-8rem)] p-6" />, handle: { title: 'Lab Values' } },
+        ],
+      },
+      { path: 'bank/:bankId/test/:testId', element: <PlayerPage /> },
+      {
+        path: 'admin',
+        lazy: async () => ({ Component: (await admin()).AdminLayout }),
+        children: [
+          { index: true, lazy: async () => ({ Component: (await admin()).BanksPage }) },
+          { path: 'reports', lazy: async () => ({ Component: (await admin()).ReportsPage }) },
+          { path: 'users', lazy: async () => ({ Component: (await admin()).UsersPage }) },
+          { path: 'log', lazy: async () => ({ Component: (await admin()).LogPage }) },
+          {
+            path: 'bank/:bankId',
+            lazy: async () => ({ Component: (await import('@/features/admin/questions-page')).QuestionsPage }),
+          },
+          {
+            path: 'bank/:bankId/q/:qid',
+            lazy: async () => ({ Component: (await import('@/features/admin/question-editor')).QuestionEditor }),
+          },
+        ],
+      },
+    ],
+  },
+]);

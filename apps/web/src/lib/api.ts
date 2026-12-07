@@ -1,0 +1,34 @@
+import { supabase } from './supabase';
+
+// The API Worker (apps/api). Without VITE_API_URL the app runs on plain local content with no server (development).
+const base = import.meta.env.VITE_API_URL as string | undefined;
+export const remote = !!base;
+
+/** This browser's device id, for the device limit and single session. Random, so it says nothing about the device. */
+function deviceId() {
+  let id = localStorage.getItem('device-id');
+  if (!id) {
+    id = crypto.randomUUID();
+    localStorage.setItem('device-id', id);
+  }
+  return id;
+}
+
+export async function api(path: string, init: RequestInit = {}) {
+  const token = (await supabase?.auth.getSession())?.data.session?.access_token;
+  const res = await fetch(`${base}${path}`, {
+    ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Device': deviceId(),
+      ...(token && { Authorization: `Bearer ${token}` }),
+      ...init.headers,
+    },
+  });
+  if (!res.ok && res.status !== 404 && res.status !== 412) {
+    const json = await res.json().catch(() => null);
+    const message = json?.error ?? json?.problems?.join('\n'); // problems: the admin import's list
+    throw new Error(message || `Server error ${res.status}`);
+  }
+  return res;
+}

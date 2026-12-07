@@ -1,0 +1,64 @@
+import { z } from 'zod';
+
+// Question format: one JSON file per question, or an array. Original content only.
+const LETTERS = 'ABCDEFGHIJ';
+export const Letter = z.enum(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J']);
+export type Letter = z.infer<typeof Letter>;
+
+const text = z.string().trim().min(1);
+
+export const QuestionImage = z.object({
+  file: z.string().regex(/^[\w.-]+\.(jpe?g|png|webp|gif|svg)$/i, 'plain image file name'),
+  label: text,
+  where: z.enum(['question', 'explanation']),
+  credit: text, // "Own work" or the licence and author
+});
+
+export const Question = z
+  .object({
+    id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, '1-64 letters, digits, _ or -'),
+    version: z.number().int().positive(),
+    status: z.enum(['ready', 'pending', 'archived']),
+    subject: text,
+    system: text,
+    topic: z.string().optional(),
+    stem_html: text,
+    choices: z.partialRecord(Letter, text),
+    correct: Letter,
+    explanation_html: text,
+    choice_explanations: z.partialRecord(Letter, text).optional(),
+    objective: text,
+    images: z.array(QuestionImage).optional(),
+  })
+  .superRefine((q, ctx) => {
+    const keys = Object.keys(q.choices);
+    // Choices must be A, B, C... in order, with no gaps.
+    if (keys.length < 2 || keys.join('') !== LETTERS.slice(0, keys.length))
+      ctx.addIssue({ code: 'custom', path: ['choices'], message: 'need 2-10 choices keyed A, B, C... in order' });
+    if (!keys.includes(q.correct))
+      ctx.addIssue({ code: 'custom', path: ['correct'], message: 'must be one of the choice letters' });
+    for (const k of Object.keys(q.choice_explanations ?? {}))
+      if (!keys.includes(k)) ctx.addIssue({ code: 'custom', path: ['choice_explanations', k], message: 'unknown choice letter' });
+  });
+export type Question = z.infer<typeof Question>;
+
+// Optional features a bank can switch on. Core pages (dashboard, tests, performance, search, notes) are always on.
+export const BankFeature = z.enum(['flashcards', 'notebook', 'planner', 'labValues']);
+export type BankFeature = z.infer<typeof BankFeature>;
+
+export const EXAMS = { step1: 'USMLE Step 1', step2ck: 'USMLE Step 2 CK', step3: 'USMLE Step 3', other: 'Other' } as const;
+
+export const Bank = z.object({
+  id: z.string().regex(/^[a-z0-9-]{1,40}$/),
+  name: text,
+  exam: z.enum(Object.keys(EXAMS) as [keyof typeof EXAMS]),
+  description: z.string().default(''),
+  features: z.array(BankFeature).default([]),
+  // open: every signed-in student. restricted: only accounts the admin granted (see `pnpm grant`).
+  access: z.enum(['open', 'restricted']).default('open'),
+  lockedCard: z.enum(['show', 'hide']).default('show'), // how the launcher shows a restricted bank to others
+});
+export type Bank = z.infer<typeof Bank>;
+
+/** The part stored as content (everything except the indexed columns). */
+export const contentOf = ({ id: _i, version: _v, status: _s, subject: _su, system: _sy, topic: _t, ...data }: Question) => data;

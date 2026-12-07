@@ -1,0 +1,40 @@
+import { ChevronDown, LogOut, RotateCcw, Shield } from 'lucide-react';
+import { Link, useParams } from 'react-router';
+import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { useAccount } from '@/lib/account';
+import { signOut, supabase, useSession } from '@/lib/supabase';
+
+export function UserMenu() {
+  const { email } = useSession();
+  const { bankId } = useParams();
+  const admin = useAccount(s => s.admin);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="sm">
+          {email} <ChevronDown />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {bankId && (
+          <DropdownMenuItem asChild>
+            <Link to={`/bank/${bankId}/reset`}>
+              <RotateCcw /> Reset Options
+            </Link>
+          </DropdownMenuItem>
+        )}
+        {admin && (
+          <DropdownMenuItem asChild>
+            <Link to="/admin">
+              <Shield /> Admin
+            </Link>
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem onSelect={signOut} disabled={!supabase}>
+          <LogOut /> Sign out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

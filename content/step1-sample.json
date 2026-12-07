@@ -1,0 +1,1367 @@
+[
+  {
+    "id": "sample-0001",
+    "version": 1,
+    "status": "ready",
+    "subject": "Pathology",
+    "system": "Cardiovascular",
+    "topic": "Myocardial infarction",
+    "stem_html": "<p>A 58-year-old man comes to the emergency department with 40 minutes of crushing substernal chest pain radiating to the jaw. He has hypertension and smokes 1 pack of cigarettes daily. Pulse is 48/min and blood pressure is 96/60 mm Hg. ECG shows ST-segment elevation in leads II, III and aVF.</p><p>Occlusion of which of the following arteries is most likely responsible for this patient's condition?</p>",
+    "choices": {
+      "A": "Left anterior descending artery",
+      "B": "Left circumflex artery",
+      "C": "Left main coronary artery",
+      "D": "Right coronary artery",
+      "E": "Posterior descending branch of the left circumflex artery"
+    },
+    "correct": "D",
+    "explanation_html": "<p>ST elevation in the inferior leads (<b>II, III and aVF</b>) indicates an inferior wall myocardial infarction. In most people (right-dominant circulation), the inferior wall is supplied by the <b>right coronary artery</b> through the posterior descending artery.</p><p>The RCA also supplies the sinoatrial node (about 60% of people) and the atrioventricular node (about 80%), so inferior infarctions are often accompanied by <b>bradycardia</b> or AV block, as in this patient.</p>",
+    "choice_explanations": {
+      "A": "LAD occlusion causes anterior or anteroseptal infarction with ST elevation in V1-V4.",
+      "B": "Left circumflex occlusion typically causes lateral infarction (I, aVL, V5-V6).",
+      "C": "Left main occlusion causes extensive anterolateral ischemia, usually with cardiogenic shock.",
+      "E": "The posterior descending artery arises from the left circumflex only in left-dominant circulation (about 10% of people)."
+    },
+    "objective": "Inferior wall MI (ST elevation in II, III, aVF) is usually due to right coronary artery occlusion and is often associated with bradycardia from SA or AV nodal ischemia.",
+    "images": [
+      {
+        "file": "inferior-ecg.svg",
+        "label": "Exhibit 1: ECG leads II, III and aVF",
+        "where": "question",
+        "credit": "Own work"
+      }
+    ]
+  },
+  {
+    "id": "sample-0002",
+    "version": 1,
+    "status": "ready",
+    "subject": "Pharmacology",
+    "system": "Renal",
+    "topic": "Diuretics",
+    "stem_html": "<p>A 45-year-old woman with bipolar I disorder has been stable for 2 years on lithium. Three weeks ago she was started on hydrochlorothiazide for hypertension. She now has coarse tremor, nausea and confusion.</p><table><tr><th colspan=\"2\">Serum chemistry</th></tr><tr><td>Sodium</td><td>136 mEq/L</td></tr><tr><td>Creatinine</td><td>1.1 mg/dL</td></tr></table><p>Which of the following best explains her current symptoms?</p>",
+    "choices": {
+      "A": "Decreased hepatic metabolism of lithium",
+      "B": "Increased proximal tubular reabsorption of lithium",
+      "C": "Displacement of lithium from plasma proteins",
+      "D": "Hypokalemia-induced neurotoxicity",
+      "E": "Increased lithium absorption from the gut"
+    },
+    "correct": "B",
+    "explanation_html": "<p>Thiazide diuretics cause mild volume depletion, which increases <b>proximal tubular reabsorption of sodium</b>. Lithium is handled like sodium in the proximal tubule, so its reabsorption also increases and serum levels rise.</p><p>Lithium has a narrow therapeutic index. Coarse tremor, GI symptoms and confusion are features of <b>lithium toxicity</b>. ACE inhibitors and NSAIDs raise lithium levels in a similar way.</p>",
+    "choice_explanations": {
+      "A": "Lithium is not metabolized by the liver; it is excreted unchanged by the kidneys.",
+      "C": "Lithium does not bind plasma proteins.",
+      "D": "Thiazides can cause hypokalemia, but that does not explain the classic picture of lithium toxicity.",
+      "E": "Thiazides do not change lithium absorption."
+    },
+    "objective": "Thiazides (and ACE inhibitors and NSAIDs) increase lithium levels by increasing its proximal tubular reabsorption, which can cause lithium toxicity."
+  },
+  {
+    "id": "sample-0003",
+    "version": 1,
+    "status": "ready",
+    "subject": "Physiology",
+    "system": "Renal",
+    "topic": "Acid-base",
+    "stem_html": "<p>A 24-year-old woman is brought to the emergency department after 3 days of profuse watery diarrhea. She is lethargic. Blood pressure is 92/58 mm Hg. Arterial blood gas shows pH 7.29, PaCO2 29 mm Hg and HCO3- 14 mEq/L. Serum sodium is 138 mEq/L and chloride is 114 mEq/L.</p><p>Which of the following best describes this patient's acid-base disorder?</p>",
+    "choices": {
+      "A": "Normal anion gap metabolic acidosis",
+      "B": "High anion gap metabolic acidosis",
+      "C": "Respiratory acidosis with renal compensation",
+      "D": "Metabolic alkalosis",
+      "E": "Mixed respiratory and metabolic alkalosis"
+    },
+    "correct": "A",
+    "explanation_html": "<p>Low pH with low bicarbonate is a <b>metabolic acidosis</b>; the low PaCO2 is appropriate respiratory compensation. The anion gap is Na - (Cl + HCO3) = 138 - (114 + 14) = <b>10</b>, which is normal.</p><p>Diarrhea causes loss of bicarbonate-rich intestinal fluid. The kidney retains chloride to keep electroneutrality, producing a <b>hyperchloremic (normal anion gap) acidosis</b>.</p>",
+    "choice_explanations": {
+      "B": "Lactic acidosis, ketoacidosis, renal failure and toxic alcohols raise the anion gap above about 12.",
+      "C": "In respiratory acidosis PaCO2 is high, not low.",
+      "D": "Vomiting, not diarrhea, causes metabolic alkalosis."
+    },
+    "objective": "Diarrhea causes bicarbonate loss and a hyperchloremic, normal anion gap metabolic acidosis.",
+    "images": [
+      {
+        "file": "anion-gap.svg",
+        "label": "Normal anion gap in this patient",
+        "where": "explanation",
+        "credit": "Own work"
+      }
+    ]
+  },
+  {
+    "id": "sample-0004",
+    "version": 1,
+    "status": "ready",
+    "subject": "Pharmacology",
+    "system": "Cardiovascular",
+    "topic": "Antiarrhythmics",
+    "stem_html": "<p>A 67-year-old man with atrial fibrillation is started on an oral antiarrhythmic drug. Six months later he reports dry cough and progressive shortness of breath. He also has new bluish-gray skin discoloration on sun-exposed areas. Chest imaging shows bilateral interstitial infiltrates. TSH is elevated.</p><p>Which of the following drugs is most likely responsible?</p>",
+    "choices": {
+      "A": "Digoxin",
+      "B": "Amiodarone",
+      "C": "Sotalol",
+      "D": "Verapamil",
+      "E": "Flecainide"
+    },
+    "correct": "B",
+    "explanation_html": "<p><b>Amiodarone</b> is a class III antiarrhythmic with a very long half-life and many toxicities related to its iodine content and tissue accumulation.</p><table><thead><tr><th>Organ</th><th>Toxicity</th></tr></thead><tbody><tr><td>Lung</td><td>Interstitial pneumonitis, pulmonary fibrosis</td></tr><tr><td>Thyroid</td><td>Hypothyroidism or hyperthyroidism</td></tr><tr><td>Liver</td><td>Raised transaminases, hepatitis</td></tr><tr><td>Skin and eyes</td><td>Blue-gray discoloration, photosensitivity, corneal deposits</td></tr></tbody></table><p>Monitor pulmonary, thyroid and liver function before and during therapy.</p>",
+    "choice_explanations": {
+      "A": "Digoxin toxicity causes nausea, yellow vision and arrhythmias, not lung or thyroid disease.",
+      "C": "Sotalol mainly causes QT prolongation and bradycardia.",
+      "E": "Flecainide is proarrhythmic in structural heart disease."
+    },
+    "objective": "Amiodarone causes pulmonary fibrosis, thyroid dysfunction, hepatotoxicity and blue-gray skin discoloration."
+  },
+  {
+    "id": "sample-0005",
+    "version": 1,
+    "status": "ready",
+    "subject": "Microbiology",
+    "system": "Respiratory",
+    "topic": "Pneumonia",
+    "stem_html": "<p>A 72-year-old man develops fever and productive cough 4 days after attending a hotel conference. He also has diarrhea and confusion. Serum sodium is 128 mEq/L. Sputum Gram stain shows many neutrophils but few organisms.</p><p>Which of the following is the best test to confirm the most likely diagnosis?</p>",
+    "choices": {
+      "A": "Blood agar culture",
+      "B": "Urine antigen test",
+      "C": "Cold agglutinin titer",
+      "D": "Acid-fast stain of sputum",
+      "E": "India ink stain"
+    },
+    "correct": "B",
+    "explanation_html": "<p>Pneumonia with <b>gastrointestinal symptoms, confusion and hyponatremia</b> after exposure to aerosolized water (hotels, cooling towers) suggests <b><i>Legionella pneumophila</i></b>.</p><p>The organism stains poorly on Gram stain and does not grow on blood agar; it needs buffered charcoal yeast extract agar with cysteine and iron. The quickest confirmatory test is the <b>urine antigen</b>, which detects serogroup 1.</p>",
+    "choice_explanations": {
+      "A": "Legionella does not grow on standard blood agar.",
+      "C": "Cold agglutinins suggest Mycoplasma pneumoniae.",
+      "E": "India ink stain identifies Cryptococcus."
+    },
+    "objective": "Legionella pneumonia presents with GI symptoms, hyponatremia and confusion; diagnose with urine antigen."
+  },
+  {
+    "id": "sample-0006",
+    "version": 1,
+    "status": "ready",
+    "subject": "Biochemistry",
+    "system": "General Principles",
+    "topic": "Lysosomal storage diseases",
+    "stem_html": "<p>A 6-month-old boy has progressive loss of motor milestones, an exaggerated startle response to noise and hypotonia. Funduscopy shows a cherry-red spot on the macula. There is no hepatosplenomegaly.</p><p>Deficiency of which of the following enzymes is most likely?</p>",
+    "choices": {
+      "A": "Hexosaminidase A",
+      "B": "Sphingomyelinase",
+      "C": "Glucocerebrosidase",
+      "D": "Alpha-galactosidase A",
+      "E": "Galactocerebrosidase"
+    },
+    "correct": "A",
+    "explanation_html": "<p>A <b>cherry-red spot without hepatosplenomegaly</b>, developmental regression and hyperacusis is classic for <b>Tay-Sachs disease</b>, an autosomal recessive deficiency of <b>hexosaminidase A</b> causing GM2 ganglioside accumulation in neurons.</p>",
+    "choice_explanations": {
+      "B": "Niemann-Pick disease also causes a cherry-red spot but with hepatosplenomegaly.",
+      "C": "Gaucher disease causes hepatosplenomegaly, bone crises and pancytopenia.",
+      "D": "Fabry disease causes neuropathic pain, angiokeratomas and renal failure."
+    },
+    "objective": "Tay-Sachs disease: hexosaminidase A deficiency with cherry-red spot and no hepatosplenomegaly."
+  },
+  {
+    "id": "sample-0007",
+    "version": 1,
+    "status": "ready",
+    "subject": "Pathology",
+    "system": "Gastrointestinal",
+    "topic": "Inflammatory bowel disease",
+    "stem_html": "<p>A 26-year-old man has 6 months of crampy right lower quadrant pain, non-bloody diarrhea and weight loss. Colonoscopy shows patchy ulcers with normal mucosa in between, and the terminal ileum is narrowed. Biopsy shows transmural inflammation.</p><p>Which additional finding is most likely on biopsy?</p>",
+    "choices": {
+      "A": "Crypt abscesses limited to the mucosa",
+      "B": "Noncaseating granulomas",
+      "C": "Pseudopolyps with continuous involvement from the rectum",
+      "D": "Villous atrophy with intraepithelial lymphocytes",
+      "E": "Foamy macrophages containing PAS-positive material"
+    },
+    "correct": "B",
+    "explanation_html": "<p>Skip lesions, terminal ileum involvement and <b>transmural inflammation</b> indicate <b>Crohn disease</b>. Biopsy often shows <b>noncaseating granulomas</b>. Complications include strictures, fistulas and abscesses.</p>",
+    "choice_explanations": {
+      "A": "Mucosal crypt abscesses with continuous disease suggest ulcerative colitis.",
+      "D": "Villous atrophy with intraepithelial lymphocytes suggests celiac disease.",
+      "E": "PAS-positive foamy macrophages suggest Whipple disease."
+    },
+    "objective": "Crohn disease: transmural inflammation, skip lesions and noncaseating granulomas."
+  },
+  {
+    "id": "sample-0008",
+    "version": 1,
+    "status": "ready",
+    "subject": "Physiology",
+    "system": "Cardiovascular",
+    "topic": "Cardiac cycle",
+    "stem_html": "<p>A healthy 30-year-old volunteer has continuous left ventricular pressure and volume monitoring. During one cardiac cycle the ventricular pressure rises sharply while ventricular volume remains constant.</p><p>This phase ends when which of the following events occurs?</p>",
+    "choices": {
+      "A": "Mitral valve opens",
+      "B": "Aortic valve opens",
+      "C": "Mitral valve closes",
+      "D": "Aortic valve closes",
+      "E": "Atrial contraction begins"
+    },
+    "correct": "B",
+    "explanation_html": "<p>A rise in pressure with constant volume is <b>isovolumetric contraction</b>. It begins when the mitral valve closes (S1) and ends when left ventricular pressure exceeds aortic pressure and the <b>aortic valve opens</b>, starting ejection.</p>",
+    "choice_explanations": {
+      "A": "Mitral valve opening ends isovolumetric relaxation.",
+      "C": "Mitral valve closure starts isovolumetric contraction.",
+      "D": "Aortic valve closure ends ejection and starts isovolumetric relaxation."
+    },
+    "objective": "Isovolumetric contraction lasts from mitral valve closure to aortic valve opening."
+  },
+  {
+    "id": "sample-0009",
+    "version": 1,
+    "status": "ready",
+    "subject": "Immunology",
+    "system": "General Principles",
+    "topic": "Hypersensitivity",
+    "stem_html": "<p>A 9-year-old boy develops fever, rash, arthralgia and lymphadenopathy 10 days after starting an antibiotic. Urinalysis shows proteinuria. Serum C3 is low.</p><p>Which type of hypersensitivity reaction is most likely?</p>",
+    "choices": {
+      "A": "Type I",
+      "B": "Type II",
+      "C": "Type III",
+      "D": "Type IV",
+      "E": "Not immune mediated"
+    },
+    "correct": "C",
+    "explanation_html": "<p>Fever, rash, arthralgia and proteinuria 1 to 2 weeks after a drug is <b>serum sickness</b>, a <b>type III</b> reaction. Antigen-antibody complexes deposit in vessels, joints and glomeruli and activate complement, lowering C3.</p>",
+    "choice_explanations": {
+      "A": "Type I reactions occur within minutes and are IgE mediated.",
+      "B": "Type II reactions involve antibodies against cell-bound antigens, such as hemolytic anemia.",
+      "D": "Type IV reactions are T-cell mediated, such as contact dermatitis."
+    },
+    "objective": "Serum sickness is a type III immune complex reaction with low complement."
+  },
+  {
+    "id": "sample-0010",
+    "version": 1,
+    "status": "ready",
+    "subject": "Pharmacology",
+    "system": "Nervous",
+    "topic": "Parkinson disease",
+    "stem_html": "<p>A 64-year-old man with Parkinson disease is treated with levodopa. A second drug is added that reduces peripheral conversion of levodopa to dopamine, lowering nausea and increasing the levodopa reaching the brain.</p><p>Which drug was most likely added?</p>",
+    "choices": {
+      "A": "Selegiline",
+      "B": "Entacapone",
+      "C": "Carbidopa",
+      "D": "Bromocriptine",
+      "E": "Benztropine"
+    },
+    "correct": "C",
+    "explanation_html": "<p><b>Carbidopa</b> inhibits peripheral <b>DOPA decarboxylase</b> and does not cross the blood-brain barrier. Less levodopa is converted to dopamine outside the brain, so nausea and hypotension fall and more levodopa reaches the CNS.</p>",
+    "choice_explanations": {
+      "A": "Selegiline inhibits MAO-B centrally.",
+      "B": "Entacapone inhibits peripheral COMT, not decarboxylase.",
+      "D": "Bromocriptine is a dopamine agonist.",
+      "E": "Benztropine is an antimuscarinic for tremor."
+    },
+    "objective": "Carbidopa blocks peripheral DOPA decarboxylase to increase CNS levodopa and reduce side effects."
+  },
+  {
+    "id": "sample-0011",
+    "version": 1,
+    "status": "ready",
+    "subject": "Pathology",
+    "system": "Hematology",
+    "topic": "Anemia",
+    "stem_html": "<p>A 34-year-old woman has fatigue and numbness in both feet. She has autoimmune thyroiditis. Hemoglobin is 9.1 g/dL with MCV 112 fL. Peripheral smear shows hypersegmented neutrophils. Serum methylmalonic acid and homocysteine are both elevated.</p><p>Which of the following is the most likely cause of her anemia?</p>",
+    "choices": {
+      "A": "Folate deficiency",
+      "B": "Antibodies to intrinsic factor",
+      "C": "Iron deficiency",
+      "D": "Anemia of chronic disease",
+      "E": "Hereditary spherocytosis"
+    },
+    "correct": "B",
+    "explanation_html": "<p>Macrocytic anemia with <b>neurologic symptoms</b> and raised <b>methylmalonic acid and homocysteine</b> indicates <b>vitamin B12 deficiency</b>. In a patient with other autoimmune disease the likely cause is <b>pernicious anemia</b>, with antibodies to intrinsic factor or parietal cells.</p>",
+    "choice_explanations": {
+      "A": "Folate deficiency raises homocysteine but not methylmalonic acid and spares the nerves.",
+      "C": "Iron deficiency causes a microcytic anemia.",
+      "E": "Hereditary spherocytosis causes a normocytic hemolytic anemia."
+    },
+    "objective": "B12 deficiency raises both methylmalonic acid and homocysteine and causes neuropathy."
+  },
+  {
+    "id": "sample-0012",
+    "version": 1,
+    "status": "ready",
+    "subject": "Anatomy",
+    "system": "Musculoskeletal",
+    "topic": "Upper limb nerves",
+    "stem_html": "<p>A 19-year-old man falls on an outstretched hand and sustains a midshaft humerus fracture. He cannot extend his wrist or fingers and has reduced sensation over the dorsum of the hand between the thumb and index finger.</p><p>Which nerve is most likely injured?</p>",
+    "choices": {
+      "A": "Axillary nerve",
+      "B": "Median nerve",
+      "C": "Ulnar nerve",
+      "D": "Radial nerve",
+      "E": "Musculocutaneous nerve"
+    },
+    "correct": "D",
+    "explanation_html": "<p>The <b>radial nerve</b> runs in the <b>spiral groove</b> of the humerus and is injured by midshaft fractures. Injury causes <b>wrist drop</b> and loss of sensation over the dorsal first web space. Triceps is usually spared because its branches arise higher.</p>",
+    "choice_explanations": {
+      "A": "Axillary nerve injury follows surgical neck fractures and weakens deltoid.",
+      "B": "Median nerve injury at the elbow follows supracondylar fractures.",
+      "C": "Ulnar nerve injury follows medial epicondyle fractures."
+    },
+    "objective": "Midshaft humerus fracture injures the radial nerve, causing wrist drop."
+  },
+  {
+    "id": "sample-0013",
+    "version": 1,
+    "status": "ready",
+    "subject": "Physiology",
+    "system": "Endocrine",
+    "topic": "Thyroid",
+    "stem_html": "<p>A 41-year-old woman has weight loss, heat intolerance and palpitations. She has a diffuse nontender goiter and proptosis. Free T4 is high and TSH is suppressed.</p><p>Which of the following is the mechanism of her disease?</p>",
+    "choices": {
+      "A": "Antibodies that destroy thyroid peroxidase",
+      "B": "Antibodies that stimulate the TSH receptor",
+      "C": "A TSH-secreting pituitary adenoma",
+      "D": "Viral inflammation releasing stored hormone",
+      "E": "Excess iodine intake"
+    },
+    "correct": "B",
+    "explanation_html": "<p>Hyperthyroidism with diffuse goiter and <b>ophthalmopathy</b> is <b>Graves disease</b>. IgG antibodies <b>stimulate the TSH receptor</b> on thyroid cells, increasing hormone production and gland growth; they also activate orbital fibroblasts.</p>",
+    "choice_explanations": {
+      "A": "Anti-TPO antibodies are typical of Hashimoto thyroiditis.",
+      "C": "A TSH-secreting adenoma would raise TSH.",
+      "D": "Subacute thyroiditis causes a painful gland."
+    },
+    "objective": "Graves disease is caused by TSH receptor-stimulating antibodies."
+  },
+  {
+    "id": "sample-0014",
+    "version": 1,
+    "status": "ready",
+    "subject": "Microbiology",
+    "system": "Gastrointestinal",
+    "topic": "Hepatitis",
+    "stem_html": "<p>A 30-year-old man has these serologic results: HBsAg negative, anti-HBs positive, anti-HBc IgG negative.</p><p>Which of the following best explains these findings?</p>",
+    "choices": {
+      "A": "Acute hepatitis B infection",
+      "B": "Chronic hepatitis B infection",
+      "C": "Recovered from past infection",
+      "D": "Immunized with hepatitis B vaccine",
+      "E": "Window period of acute infection"
+    },
+    "correct": "D",
+    "explanation_html": "<p>The vaccine contains only <b>HBsAg</b>, so vaccinated people make <b>anti-HBs</b> but not anti-HBc. Natural infection produces anti-HBc, so a negative anti-HBc with positive anti-HBs means <b>immunization</b>.</p><table><thead><tr><th>Status</th><th>HBsAg</th><th>Anti-HBs</th><th>Anti-HBc</th></tr></thead><tbody><tr><td>Acute</td><td>+</td><td>-</td><td>IgM +</td></tr><tr><td>Window</td><td>-</td><td>-</td><td>IgM +</td></tr><tr><td>Recovered</td><td>-</td><td>+</td><td>IgG +</td></tr><tr><td>Vaccinated</td><td>-</td><td>+</td><td>-</td></tr></tbody></table>",
+    "choice_explanations": {
+      "C": "Recovered patients are anti-HBc IgG positive.",
+      "E": "In the window period anti-HBs is not yet detectable."
+    },
+    "objective": "Isolated anti-HBs with negative anti-HBc indicates hepatitis B vaccination."
+  },
+  {
+    "id": "sample-0015",
+    "version": 1,
+    "status": "ready",
+    "subject": "Pathology",
+    "system": "Renal",
+    "topic": "Nephrotic syndrome",
+    "stem_html": "<p>A 5-year-old boy has periorbital swelling for a week. Urinalysis shows 4+ protein and no blood. Serum albumin is 1.9 g/dL and cholesterol is high. He improves fully with corticosteroids.</p><p>Which finding would most likely be seen on electron microscopy of a kidney biopsy?</p>",
+    "choices": {
+      "A": "Subepithelial immune complex humps",
+      "B": "Effacement of podocyte foot processes",
+      "C": "Basket-weave splitting of the basement membrane",
+      "D": "Subendothelial deposits with tram-track appearance",
+      "E": "Mesangial IgA deposits"
+    },
+    "correct": "B",
+    "explanation_html": "<p>Nephrotic syndrome in a young child that responds to steroids is <b>minimal change disease</b>. Light microscopy is normal; electron microscopy shows <b>diffuse effacement of podocyte foot processes</b>.</p>",
+    "choice_explanations": {
+      "A": "Subepithelial humps occur in poststreptococcal glomerulonephritis.",
+      "C": "Basement membrane splitting occurs in Alport syndrome.",
+      "D": "Tram-track appearance occurs in membranoproliferative glomerulonephritis.",
+      "E": "Mesangial IgA occurs in IgA nephropathy, which causes hematuria."
+    },
+    "objective": "Minimal change disease shows only podocyte foot process effacement on electron microscopy."
+  },
+  {
+    "id": "sample-0016",
+    "version": 1,
+    "status": "ready",
+    "subject": "Pharmacology",
+    "system": "Endocrine",
+    "topic": "Diabetes drugs",
+    "stem_html": "<p>A 55-year-old woman with type 2 diabetes starts a drug that inhibits a transporter in the proximal tubule. Her glucose control improves, and she loses weight, but she develops recurrent genital yeast infections.</p><p>Which drug did she most likely start?</p>",
+    "choices": {
+      "A": "Metformin",
+      "B": "Glipizide",
+      "C": "Empagliflozin",
+      "D": "Pioglitazone",
+      "E": "Sitagliptin"
+    },
+    "correct": "C",
+    "explanation_html": "<p><b>SGLT2 inhibitors</b> such as <b>empagliflozin</b> block glucose reabsorption in the proximal tubule, causing glycosuria. Glucose in the urine favours <b>genital mycotic infections</b> and urinary tract infections. Other effects are weight loss, volume depletion and euglycemic ketoacidosis; they also protect heart and kidney.</p>",
+    "choice_explanations": {
+      "A": "Metformin causes GI upset and rarely lactic acidosis.",
+      "B": "Sulfonylureas cause hypoglycemia and weight gain.",
+      "D": "Pioglitazone causes fluid retention and weight gain."
+    },
+    "objective": "SGLT2 inhibitors cause glycosuria with genital yeast infections and weight loss."
+  },
+  {
+    "id": "sample-0017",
+    "version": 1,
+    "status": "ready",
+    "subject": "Biochemistry",
+    "system": "General Principles",
+    "topic": "Vitamins",
+    "stem_html": "<p>A 45-year-old man with long-standing alcohol use is brought in confused. He has nystagmus, bilateral lateral rectus palsy and an unsteady gait. He is given intravenous glucose before any other treatment, and his confusion worsens.</p><p>Which enzyme's cofactor deficiency explains this worsening?</p>",
+    "choices": {
+      "A": "Pyruvate carboxylase",
+      "B": "Pyruvate dehydrogenase",
+      "C": "Lactate dehydrogenase",
+      "D": "Glucose-6-phosphatase",
+      "E": "Hexokinase"
+    },
+    "correct": "B",
+    "explanation_html": "<p>Confusion, ophthalmoplegia and ataxia are <b>Wernicke encephalopathy</b> from <b>thiamine (B1)</b> deficiency. Thiamine pyrophosphate is a cofactor for <b>pyruvate dehydrogenase</b>, alpha-ketoglutarate dehydrogenase, branched-chain ketoacid dehydrogenase and transketolase.</p><p>Giving glucose first increases demand on these thiamine-dependent enzymes and can worsen the brain injury; give thiamine before glucose.</p>",
+    "choice_explanations": {
+      "A": "Pyruvate carboxylase uses biotin.",
+      "C": "Lactate dehydrogenase does not need thiamine."
+    },
+    "objective": "Give thiamine before glucose; thiamine is the cofactor for pyruvate dehydrogenase."
+  },
+  {
+    "id": "sample-0018",
+    "version": 1,
+    "status": "ready",
+    "subject": "Behavioral Science",
+    "system": "General Principles",
+    "topic": "Biostatistics",
+    "stem_html": "<p>A new rapid test for a disease is studied in 200 patients. Of 100 patients with the disease, 90 test positive. Of 100 patients without the disease, 20 test positive.</p><p>What is the specificity of the test?</p>",
+    "choices": {
+      "A": "80%",
+      "B": "82%",
+      "C": "90%",
+      "D": "10%",
+      "E": "20%"
+    },
+    "correct": "A",
+    "explanation_html": "<p><b>Specificity</b> is the proportion of people without the disease who test negative: TN / (TN + FP). Of 100 without disease, 20 are false positives, so 80 are true negatives. Specificity = 80 / 100 = <b>80%</b>.</p><p>Sensitivity here is 90 / 100 = 90%.</p>",
+    "choice_explanations": {
+      "C": "90% is the sensitivity.",
+      "E": "20% is the false-positive rate (1 - specificity)."
+    },
+    "objective": "Specificity = true negatives / all people without the disease."
+  },
+  {
+    "id": "sample-0019",
+    "version": 1,
+    "status": "ready",
+    "subject": "Pathology",
+    "system": "Respiratory",
+    "topic": "Lung cancer",
+    "stem_html": "<p>A 61-year-old man who has smoked for 40 years has confusion and weakness. Serum calcium is 13.2 mg/dL and PTH is low. Chest imaging shows a central hilar mass. Biopsy shows keratin pearls and intercellular bridges.</p><p>Which of the following most likely explains his hypercalcemia?</p>",
+    "choices": {
+      "A": "Secretion of PTH-related peptide",
+      "B": "Osteolytic bone metastases",
+      "C": "Ectopic ACTH secretion",
+      "D": "Excess 1,25-dihydroxyvitamin D from granulomas",
+      "E": "Primary hyperparathyroidism"
+    },
+    "correct": "A",
+    "explanation_html": "<p>Keratin pearls and intercellular bridges indicate <b>squamous cell carcinoma</b>, a central lung tumour strongly linked to smoking. It commonly secretes <b>PTH-related peptide</b>, causing hypercalcemia with suppressed PTH.</p>",
+    "choice_explanations": {
+      "C": "Ectopic ACTH is typical of small cell carcinoma.",
+      "D": "Granulomatous disease such as sarcoidosis raises calcitriol.",
+      "E": "Primary hyperparathyroidism would raise PTH."
+    },
+    "objective": "Squamous cell lung cancer causes hypercalcemia through PTHrP."
+  },
+  {
+    "id": "sample-0020",
+    "version": 1,
+    "status": "ready",
+    "subject": "Microbiology",
+    "system": "Nervous",
+    "topic": "Meningitis",
+    "stem_html": "<p>A 19-year-old college student has sudden fever, severe headache and neck stiffness. Within hours a petechial rash appears on the legs and blood pressure falls. CSF Gram stain shows gram-negative diplococci.</p><p>Which bacterial component is chiefly responsible for his hypotension?</p>",
+    "choices": {
+      "A": "Peptidoglycan",
+      "B": "Lipooligosaccharide",
+      "C": "Polysaccharide capsule",
+      "D": "IgA protease",
+      "E": "Pili"
+    },
+    "correct": "B",
+    "explanation_html": "<p>Meningitis with petechial rash in a young adult in close living quarters is <b><i>Neisseria meningitidis</i></b>. Its outer membrane <b>lipooligosaccharide (endotoxin)</b> triggers massive cytokine release, causing septic shock, DIC and adrenal hemorrhage.</p>",
+    "choice_explanations": {
+      "C": "The capsule helps evade phagocytosis and is the vaccine target, but does not cause shock.",
+      "D": "IgA protease aids mucosal colonization."
+    },
+    "objective": "Meningococcal endotoxin (lipooligosaccharide) drives septic shock and DIC."
+  },
+  {
+    "id": "sample-0021",
+    "version": 1,
+    "status": "ready",
+    "subject": "Physiology",
+    "system": "Respiratory",
+    "topic": "Gas exchange",
+    "stem_html": "<p>A 28-year-old climber flies to a city at 4,000 m. Two days later he has headache and mild breathlessness. Arterial blood gas shows low PaO2 and low PaCO2.</p><p>Which of the following is the earliest compensation to the high altitude?</p>",
+    "choices": {
+      "A": "Increased erythropoietin secretion",
+      "B": "Hyperventilation driven by peripheral chemoreceptors",
+      "C": "Increased 2,3-BPG in red cells",
+      "D": "Increased mitochondrial density",
+      "E": "Renal excretion of bicarbonate"
+    },
+    "correct": "B",
+    "explanation_html": "<p>Low inspired oxygen lowers PaO2, which is sensed by the <b>peripheral chemoreceptors</b> in the carotid bodies. The immediate response is <b>hyperventilation</b>, which lowers PaCO2 and causes respiratory alkalosis.</p><p>Over days the kidney excretes bicarbonate, 2,3-BPG rises and erythropoietin increases red cell mass.</p>",
+    "choice_explanations": {
+      "A": "Erythropoietin-driven polycythemia takes days to weeks.",
+      "E": "Renal bicarbonate excretion compensates over 1 to 3 days."
+    },
+    "objective": "The first response to altitude is hypoxia-driven hyperventilation."
+  },
+  {
+    "id": "sample-0022",
+    "version": 1,
+    "status": "ready",
+    "subject": "Pharmacology",
+    "system": "General Principles",
+    "topic": "Autonomic drugs",
+    "stem_html": "<p>A 4-year-old boy is brought in after eating berries from a garden plant. He is flushed, hot and agitated, with dilated pupils, dry skin and urinary retention. Heart rate is 150/min.</p><p>Which drug is most appropriate to reverse his central and peripheral symptoms?</p>",
+    "choices": {
+      "A": "Atropine",
+      "B": "Physostigmine",
+      "C": "Neostigmine",
+      "D": "Pralidoxime",
+      "E": "Propranolol"
+    },
+    "correct": "B",
+    "explanation_html": "<p>Hot, dry, flushed skin, mydriasis, urinary retention, tachycardia and delirium indicate <b>anticholinergic toxicity</b> (for example, belladonna berries). <b>Physostigmine</b> is a tertiary amine acetylcholinesterase inhibitor that <b>crosses the blood-brain barrier</b>, reversing central and peripheral effects.</p>",
+    "choice_explanations": {
+      "A": "Atropine is itself an antimuscarinic and would worsen toxicity.",
+      "C": "Neostigmine is quaternary and does not reach the brain.",
+      "D": "Pralidoxime regenerates cholinesterase after organophosphate poisoning."
+    },
+    "objective": "Physostigmine reverses anticholinergic toxicity, including CNS effects."
+  },
+  {
+    "id": "sample-0023",
+    "version": 1,
+    "status": "ready",
+    "subject": "Pathology",
+    "system": "Cardiovascular",
+    "topic": "Endocarditis",
+    "stem_html": "<p>A 32-year-old man who injects drugs has fever and a new holosystolic murmur at the left lower sternal border that increases with inspiration. Blood cultures grow gram-positive cocci in clusters that are coagulase positive.</p><p>Which valve is most likely affected?</p>",
+    "choices": {
+      "A": "Mitral",
+      "B": "Aortic",
+      "C": "Tricuspid",
+      "D": "Pulmonic",
+      "E": "Prosthetic mitral"
+    },
+    "correct": "C",
+    "explanation_html": "<p>Injection drug use introduces skin flora into the venous system, so the right heart is affected first. <b><i>Staphylococcus aureus</i></b> endocarditis of the <b>tricuspid valve</b> is typical. A murmur that increases with inspiration (Carvallo sign) suggests a right-sided lesion; septic emboli go to the lungs.</p>",
+    "choice_explanations": {
+      "A": "The mitral valve is most often affected in endocarditis overall, but not in injection drug use.",
+      "D": "Pulmonic valve endocarditis is rare."
+    },
+    "objective": "Endocarditis in injection drug users most often affects the tricuspid valve, usually by S. aureus."
+  },
+  {
+    "id": "sample-0024",
+    "version": 1,
+    "status": "ready",
+    "subject": "Biochemistry",
+    "system": "General Principles",
+    "topic": "Glycogen storage",
+    "stem_html": "<p>A 4-month-old girl has hypoglycemic seizures several hours after feeds. She has a protuberant abdomen from hepatomegaly, doll-like facies, lactic acidosis, hyperuricemia and hypertriglyceridemia. Glucagon does not raise her glucose.</p><p>Which enzyme is most likely deficient?</p>",
+    "choices": {
+      "A": "Glucose-6-phosphatase",
+      "B": "Acid maltase",
+      "C": "Debranching enzyme",
+      "D": "Muscle glycogen phosphorylase",
+      "E": "Liver glycogen phosphorylase"
+    },
+    "correct": "A",
+    "explanation_html": "<p>Severe fasting hypoglycemia with <b>lactic acidosis, hyperuricemia, hypertriglyceridemia</b> and hepatomegaly is <b>von Gierke disease</b> (type I), due to <b>glucose-6-phosphatase</b> deficiency. The liver cannot release free glucose from glycogenolysis or gluconeogenesis, so glucagon fails.</p>",
+    "choice_explanations": {
+      "B": "Pompe disease (acid maltase) causes cardiomegaly and hypotonia.",
+      "C": "Cori disease causes milder hypoglycemia without lactic acidosis.",
+      "D": "McArdle disease causes exercise cramps and myoglobinuria."
+    },
+    "objective": "Von Gierke disease: glucose-6-phosphatase deficiency with hypoglycemia, lactic acidosis and hepatomegaly."
+  },
+  {
+    "id": "sample-0025",
+    "version": 1,
+    "status": "ready",
+    "subject": "Anatomy",
+    "system": "Gastrointestinal",
+    "topic": "Hernias",
+    "stem_html": "<p>During repair of an inguinal hernia, a surgeon finds the hernia sac passing medial to the inferior epigastric vessels through a weakness in the posterior wall of the inguinal canal.</p><p>Which type of hernia is this?</p>",
+    "choices": {
+      "A": "Indirect inguinal hernia",
+      "B": "Direct inguinal hernia",
+      "C": "Femoral hernia",
+      "D": "Umbilical hernia",
+      "E": "Obturator hernia"
+    },
+    "correct": "B",
+    "explanation_html": "<p>A <b>direct inguinal hernia</b> pushes through <b>Hesselbach triangle</b>, <b>medial</b> to the inferior epigastric vessels, through a weak transversalis fascia. It is common in older men.</p><p>An indirect hernia passes <b>lateral</b> to these vessels through the deep inguinal ring, following a patent processus vaginalis.</p>",
+    "choice_explanations": {
+      "A": "Indirect hernias lie lateral to the inferior epigastric vessels.",
+      "C": "Femoral hernias pass below the inguinal ligament."
+    },
+    "objective": "Direct inguinal hernias lie medial to the inferior epigastric vessels; indirect ones lie lateral."
+  },
+  {
+    "id": "sample-0026",
+    "version": 1,
+    "status": "ready",
+    "subject": "Physiology",
+    "system": "Renal",
+    "topic": "Diuretics and tubule",
+    "stem_html": "<p>A researcher perfuses a segment of the nephron and finds it is impermeable to water but actively reabsorbs sodium, potassium and chloride through a single cotransporter. This segment generates the medullary concentration gradient.</p><p>Which drug acts on this cotransporter?</p>",
+    "choices": {
+      "A": "Hydrochlorothiazide",
+      "B": "Furosemide",
+      "C": "Spironolactone",
+      "D": "Acetazolamide",
+      "E": "Amiloride"
+    },
+    "correct": "B",
+    "explanation_html": "<p>The <b>thick ascending limb of the loop of Henle</b> is impermeable to water and reabsorbs Na+, K+ and 2Cl- through the <b>NKCC2</b> cotransporter, building the medullary gradient. <b>Loop diuretics</b> such as furosemide block NKCC2.</p>",
+    "choice_explanations": {
+      "A": "Thiazides block the Na-Cl cotransporter in the distal convoluted tubule.",
+      "D": "Acetazolamide inhibits carbonic anhydrase in the proximal tubule.",
+      "E": "Amiloride blocks ENaC in the collecting duct."
+    },
+    "objective": "Loop diuretics block NKCC2 in the thick ascending limb."
+  },
+  {
+    "id": "sample-0027",
+    "version": 1,
+    "status": "ready",
+    "subject": "Immunology",
+    "system": "Hematology",
+    "topic": "Immunodeficiency",
+    "stem_html": "<p>A 9-month-old boy has recurrent bacterial ear infections and pneumonia since about 6 months of age. Flow cytometry shows almost no CD19+ B cells, and all immunoglobulin classes are very low. Tonsils are absent.</p><p>A mutation in which gene is most likely?</p>",
+    "choices": {
+      "A": "BTK",
+      "B": "CD40 ligand",
+      "C": "ADA",
+      "D": "WAS",
+      "E": "NADPH oxidase"
+    },
+    "correct": "A",
+    "explanation_html": "<p>Infections that start after maternal IgG wanes (about 6 months), absent B cells and absent lymphoid tissue indicate <b>X-linked (Bruton) agammaglobulinemia</b>, caused by a mutation in <b>Bruton tyrosine kinase (BTK)</b>, which blocks B-cell maturation.</p>",
+    "choice_explanations": {
+      "B": "CD40 ligand defects cause hyper-IgM syndrome with normal B-cell numbers.",
+      "C": "ADA deficiency causes SCID with absent T and B cell function.",
+      "D": "Wiskott-Aldrich syndrome causes eczema, thrombocytopenia and infections.",
+      "E": "NADPH oxidase defects cause chronic granulomatous disease."
+    },
+    "objective": "Bruton agammaglobulinemia: BTK mutation, absent B cells, infections after 6 months."
+  },
+  {
+    "id": "sample-0028",
+    "version": 1,
+    "status": "ready",
+    "subject": "Pharmacology",
+    "system": "Hematology",
+    "topic": "Anticoagulants",
+    "stem_html": "<p>A 68-year-old woman on warfarin for atrial fibrillation has an INR of 9.5 and is vomiting blood. Blood pressure is 86/50 mm Hg.</p><p>Which treatment most rapidly reverses the anticoagulant effect?</p>",
+    "choices": {
+      "A": "Protamine sulfate",
+      "B": "Oral vitamin K alone",
+      "C": "Prothrombin complex concentrate and intravenous vitamin K",
+      "D": "Idarucizumab",
+      "E": "Andexanet alfa"
+    },
+    "correct": "C",
+    "explanation_html": "<p>Warfarin blocks vitamin K epoxide reductase and lowers factors II, VII, IX and X. In life-threatening bleeding, <b>prothrombin complex concentrate</b> replaces these factors immediately, and <b>intravenous vitamin K</b> restores their synthesis over hours.</p>",
+    "choice_explanations": {
+      "A": "Protamine reverses heparin.",
+      "B": "Vitamin K alone takes many hours to act.",
+      "D": "Idarucizumab reverses dabigatran.",
+      "E": "Andexanet alfa reverses factor Xa inhibitors."
+    },
+    "objective": "Reverse warfarin in major bleeding with prothrombin complex concentrate plus IV vitamin K."
+  },
+  {
+    "id": "sample-0029",
+    "version": 1,
+    "status": "ready",
+    "subject": "Pathology",
+    "system": "Nervous",
+    "topic": "Stroke",
+    "stem_html": "<p>A 70-year-old man suddenly develops weakness and numbness of the right leg greater than the right arm. His face is spared. He also has urinary incontinence.</p><p>Occlusion of which artery is most likely?</p>",
+    "choices": {
+      "A": "Left middle cerebral artery",
+      "B": "Left anterior cerebral artery",
+      "C": "Left posterior cerebral artery",
+      "D": "Basilar artery",
+      "E": "Left lenticulostriate arteries"
+    },
+    "correct": "B",
+    "explanation_html": "<p>The <b>anterior cerebral artery</b> supplies the medial surface of the frontal and parietal lobes, where the <b>leg and foot</b> are represented on the motor and sensory homunculus. Occlusion causes contralateral leg-predominant weakness and sensory loss, and sometimes urinary incontinence.</p>",
+    "choice_explanations": {
+      "A": "MCA strokes affect face and arm more than leg, often with aphasia on the dominant side.",
+      "C": "PCA strokes cause contralateral homonymous hemianopia with macular sparing.",
+      "E": "Lacunar infarcts cause pure motor or pure sensory strokes."
+    },
+    "objective": "Anterior cerebral artery stroke causes contralateral leg-predominant weakness."
+  },
+  {
+    "id": "sample-0030",
+    "version": 1,
+    "status": "ready",
+    "subject": "Microbiology",
+    "system": "Reproductive",
+    "topic": "Sexually transmitted infections",
+    "stem_html": "<p>A 23-year-old man has a single painless ulcer with a clean base and firm edges on the penis, with painless bilateral inguinal lymphadenopathy.</p><p>Which test would best identify the organism directly from the ulcer?</p>",
+    "choices": {
+      "A": "Gram stain",
+      "B": "Dark-field microscopy",
+      "C": "Tzanck smear",
+      "D": "Giemsa stain for Donovan bodies",
+      "E": "Culture on chocolate agar"
+    },
+    "correct": "B",
+    "explanation_html": "<p>A <b>painless indurated chancre</b> with painless lymphadenopathy is primary <b>syphilis</b>. <i>Treponema pallidum</i> is too thin to see on Gram stain and cannot be cultured; it is seen by <b>dark-field microscopy</b> of ulcer fluid.</p>",
+    "choice_explanations": {
+      "C": "Tzanck smear shows multinucleated giant cells in herpes, which causes painful vesicles.",
+      "D": "Donovan bodies indicate granuloma inguinale.",
+      "E": "Chocolate agar is used for Haemophilus ducreyi (painful chancroid)."
+    },
+    "objective": "Primary syphilis: painless chancre; identify spirochetes with dark-field microscopy."
+  },
+  {
+    "id": "sample-0031",
+    "version": 1,
+    "status": "ready",
+    "subject": "Physiology",
+    "system": "Gastrointestinal",
+    "topic": "GI hormones",
+    "stem_html": "<p>A 40-year-old man eats a fatty meal. Within minutes, his gallbladder contracts and pancreatic enzyme secretion increases.</p><p>Which hormone is mainly responsible, and where is it released?</p>",
+    "choices": {
+      "A": "Gastrin from G cells of the antrum",
+      "B": "Secretin from S cells of the duodenum",
+      "C": "Cholecystokinin from I cells of the duodenum",
+      "D": "Somatostatin from D cells",
+      "E": "Motilin from enterochromaffin cells"
+    },
+    "correct": "C",
+    "explanation_html": "<p>Fatty acids and amino acids in the duodenum stimulate <b>I cells</b> to release <b>cholecystokinin</b>, which contracts the gallbladder, relaxes the sphincter of Oddi and stimulates pancreatic enzyme secretion.</p>",
+    "choice_explanations": {
+      "B": "Secretin responds to acid and stimulates bicarbonate secretion.",
+      "D": "Somatostatin inhibits most GI secretions.",
+      "E": "Motilin drives the migrating motor complex in fasting."
+    },
+    "objective": "CCK from duodenal I cells contracts the gallbladder and stimulates pancreatic enzymes."
+  },
+  {
+    "id": "sample-0032",
+    "version": 1,
+    "status": "ready",
+    "subject": "Pathology",
+    "system": "Endocrine",
+    "topic": "Adrenal",
+    "stem_html": "<p>A 36-year-old woman has weight gain, purple abdominal striae, proximal weakness and hypertension. Late-night salivary cortisol is high. ACTH is low, and imaging shows a 3-cm left adrenal mass.</p><p>Which finding would most likely be seen in the right adrenal gland?</p>",
+    "choices": {
+      "A": "Bilateral hyperplasia",
+      "B": "Atrophy of the zona fasciculata",
+      "C": "Hemorrhagic necrosis",
+      "D": "Pheochromocytoma",
+      "E": "Normal histology with hyperplasia of the zona glomerulosa"
+    },
+    "correct": "B",
+    "explanation_html": "<p>Cushing syndrome with <b>low ACTH</b> and a unilateral adrenal mass indicates a cortisol-secreting <b>adrenal adenoma</b>. Excess cortisol suppresses pituitary ACTH, so the <b>opposite adrenal cortex atrophies</b> (zona fasciculata and reticularis).</p>",
+    "choice_explanations": {
+      "A": "Bilateral hyperplasia occurs with high ACTH, such as Cushing disease.",
+      "C": "Hemorrhagic necrosis occurs in Waterhouse-Friderichsen syndrome."
+    },
+    "objective": "A cortisol-secreting adenoma suppresses ACTH and causes atrophy of the opposite adrenal cortex."
+  },
+  {
+    "id": "sample-0033",
+    "version": 1,
+    "status": "ready",
+    "subject": "Biochemistry",
+    "system": "General Principles",
+    "topic": "DNA repair",
+    "stem_html": "<p>A 7-year-old girl has had severe sunburn after minimal sun exposure since infancy. She now has many freckles and two skin cancers on the face.</p><p>A defect in which process is most likely?</p>",
+    "choices": {
+      "A": "Mismatch repair",
+      "B": "Base excision repair",
+      "C": "Nucleotide excision repair",
+      "D": "Nonhomologous end joining",
+      "E": "Homologous recombination"
+    },
+    "correct": "C",
+    "explanation_html": "<p>Extreme sun sensitivity and early skin cancers indicate <b>xeroderma pigmentosum</b>. Ultraviolet light forms <b>pyrimidine (thymine) dimers</b>, which are removed by <b>nucleotide excision repair</b>, including an endonuclease that cuts out the damaged segment.</p>",
+    "choice_explanations": {
+      "A": "Mismatch repair defects cause Lynch syndrome.",
+      "E": "Homologous recombination defects (BRCA1/2) cause breast and ovarian cancer."
+    },
+    "objective": "Xeroderma pigmentosum is a defect in nucleotide excision repair of thymine dimers."
+  },
+  {
+    "id": "sample-0034",
+    "version": 1,
+    "status": "ready",
+    "subject": "Pharmacology",
+    "system": "Respiratory",
+    "topic": "Asthma",
+    "stem_html": "<p>A 15-year-old girl with asthma uses an inhaler that relaxes airway smooth muscle within minutes. After using it often, she has tremor and palpitations.</p><p>What is the mechanism of action of this drug?</p>",
+    "choices": {
+      "A": "Muscarinic receptor antagonist",
+      "B": "Beta-2 adrenergic receptor agonist",
+      "C": "Leukotriene receptor antagonist",
+      "D": "Inhibition of phospholipase A2 synthesis",
+      "E": "Mast cell stabilization"
+    },
+    "correct": "B",
+    "explanation_html": "<p>A rapid-acting bronchodilator such as albuterol is a <b>short-acting beta-2 agonist</b>. It raises cAMP in airway smooth muscle, causing relaxation. Beta-2 effects on skeletal muscle cause <b>tremor</b>, and partial beta-1 stimulation and reflex responses cause <b>palpitations</b>.</p>",
+    "choice_explanations": {
+      "A": "Ipratropium is an antimuscarinic and causes dry mouth.",
+      "C": "Montelukast is used for prevention.",
+      "D": "Corticosteroids are controllers, not rescue drugs."
+    },
+    "objective": "Short-acting beta-2 agonists relieve bronchospasm quickly and cause tremor and tachycardia."
+  },
+  {
+    "id": "sample-0035",
+    "version": 1,
+    "status": "ready",
+    "subject": "Microbiology",
+    "system": "General Principles",
+    "topic": "Antibiotic resistance",
+    "stem_html": "<p>A hospital outbreak is caused by Staphylococcus aureus resistant to all beta-lactams including nafcillin.</p><p>Which of the following explains this resistance?</p>",
+    "choices": {
+      "A": "Production of beta-lactamase",
+      "B": "Altered penicillin-binding protein",
+      "C": "Decreased porin expression",
+      "D": "Efflux pumps",
+      "E": "Altered D-Ala-D-Ala target"
+    },
+    "correct": "B",
+    "explanation_html": "<p><b>MRSA</b> carries the <i>mecA</i> gene, which encodes an <b>altered penicillin-binding protein (PBP2a)</b> with low affinity for beta-lactams. Beta-lactamase-resistant penicillins such as nafcillin therefore fail. Vancomycin is used instead.</p>",
+    "choice_explanations": {
+      "A": "Nafcillin resists staphylococcal beta-lactamase.",
+      "E": "Change of D-Ala-D-Ala to D-Ala-D-Lac causes vancomycin resistance."
+    },
+    "objective": "MRSA resistance is due to an altered penicillin-binding protein (PBP2a)."
+  },
+  {
+    "id": "sample-0036",
+    "version": 1,
+    "status": "ready",
+    "subject": "Pathology",
+    "system": "Musculoskeletal",
+    "topic": "Bone tumors",
+    "stem_html": "<p>A 17-year-old boy has a painful swelling above the knee. X-ray of the distal femur shows a destructive metaphyseal lesion with a sunburst pattern and lifting of the periosteum.</p><p>Which of the following is the most likely diagnosis?</p>",
+    "choices": {
+      "A": "Ewing sarcoma",
+      "B": "Osteosarcoma",
+      "C": "Giant cell tumor",
+      "D": "Osteochondroma",
+      "E": "Chondrosarcoma"
+    },
+    "correct": "B",
+    "explanation_html": "<p>A <b>metaphyseal</b> lesion around the knee in an adolescent with a <b>sunburst pattern</b> and <b>Codman triangle</b> (periosteal elevation) is <b>osteosarcoma</b>. Risk factors include retinoblastoma (RB1 mutation), Li-Fraumeni syndrome and Paget disease.</p>",
+    "choice_explanations": {
+      "A": "Ewing sarcoma is diaphyseal with an onion-skin pattern.",
+      "C": "Giant cell tumor is epiphyseal with a soap-bubble pattern.",
+      "E": "Chondrosarcoma affects older adults, usually in the pelvis."
+    },
+    "objective": "Osteosarcoma: metaphyseal, sunburst pattern and Codman triangle in adolescents."
+  },
+  {
+    "id": "sample-0037",
+    "version": 1,
+    "status": "ready",
+    "subject": "Physiology",
+    "system": "Endocrine",
+    "topic": "Calcium regulation",
+    "stem_html": "<p>A 52-year-old woman has her thyroid and parathyroid glands accidentally removed during surgery. The next day she has perioral tingling and carpal spasm when a blood pressure cuff is inflated.</p><p>Which laboratory profile is expected?</p>",
+    "choices": {
+      "A": "Low calcium, high phosphate, low PTH",
+      "B": "Low calcium, low phosphate, high PTH",
+      "C": "High calcium, low phosphate, high PTH",
+      "D": "Low calcium, high phosphate, high PTH",
+      "E": "Normal calcium, normal phosphate, low PTH"
+    },
+    "correct": "A",
+    "explanation_html": "<p>Removing the parathyroid glands causes <b>hypoparathyroidism</b>. Without PTH, calcium falls and the kidney reabsorbs more phosphate, so <b>calcium is low, phosphate high and PTH low</b>. Hypocalcemia causes tetany, including the Trousseau sign.</p>",
+    "choice_explanations": {
+      "B": "Low calcium and phosphate with high PTH suggests vitamin D deficiency.",
+      "D": "High PTH with low calcium and high phosphate suggests pseudohypoparathyroidism or renal failure."
+    },
+    "objective": "Hypoparathyroidism: low calcium, high phosphate and low PTH."
+  },
+  {
+    "id": "sample-0038",
+    "version": 1,
+    "status": "ready",
+    "subject": "Behavioral Science",
+    "system": "Nervous",
+    "topic": "Ethics",
+    "stem_html": "<p>A 16-year-old girl asks her physician for oral contraceptives and requests that her parents not be told. She is otherwise healthy.</p><p>Which of the following is the most appropriate response?</p>",
+    "choices": {
+      "A": "Refuse until a parent gives consent",
+      "B": "Prescribe and keep the visit confidential",
+      "C": "Inform the parents because she is a minor",
+      "D": "Refer her to a psychiatrist",
+      "E": "Require a pregnancy test before any discussion"
+    },
+    "correct": "B",
+    "explanation_html": "<p>In most U.S. jurisdictions, minors can consent to <b>contraception</b>, prenatal care, treatment of sexually transmitted infections and substance use care without parental involvement. The physician should provide the care and maintain <b>confidentiality</b>, while encouraging open communication with family.</p>",
+    "choice_explanations": {
+      "A": "Parental consent is not required for contraception.",
+      "C": "Telling the parents would breach confidentiality."
+    },
+    "objective": "Minors can consent to contraception, and confidentiality should be kept."
+  },
+  {
+    "id": "sample-0039",
+    "version": 1,
+    "status": "ready",
+    "subject": "Pharmacology",
+    "system": "Nervous",
+    "topic": "Antipsychotics",
+    "stem_html": "<p>A 25-year-old man with schizophrenia starts a new medication. Two weeks later he has fever of 40.5 C, rigid muscles, confusion and fluctuating blood pressure. Creatine kinase is markedly raised.</p><p>Which of the following is the most appropriate drug treatment besides stopping the antipsychotic?</p>",
+    "choices": {
+      "A": "Cyproheptadine",
+      "B": "Dantrolene",
+      "C": "Physostigmine",
+      "D": "Haloperidol",
+      "E": "Flumazenil"
+    },
+    "correct": "B",
+    "explanation_html": "<p>Fever, <b>lead-pipe rigidity</b>, altered mental status, autonomic instability and high CK after an antipsychotic is <b>neuroleptic malignant syndrome</b>, caused by dopamine D2 blockade. Treat by stopping the drug, cooling and hydrating, and giving <b>dantrolene</b> (and/or bromocriptine).</p>",
+    "choice_explanations": {
+      "A": "Cyproheptadine treats serotonin syndrome.",
+      "D": "Another antipsychotic would worsen the condition.",
+      "E": "Flumazenil reverses benzodiazepines."
+    },
+    "objective": "Neuroleptic malignant syndrome is treated with dantrolene or bromocriptine."
+  },
+  {
+    "id": "sample-0040",
+    "version": 1,
+    "status": "ready",
+    "subject": "Pathology",
+    "system": "Hematology",
+    "topic": "Leukemia",
+    "stem_html": "<p>A 66-year-old man has fatigue and painless lymphadenopathy. White cell count is 85,000/mm3 with mostly small mature lymphocytes. The smear shows many smudge cells. Flow cytometry shows CD5+ and CD20+ B cells.</p><p>Which of the following is the most likely diagnosis?</p>",
+    "choices": {
+      "A": "Acute lymphoblastic leukemia",
+      "B": "Chronic lymphocytic leukemia",
+      "C": "Hairy cell leukemia",
+      "D": "Chronic myeloid leukemia",
+      "E": "Mantle cell lymphoma"
+    },
+    "correct": "B",
+    "explanation_html": "<p>An older adult with marked lymphocytosis of small mature B cells, <b>smudge cells</b> and <b>CD5+ CD20+</b> markers has <b>chronic lymphocytic leukemia</b>. Complications include autoimmune hemolytic anemia, hypogammaglobulinemia and transformation to aggressive lymphoma.</p>",
+    "choice_explanations": {
+      "A": "ALL has blasts and affects children.",
+      "C": "Hairy cell leukemia is TRAP positive with cytoplasmic projections.",
+      "E": "Mantle cell lymphoma is CD5+ but shows cyclin D1 and t(11;14)."
+    },
+    "objective": "CLL: older adult, smudge cells, CD5+ CD20+ mature B cells."
+  },
+  {
+    "id": "sample-0041",
+    "version": 1,
+    "status": "ready",
+    "subject": "Anatomy",
+    "system": "Cardiovascular",
+    "topic": "Heart borders",
+    "stem_html": "<p>On a chest x-ray, a radiologist identifies the structure forming most of the right heart border.</p><p>Which chamber forms the right heart border?</p>",
+    "choices": {
+      "A": "Right ventricle",
+      "B": "Left atrium",
+      "C": "Right atrium",
+      "D": "Left ventricle",
+      "E": "Superior vena cava only"
+    },
+    "correct": "C",
+    "explanation_html": "<p>On a frontal chest x-ray, the <b>right atrium</b> forms the right heart border. The left ventricle forms most of the left border, the <b>right ventricle</b> forms most of the anterior surface, and the <b>left atrium</b> forms most of the posterior surface.</p>",
+    "choice_explanations": {
+      "A": "The right ventricle forms most of the anterior surface.",
+      "B": "The left atrium is the most posterior chamber."
+    },
+    "objective": "The right atrium forms the right heart border; the left atrium is the most posterior chamber."
+  },
+  {
+    "id": "sample-0042",
+    "version": 1,
+    "status": "ready",
+    "subject": "Microbiology",
+    "system": "Gastrointestinal",
+    "topic": "Food poisoning",
+    "stem_html": "<p>Several people develop vomiting 2 hours after eating reheated fried rice at a party. None has fever, and all recover within a day.</p><p>Which organism is most likely responsible?</p>",
+    "choices": {
+      "A": "Salmonella enteritidis",
+      "B": "Bacillus cereus",
+      "C": "Clostridium perfringens",
+      "D": "Campylobacter jejuni",
+      "E": "Vibrio parahaemolyticus"
+    },
+    "correct": "B",
+    "explanation_html": "<p>Vomiting within 1 to 6 hours of eating <b>reheated rice</b> is the emetic form of <b><i>Bacillus cereus</i></b> food poisoning. Spores survive cooking and produce a heat-stable preformed toxin (cereulide). Staphylococcus aureus causes a similar rapid illness from foods such as mayonnaise and custard.</p>",
+    "choice_explanations": {
+      "A": "Salmonella causes fever and diarrhea after 12 to 72 hours.",
+      "C": "C. perfringens causes watery diarrhea after reheated meat.",
+      "D": "Campylobacter causes bloody diarrhea after undercooked poultry."
+    },
+    "objective": "Rapid vomiting after reheated rice is caused by preformed Bacillus cereus toxin."
+  },
+  {
+    "id": "sample-0043",
+    "version": 1,
+    "status": "ready",
+    "subject": "Physiology",
+    "system": "Hematology",
+    "topic": "Oxygen dissociation",
+    "stem_html": "<p>A 30-year-old man is found unconscious in a closed garage with a running car. Pulse oximetry reads 99%, but he is confused and has a headache.</p><p>Which change in the oxygen-hemoglobin dissociation curve occurs in this condition?</p>",
+    "choices": {
+      "A": "Shift to the right with normal maximum",
+      "B": "Shift to the left with reduced oxygen-carrying capacity",
+      "C": "Shift to the right with reduced carrying capacity",
+      "D": "No change in the curve",
+      "E": "Shift to the left with increased capacity"
+    },
+    "correct": "B",
+    "explanation_html": "<p><b>Carbon monoxide</b> binds hemoglobin with far greater affinity than oxygen. It reduces oxygen-carrying capacity (lower plateau) and causes the remaining heme sites to hold oxygen more tightly, a <b>left shift</b>, so less oxygen is released to tissues. Standard pulse oximetry cannot tell carboxyhemoglobin from oxyhemoglobin.</p>",
+    "choice_explanations": {
+      "A": "Right shifts occur with acidosis, fever and raised 2,3-BPG."
+    },
+    "objective": "Carbon monoxide lowers oxygen content and shifts the curve to the left."
+  },
+  {
+    "id": "sample-0044",
+    "version": 1,
+    "status": "ready",
+    "subject": "Pathology",
+    "system": "Gastrointestinal",
+    "topic": "Liver disease",
+    "stem_html": "<p>A 40-year-old man has cirrhosis, diabetes and bronze skin. Serum ferritin and transferrin saturation are very high.</p><p>Which is the most appropriate long-term treatment?</p>",
+    "choices": {
+      "A": "Penicillamine",
+      "B": "Serial phlebotomy",
+      "C": "Ursodeoxycholic acid",
+      "D": "Lactulose",
+      "E": "Liver transplant immediately"
+    },
+    "correct": "B",
+    "explanation_html": "<p>Cirrhosis, diabetes and skin hyperpigmentation with iron overload are <b>hereditary hemochromatosis</b>, usually due to <i>HFE</i> C282Y mutation causing increased iron absorption. First-line treatment is <b>serial phlebotomy</b>; deferoxamine is used if phlebotomy is not possible.</p>",
+    "choice_explanations": {
+      "A": "Penicillamine is used for Wilson disease (copper).",
+      "C": "Ursodeoxycholic acid is used for primary biliary cholangitis.",
+      "D": "Lactulose treats hepatic encephalopathy."
+    },
+    "objective": "Hereditary hemochromatosis is treated with phlebotomy."
+  },
+  {
+    "id": "sample-0045",
+    "version": 1,
+    "status": "ready",
+    "subject": "Biochemistry",
+    "system": "General Principles",
+    "topic": "Collagen",
+    "stem_html": "<p>A 9-year-old boy has had several fractures from minor falls. He has blue sclerae and hearing loss in his family.</p><p>A defect in which of the following is most likely?</p>",
+    "choices": {
+      "A": "Type I collagen synthesis",
+      "B": "Type III collagen",
+      "C": "Fibrillin-1",
+      "D": "Elastin",
+      "E": "Lysyl hydroxylase only"
+    },
+    "correct": "A",
+    "explanation_html": "<p>Multiple fractures with minimal trauma, <b>blue sclerae</b> and hearing loss are <b>osteogenesis imperfecta</b>, most often an autosomal dominant defect in <b>type I collagen</b> (<i>COL1A1</i> or <i>COL1A2</i>). Child abuse must be considered but blue sclerae point to this diagnosis.</p>",
+    "choice_explanations": {
+      "B": "Type III collagen defects cause vascular Ehlers-Danlos syndrome.",
+      "C": "Fibrillin-1 mutations cause Marfan syndrome."
+    },
+    "objective": "Osteogenesis imperfecta is a type I collagen defect with fractures and blue sclerae."
+  },
+  {
+    "id": "sample-0046",
+    "version": 1,
+    "status": "ready",
+    "subject": "Pharmacology",
+    "system": "Cardiovascular",
+    "topic": "Antihypertensives",
+    "stem_html": "<p>A 50-year-old woman with hypertension starts a new drug. A few weeks later she develops a persistent dry cough. Her lips and tongue later swell suddenly.</p><p>Accumulation of which substance best explains both effects?</p>",
+    "choices": {
+      "A": "Angiotensin II",
+      "B": "Bradykinin",
+      "C": "Aldosterone",
+      "D": "Renin",
+      "E": "Histamine"
+    },
+    "correct": "B",
+    "explanation_html": "<p><b>ACE inhibitors</b> block conversion of angiotensin I to angiotensin II and also block <b>breakdown of bradykinin</b>. Raised bradykinin causes <b>dry cough</b> and <b>angioedema</b>. Switching to an angiotensin receptor blocker avoids this.</p>",
+    "choice_explanations": {
+      "A": "Angiotensin II falls with ACE inhibitors.",
+      "D": "Renin rises because feedback is lost, but it does not cause cough."
+    },
+    "objective": "ACE inhibitors cause cough and angioedema through bradykinin accumulation."
+  },
+  {
+    "id": "sample-0047",
+    "version": 1,
+    "status": "ready",
+    "subject": "Immunology",
+    "system": "Respiratory",
+    "topic": "Transplant",
+    "stem_html": "<p>A 45-year-old man has a lung transplant. Minutes after the vascular anastomosis is completed, the graft becomes mottled and cyanotic.</p><p>What is the mechanism of this rejection?</p>",
+    "choices": {
+      "A": "Preformed recipient antibodies against donor antigens",
+      "B": "Recipient CD8+ T cells against donor MHC I",
+      "C": "Donor T cells attacking recipient tissue",
+      "D": "Chronic vascular intimal fibrosis",
+      "E": "Drug toxicity from calcineurin inhibitors"
+    },
+    "correct": "A",
+    "explanation_html": "<p>Rejection within <b>minutes</b> is <b>hyperacute rejection</b>, caused by <b>preformed antibodies</b> in the recipient (such as ABO or anti-HLA) binding donor endothelium, activating complement and causing thrombosis. It is a type II hypersensitivity and is prevented by cross-matching.</p>",
+    "choice_explanations": {
+      "B": "Acute cellular rejection occurs in weeks to months.",
+      "C": "Donor T cells attacking the host is graft-versus-host disease.",
+      "D": "Chronic rejection develops over months to years."
+    },
+    "objective": "Hyperacute rejection is caused by preformed recipient antibodies within minutes."
+  },
+  {
+    "id": "sample-0048",
+    "version": 1,
+    "status": "ready",
+    "subject": "Pathology",
+    "system": "Reproductive",
+    "topic": "Testicular tumors",
+    "stem_html": "<p>A 28-year-old man has a painless firm testicular mass. Serum alpha-fetoprotein and beta-hCG are normal. The tumor shows sheets of large cells with clear cytoplasm and fried-egg appearance with lymphocytic infiltrate.</p><p>Which of the following is the most likely diagnosis?</p>",
+    "choices": {
+      "A": "Seminoma",
+      "B": "Yolk sac tumor",
+      "C": "Choriocarcinoma",
+      "D": "Embryonal carcinoma",
+      "E": "Leydig cell tumor"
+    },
+    "correct": "A",
+    "explanation_html": "<p>Large cells with clear cytoplasm, a <b>fried-egg appearance</b> and lymphocytes in a young man with <b>normal AFP</b> are <b>seminoma</b>, the most common testicular germ cell tumor. It is radiosensitive with a good prognosis.</p>",
+    "choice_explanations": {
+      "B": "Yolk sac tumors raise AFP and show Schiller-Duval bodies.",
+      "C": "Choriocarcinoma raises beta-hCG.",
+      "E": "Leydig cell tumors produce androgens and Reinke crystals."
+    },
+    "objective": "Seminoma: fried-egg cells, normal AFP, radiosensitive."
+  },
+  {
+    "id": "sample-0049",
+    "version": 1,
+    "status": "ready",
+    "subject": "Physiology",
+    "system": "Nervous",
+    "topic": "Neurotransmission",
+    "stem_html": "<p>At the neuromuscular junction, a toxin prevents release of acetylcholine from the presynaptic terminal. A patient who ate home-canned vegetables develops descending flaccid paralysis.</p><p>Which protein is the target of this toxin?</p>",
+    "choices": {
+      "A": "Voltage-gated sodium channel",
+      "B": "SNARE proteins",
+      "C": "Nicotinic acetylcholine receptor",
+      "D": "Acetylcholinesterase",
+      "E": "Voltage-gated potassium channel"
+    },
+    "correct": "B",
+    "explanation_html": "<p><b>Botulinum toxin</b> is a protease that cleaves <b>SNARE proteins</b> (such as synaptobrevin and SNAP-25), preventing synaptic vesicle fusion and acetylcholine release. This causes descending flaccid paralysis starting with cranial nerves (diplopia, dysphagia).</p>",
+    "choice_explanations": {
+      "A": "Tetrodotoxin blocks voltage-gated sodium channels.",
+      "C": "Myasthenia gravis antibodies target the nicotinic receptor.",
+      "D": "Organophosphates inhibit acetylcholinesterase."
+    },
+    "objective": "Botulinum toxin cleaves SNARE proteins, blocking acetylcholine release."
+  },
+  {
+    "id": "sample-0050",
+    "version": 1,
+    "status": "ready",
+    "subject": "Microbiology",
+    "system": "Respiratory",
+    "topic": "Tuberculosis",
+    "stem_html": "<p>A 34-year-old man from an endemic area has night sweats, weight loss and a cough with blood-streaked sputum. Chest x-ray shows an upper lobe cavity.</p><p>Which bacterial component is chiefly responsible for cord formation and virulence?</p>",
+    "choices": {
+      "A": "Lipopolysaccharide",
+      "B": "Cord factor (trehalose dimycolate)",
+      "C": "Teichoic acid",
+      "D": "Protein A",
+      "E": "M protein"
+    },
+    "correct": "B",
+    "explanation_html": "<p>Upper lobe cavitary disease with constitutional symptoms suggests <b>tuberculosis</b>. <b>Cord factor</b> (trehalose dimycolate) in the mycobacterial cell wall causes serpentine cording, activates macrophages and promotes granuloma formation; sulfatides prevent phagolysosome fusion.</p>",
+    "choice_explanations": {
+      "A": "Mycobacteria are not gram-negative and lack LPS.",
+      "D": "Protein A is a virulence factor of Staphylococcus aureus.",
+      "E": "M protein is a virulence factor of Streptococcus pyogenes."
+    },
+    "objective": "Cord factor drives mycobacterial virulence and granuloma formation."
+  },
+  {
+    "id": "sample-0051",
+    "version": 1,
+    "status": "ready",
+    "subject": "Pharmacology",
+    "system": "Gastrointestinal",
+    "topic": "Acid suppression",
+    "stem_html": "<p>A 45-year-old man with peptic ulcer disease is given a drug that irreversibly inhibits the final step of acid secretion in parietal cells.</p><p>Which drug was given?</p>",
+    "choices": {
+      "A": "Ranitidine",
+      "B": "Omeprazole",
+      "C": "Misoprostol",
+      "D": "Sucralfate",
+      "E": "Aluminum hydroxide"
+    },
+    "correct": "B",
+    "explanation_html": "<p><b>Proton pump inhibitors</b> such as omeprazole <b>irreversibly inhibit the H+/K+ ATPase</b>, the final step of gastric acid secretion. Long-term use can cause B12 deficiency, hypomagnesemia, C. difficile infection and fractures.</p>",
+    "choice_explanations": {
+      "A": "H2 blockers reversibly block histamine receptors.",
+      "C": "Misoprostol is a prostaglandin E1 analog.",
+      "D": "Sucralfate coats the ulcer base."
+    },
+    "objective": "Proton pump inhibitors irreversibly block the H+/K+ ATPase."
+  },
+  {
+    "id": "sample-0052",
+    "version": 1,
+    "status": "ready",
+    "subject": "Pathology",
+    "system": "Cardiovascular",
+    "topic": "Aortic dissection",
+    "stem_html": "<p>A 58-year-old man with poorly controlled hypertension has sudden tearing chest pain radiating to the back. Blood pressure is 180/100 mm Hg in the right arm and 140/85 mm Hg in the left. Chest x-ray shows a widened mediastinum.</p><p>Which of the following is the most likely diagnosis?</p>",
+    "choices": {
+      "A": "Acute myocardial infarction",
+      "B": "Aortic dissection",
+      "C": "Pulmonary embolism",
+      "D": "Tension pneumothorax",
+      "E": "Pericarditis"
+    },
+    "correct": "B",
+    "explanation_html": "<p>Sudden <b>tearing chest pain radiating to the back</b>, a <b>blood pressure difference between the arms</b> and a widened mediastinum indicate <b>aortic dissection</b>. Blood enters the media through an intimal tear. Hypertension is the main risk factor; others include Marfan syndrome and bicuspid aortic valve.</p>",
+    "choice_explanations": {
+      "A": "MI pain is pressure-like and does not cause an arm pressure difference.",
+      "E": "Pericarditis pain improves when leaning forward."
+    },
+    "objective": "Aortic dissection: tearing back pain, arm pressure difference, widened mediastinum."
+  },
+  {
+    "id": "sample-0053",
+    "version": 1,
+    "status": "ready",
+    "subject": "Biochemistry",
+    "system": "General Principles",
+    "topic": "Urea cycle",
+    "stem_html": "<p>A 3-day-old boy becomes lethargic and vomits after starting feeds. Blood ammonia is very high, and urinary orotic acid is increased. Blood urea nitrogen is low.</p><p>Which enzyme is most likely deficient?</p>",
+    "choices": {
+      "A": "Carbamoyl phosphate synthetase I",
+      "B": "Ornithine transcarbamylase",
+      "C": "Argininosuccinate lyase",
+      "D": "Arginase",
+      "E": "Uridine monophosphate synthase"
+    },
+    "correct": "B",
+    "explanation_html": "<p><b>Ornithine transcarbamylase deficiency</b> is the most common urea cycle disorder (X-linked). Carbamoyl phosphate builds up and enters pyrimidine synthesis, raising <b>orotic acid</b>, and ammonia accumulates. Unlike hereditary orotic aciduria, there is hyperammonemia and no megaloblastic anemia.</p>",
+    "choice_explanations": {
+      "A": "CPS I deficiency causes hyperammonemia without raised orotic acid.",
+      "E": "UMP synthase deficiency causes orotic aciduria with megaloblastic anemia and normal ammonia."
+    },
+    "objective": "OTC deficiency: hyperammonemia with high orotic acid in a newborn."
+  },
+  {
+    "id": "sample-0054",
+    "version": 1,
+    "status": "ready",
+    "subject": "Anatomy",
+    "system": "Nervous",
+    "topic": "Cranial nerves",
+    "stem_html": "<p>A 45-year-old woman cannot close her right eye completely and her right mouth droops. She cannot raise her right eyebrow. Taste is lost on the front of the right tongue and sounds seem louder in the right ear.</p><p>Where is the lesion most likely?</p>",
+    "choices": {
+      "A": "Right facial nerve in the facial canal proximal to the chorda tympani",
+      "B": "Left motor cortex",
+      "C": "Right facial nerve after it leaves the stylomastoid foramen",
+      "D": "Right trigeminal nerve",
+      "E": "Right internal capsule"
+    },
+    "correct": "A",
+    "explanation_html": "<p>Weakness of the <b>entire</b> right side of the face, including the forehead, indicates a <b>lower motor neuron</b> facial nerve lesion (Bell palsy). Loss of taste and <b>hyperacusis</b> (stapedius paralysis) place the lesion in the facial canal before the nerve to stapedius and chorda tympani branch off.</p>",
+    "choice_explanations": {
+      "B": "Cortical lesions spare the forehead because it has bilateral upper motor neuron input.",
+      "C": "A lesion after the stylomastoid foramen spares taste and hearing."
+    },
+    "objective": "Facial palsy with forehead weakness, taste loss and hyperacusis means a proximal facial nerve lesion."
+  },
+  {
+    "id": "sample-0055",
+    "version": 1,
+    "status": "ready",
+    "subject": "Physiology",
+    "system": "Reproductive",
+    "topic": "Menstrual cycle",
+    "stem_html": "<p>In a 28-day menstrual cycle, a woman has a sharp rise in luteinizing hormone on day 14, and ovulation occurs about a day later.</p><p>Which hormone change directly triggers the LH surge?</p>",
+    "choices": {
+      "A": "Falling progesterone",
+      "B": "Rising estrogen to a sustained high level",
+      "C": "Rising inhibin A",
+      "D": "Falling FSH",
+      "E": "Rising prolactin"
+    },
+    "correct": "B",
+    "explanation_html": "<p>As the dominant follicle grows, <b>estradiol rises</b>. When it stays high for about 2 days, estrogen switches from negative to <b>positive feedback</b> on the hypothalamus and pituitary, producing the <b>LH surge</b> that triggers ovulation.</p>",
+    "choice_explanations": {
+      "A": "Falling progesterone causes menstruation.",
+      "E": "Prolactin inhibits GnRH."
+    },
+    "objective": "Sustained high estrogen switches to positive feedback and triggers the LH surge."
+  },
+  {
+    "id": "sample-0056",
+    "version": 1,
+    "status": "ready",
+    "subject": "Pathology",
+    "system": "Respiratory",
+    "topic": "Pulmonary embolism",
+    "stem_html": "<p>A 35-year-old woman taking oral contraceptives has sudden shortness of breath and pleuritic chest pain after a long flight. Heart rate is 118/min. Her left calf is swollen.</p><p>Which arterial blood gas finding is most likely?</p>",
+    "choices": {
+      "A": "High PaCO2 and high PaO2",
+      "B": "Low PaO2 and low PaCO2",
+      "C": "Low PaO2 and high PaCO2",
+      "D": "Normal values",
+      "E": "High pH and high PaCO2"
+    },
+    "correct": "B",
+    "explanation_html": "<p>Sudden dyspnea, pleuritic chest pain and tachycardia with risk factors (estrogen, immobility, calf swelling) suggest <b>pulmonary embolism</b>. V/Q mismatch causes <b>hypoxemia</b>, and the patient hyperventilates, lowering PaCO2 (<b>respiratory alkalosis</b>). The A-a gradient is raised.</p>",
+    "choice_explanations": {
+      "C": "High PaCO2 suggests hypoventilation."
+    },
+    "objective": "Pulmonary embolism typically causes hypoxemia with hypocapnia and a raised A-a gradient."
+  },
+  {
+    "id": "sample-0057",
+    "version": 1,
+    "status": "ready",
+    "subject": "Pharmacology",
+    "system": "General Principles",
+    "topic": "Pharmacokinetics",
+    "stem_html": "<p>A drug with a half-life of 6 hours is given as a continuous intravenous infusion.</p><p>About how long will it take to reach steady-state plasma concentration?</p>",
+    "choices": {
+      "A": "6 hours",
+      "B": "12 hours",
+      "C": "24 hours",
+      "D": "48 hours",
+      "E": "72 hours"
+    },
+    "correct": "C",
+    "explanation_html": "<p>Steady state is reached after about <b>4 to 5 half-lives</b> regardless of dose or infusion rate. With a half-life of 6 hours, this is about <b>24 to 30 hours</b>. A loading dose can be used to reach the target concentration sooner.</p>",
+    "choice_explanations": {
+      "A": "After one half-life the level is only 50% of steady state."
+    },
+    "objective": "Steady state is reached after 4 to 5 half-lives."
+  }
+]

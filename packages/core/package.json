@@ -1,0 +1,18 @@
+{
+  "name": "@usmle/core",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./sanitize": "./src/sanitize.ts",
+    "./crypto": "./src/crypto.ts",
+    "./release": "./src/release.ts"
+  },
+  "dependencies": {
+    "sanitize-html": "^2.18.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/sanitize-html": "^2.16.2"
+  }
+}

@@ -1,0 +1,52 @@
+[
+  {
+    "id": "s2-sample-0001",
+    "version": 1,
+    "status": "ready",
+    "subject": "Medicine",
+    "system": "Ophthalmology",
+    "topic": "Vision loss",
+    "stem_html": "<p>A 68-year-old man comes to the emergency department 45 minutes after sudden, painless loss of vision in his right eye. He has hypertension, hyperlipidemia and atrial fibrillation, and stopped taking his anticoagulant 2 weeks ago. Visual acuity is counting fingers in the right eye. There is a relative afferent pupillary defect on the right. Funduscopy shows a pale, whitened retina with a bright red spot at the fovea.</p><p>Which of the following is the most likely diagnosis?</p>",
+    "choices": {
+      "A": "Acute angle-closure glaucoma",
+      "B": "Central retinal artery occlusion",
+      "C": "Central retinal vein occlusion",
+      "D": "Retinal detachment",
+      "E": "Vitreous hemorrhage"
+    },
+    "correct": "B",
+    "explanation_html": "<p>Sudden, <b>painless</b> monocular vision loss with a <b>pale retina and a cherry-red spot</b> at the fovea is classic for <b>central retinal artery occlusion</b>. The retina becomes ischemic and opaque, while the thin fovea lets the underlying choroidal circulation show through.</p><p>Embolism is the most common cause, from the carotid arteries or, as in this patient with untreated atrial fibrillation, from the heart. It is an ophthalmologic emergency and also warrants a full stroke workup.</p>",
+    "choice_explanations": {
+      "A": "Angle-closure glaucoma is painful, with a red eye, a fixed mid-dilated pupil and a hazy cornea.",
+      "C": "Retinal vein occlusion shows diffuse retinal hemorrhages, dilated tortuous veins and disc swelling (\"blood and thunder\" fundus).",
+      "D": "Retinal detachment usually follows flashes and floaters, with a curtain-like visual field loss.",
+      "E": "Vitreous hemorrhage obscures the view of the fundus, so a cherry-red spot could not be seen."
+    },
+    "objective": "Central retinal artery occlusion presents with sudden painless monocular vision loss and a pale retina with a cherry-red spot. It is usually embolic and needs urgent evaluation, including a stroke workup."
+  },
+  {
+    "id": "s2-sample-0002",
+    "version": 1,
+    "status": "ready",
+    "subject": "Obstetrics",
+    "system": "Pregnancy, Childbirth & Puerperium",
+    "topic": "Hypertensive disorders of pregnancy",
+    "stem_html": "<p>A 29-year-old woman, gravida 1 para 0, at 34 weeks gestation comes to the hospital with a severe headache and blurred vision since this morning. Her prenatal course had been uncomplicated. Blood pressure is 168/112 mm Hg on 2 readings 15 minutes apart. Urine dipstick shows 3+ protein. Deep tendon reflexes are brisk. Fetal heart tracing is reassuring.</p><p>In addition to blood pressure control, which of the following is the most appropriate next step in management?</p>",
+    "choices": {
+      "A": "Intravenous magnesium sulfate",
+      "B": "Oral aspirin",
+      "C": "Intravenous phenytoin",
+      "D": "Immediate cesarean delivery",
+      "E": "Expectant management until 37 weeks"
+    },
+    "correct": "A",
+    "explanation_html": "<p>New hypertension after 20 weeks with proteinuria, plus <b>severe features</b> (blood pressure ≥160/110 mm Hg, headache, visual symptoms), indicates <b>preeclampsia with severe features</b>.</p><p>Management includes rapid blood pressure control, <b>magnesium sulfate for seizure prophylaxis</b>, and delivery. At ≥34 weeks, delivery is recommended once the mother is stabilized. The route depends on usual obstetric indications; preeclampsia alone is not an indication for cesarean delivery.</p>",
+    "choice_explanations": {
+      "B": "Low-dose aspirin is given early in pregnancy to prevent preeclampsia in high-risk patients. It does not treat established disease.",
+      "C": "Magnesium sulfate is more effective than phenytoin for preventing eclamptic seizures.",
+      "D": "Delivery is indicated, but the mother should be stabilized first, and vaginal delivery is often possible.",
+      "E": "Expectant management is not appropriate with severe features at 34 weeks or later."
+    },
+    "objective": "Preeclampsia with severe features is treated with antihypertensives, magnesium sulfate for seizure prophylaxis, and delivery after maternal stabilization (at 34 weeks or later)."
+  }
+]

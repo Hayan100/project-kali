@@ -1,0 +1,166 @@
+@import "tailwindcss";
+@import "@fontsource-variable/open-sans";
+
+/* Our own palette. shadcn components read these variables; change colours here only. */
+:root {
+  --background: #f4f6f9;
+  --foreground: #1c2530;
+  --card: #ffffff;
+  --card-foreground: #1c2530;
+  --popover: #ffffff;
+  --popover-foreground: #1c2530;
+  --primary: #e5484d; /* softened Aorta Med logo red (logo itself is #e3041d) */
+  --primary-foreground: #ffffff;
+  --secondary: #eaeff5;
+  --secondary-foreground: #1c2530;
+  --muted: #eaeff5;
+  --muted-foreground: #5b6776;
+  --accent: #fdeeee;
+  --accent-foreground: #a3262c;
+  --destructive: #c62828;
+  --success: #15803d;
+  --border: #dbe2ea;
+  --input: #dbe2ea;
+  --ring: #e5484d;
+  --radius: 0.5rem;
+  /* Answer colours in charts, as in UWorld: correct, incorrect, omitted; used questions. */
+  --correct: #69c869;
+  --incorrect: #f05a5b;
+  --omitted: #689bf7;
+  --used: #1e88e5;
+  /* App chrome: sidebar and the test player's top/bottom toolbars. */
+  --chrome: #1b1c20; /* graphite: neutral partner for the logo red */
+  --chrome-foreground: #dfe7f0;
+  --chrome-accent: #ff6b7a;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-correct: var(--correct);
+  --color-incorrect: var(--incorrect);
+  --color-omitted: var(--omitted);
+  --color-used: var(--used);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chrome: var(--chrome);
+  --color-chrome-foreground: var(--chrome-foreground);
+  --color-chrome-accent: var(--chrome-accent);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: "Open Sans Variable", system-ui, sans-serif;
+  }
+}
+
+/* Question and explanation HTML (from the content files). */
+.prose-q p {
+  margin-bottom: 0.75em;
+}
+.prose-q ul,
+.prose-q ol {
+  margin: 0 0 0.75em 1.5em;
+  list-style: revert;
+}
+.prose-q table {
+  margin-bottom: 0.75em;
+  border-collapse: collapse;
+}
+.prose-q th,
+.prose-q td {
+  border: 1px solid var(--border);
+  padding: 0.25em 0.75em;
+  text-align: left;
+}
+.prose-q th {
+  background: var(--muted);
+}
+
+/* Test player. Two looks (UWorld-style and NBME-style) share one screen; themes only swap variables. */
+.player {
+  --background: #ffffff;
+  --foreground: #000000;
+  --card: #ffffff;
+  --muted: #f1f3f5;
+  --muted-foreground: #6b7280;
+  --border: #d9dde2;
+  --bar: #2f4050;
+  --bar-icon: #4aa3e8;
+  font-family: Arial, Verdana, Helvetica, sans-serif;
+}
+.player-nbme {
+  --bar: #004976;
+  --bar-icon: #ffffff;
+  font-family: "Open Sans Variable", Verdana, sans-serif;
+}
+.player-nbme.theme-white .player-content {
+  background: linear-gradient(#fcfcfc, #d7dced);
+}
+.player.theme-gray {
+  --background: #e9eaec;
+  --card: #f4f5f6;
+}
+.player.theme-sepia {
+  --background: #f6eedc;
+  --card: #fbf5e8;
+  --foreground: #3b2f22;
+  --border: #dccfb4;
+  --muted: #ede2cb;
+}
+.player.theme-black {
+  --background: #000000;
+  --card: #151515;
+  --foreground: #f1f1f1;
+  --border: #3a3a3a;
+  --muted: #222222;
+  --muted-foreground: #a3a3a3;
+  --success: #4ade80;
+  --destructive: #f87171;
+  color-scheme: dark;
+}
+
+/* Highlights keep dark text so they stay readable on every theme. */
+.hl {
+  color: #1c2530;
+  border-radius: 2px;
+  cursor: pointer;
+}
+.hl-yellow {
+  background: #ffff33;
+}
+.hl-green {
+  background: #a3e865;
+}
+.hl-cyan {
+  background: #7ff0f5;
+}
+.hl-pink {
+  background: #f9b3cf;
+}
+.hl-orange {
+  background: #ffb347;
+}

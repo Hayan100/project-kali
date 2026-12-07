@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { decryptJson, fromB64, questionKey, toB64 } from './crypto.ts';
+import type { Question } from './question.ts';
+import { buildRelease } from './release.ts';
+
+const master = toB64(new Uint8Array(32).fill(7));
+const q = (id: string, status: Question['status'] = 'ready'): Question => ({
+  id,
+  version: 1,
+  status,
+  subject: 'Physiology',
+  system: 'Renal',
+  stem_html: `<p>Stem ${id}<script>x</script></p>`,
+  choices: { A: 'One', B: 'Two' },
+  correct: 'B',
+  explanation_html: '<p>Because.</p>',
+  objective: 'Learn.',
+});
+
+describe('buildRelease', () => {
+  it('encrypts ready questions only, sanitized, and indexes them', async () => {
+    const key = (x: Question) => questionKey(master, 'b', x.id, x.version);
+    const { manifest, files } = await buildRelease(
+      'b',
+      3,
+      [q('q2'), q('q1'), q('q3', 'pending')],
+      key,
+      async () => new Uint8Array(),
+    );
+    expect(manifest.release).toBe(3);
+    expect(manifest.questions.map(m => m.id)).toEqual(['q1', 'q2']);
+    const chunk = JSON.parse(new TextDecoder().decode(files[0].bytes));
+    const data = await decryptJson<{ stem_html: string }>(await key(q('q1')), fromB64(chunk.q1));
+    expect(data.stem_html).toBe('<p>Stem q1</p>');
+    expect(files[0].path).toBe(`chunks/${manifest.chunks[0].file}`);
+  });
+});

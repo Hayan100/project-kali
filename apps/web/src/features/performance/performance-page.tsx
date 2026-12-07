@@ -1,0 +1,194 @@
+import { useLiveQuery } from 'dexie-react-hooks';
+import { Printer } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { useBank } from '@/app/bank-shell';
+import { COLORS, Donut, Dot, StatList } from '@/components/stats';
+import { useIndex } from '@/lib/content';
+import { db } from '@/lib/db';
+import { percents, rank, usePeers } from '@/lib/stats';
+import { ordinal } from './breakdown';
+import { performance } from './performance';
+
+/** Everything the three Performance pages read. */
+export function usePerformance() {
+  const bank = useBank();
+  const questions = useIndex(bank.id);
+  const tests = useLiveQuery(() => db.tests.where('bankId').equals(bank.id).toArray(), [bank.id]);
+  const peers = usePeers(bank.id, tests);
+  if (!questions || !tests) return null;
+  const p = performance(tests, questions, qid => {
+    const s = percents(peers?.q[qid]);
+    return s.total ? s.correct : null;
+  });
+  return { p, hist: peers?.h ?? {}, peers };
+}
+
+/** White page card with a title row and Print, as on UWorld's performance pages. */
+export function Sheet({ title, children }: { title?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="mx-auto max-w-6xl rounded border border-[#e7eaec] bg-white px-10 py-8 text-sm text-[#212529]">
+      <div className="mb-8 flex items-center justify-between border-b border-[#e7eaec] pb-2">
+        <div className="text-base">{title}</div>
+        <button
+          type="button"
+          onClick={() => print()}
+          className="flex items-center gap-1.5 text-primary hover:underline print:hidden"
+        >
+          <Printer className="size-5" /> Print
+        </button>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+const secs = (ms: number | null) => (ms === null ? '-' : Math.round(ms / 1000));
+
+export function PerformancePage() {
+  const data = usePerformance();
+  if (!data) return null;
+  const { p, hist, peers } = data;
+  const o = p.overall;
+  const mine = rank(hist.all, o.score);
+  const median = mine && rank(hist.all, mine.median);
+  // Others' average time over every timed answer in the bank.
+  const all = Object.values(peers?.q ?? {});
+  const nt = all.reduce((s, c) => s + (c.nt ?? 0), 0);
+  const othersMs = nt ? all.reduce((s, c) => s + (c.t ?? 0), 0) / nt : null;
+
+  return (
+    <Sheet title="Statistics">
+      <div className="space-y-14">
+        <div className="flex flex-wrap items-center gap-x-14 gap-y-8">
+          <Donut
+            parts={[
+              { label: 'Correct', value: o.correct, color: COLORS.correct },
+              { label: 'Incorrect', value: o.incorrect, color: COLORS.incorrect },
+              { label: 'Omitted', value: o.omitted, color: COLORS.omitted },
+            ]}
+          />
+          <StatList
+            title="Your Score"
+            rows={[
+              ['Total Correct', o.correct],
+              ['Total Incorrect', o.incorrect],
+              ['Total Omitted', o.omitted],
+            ]}
+          />
+          <StatList
+            title="Answer Changes"
+            rows={[
+              ['Correct to Incorrect', p.changes.CI],
+              ['Incorrect to Correct', p.changes.IC],
+              ['Incorrect to Incorrect', p.changes.II],
+            ]}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-14 gap-y-8">
+          <Donut
+            parts={[
+              { label: 'Used', value: o.used, color: COLORS.used },
+              { label: 'Unused', value: o.total - o.used, color: '#757575' },
+            ]}
+          />
+          <StatList
+            title="QBank Usage"
+            rows={[
+              ['Used Questions', o.used],
+              ['Unused Questions', o.total - o.used],
+              ['Total Questions', o.total],
+            ]}
+          />
+          <StatList
+            title="Test Count"
+            rows={[
+              ['Tests Created', p.tests.created],
+              ['Tests Completed', p.tests.completed],
+              ['Suspended Tests', p.tests.suspended],
+            ]}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-end gap-x-14 gap-y-8">
+          <div className="min-w-80 flex-[2]">
+            <BellCurve you={mine?.percentile ?? null} median={median?.percentile ?? null} />
+          </div>
+          <StatList
+            title="Percentile Rank"
+            rows={[
+              [
+                <span key="y" className="flex items-center gap-3">
+                  <Dot color={COLORS.correct} /> Your Score ({ordinal(mine?.percentile ?? null)} rank)
+                </span>,
+                o.score === null ? '-' : `${o.score}%`,
+              ],
+              [
+                <span key="m" className="flex items-center gap-3">
+                  <Dot color={COLORS.used} /> Median Score ({ordinal(median?.percentile ?? null)} rank)
+                </span>,
+                mine ? `${mine.median}%` : '-',
+              ],
+              ['Your Average Time Spent (sec)', secs(p.avgTimeMs)],
+              ["Other's Average Time Spent (sec)", secs(othersMs)],
+            ]}
+          />
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+/** Inverse of the normal CDF (Winitzki's approximation), for placing a percentile on the bell curve. */
+function probit(p: number) {
+  const x = 2 * Math.min(Math.max(p, 0.01), 0.99) - 1;
+  const a = 0.147;
+  const l = Math.log(1 - x * x);
+  const t = 2 / (Math.PI * a) + l / 2;
+  return Math.SQRT2 * Math.sign(x) * Math.sqrt(Math.sqrt(t * t - l / a) - t);
+}
+
+/** UWorld-style bell curve: the median's percentile as a line at the peak, yours as a dot on the curve. */
+function BellCurve({ you, median }: { you: number | null; median: number | null }) {
+  const W = 600;
+  const H = 200;
+  const base = H - 20;
+  const sd = W / 7;
+  const x = (z: number) => W / 2 + z * sd;
+  const y = (z: number) => base - (base - 30) * Math.exp(-(z * z) / 2);
+  const curve = Array.from({ length: 121 }, (_, i) => -3 + i / 20)
+    .map((z, i) => `${i ? 'L' : 'M'}${x(z).toFixed(1)},${y(z).toFixed(1)}`)
+    .join(' ');
+  const zy = you === null ? null : probit(you / 100);
+  return (
+    <svg
+      viewBox={`0 0 ${W} ${H}`}
+      className="w-full"
+      role="img"
+      aria-label={`Percentile rank: you ${ordinal(you)}, median ${ordinal(median)}`}
+    >
+      <path d={curve} fill="none" stroke="#bdbdbd" strokeWidth={2} />
+      {median !== null && (
+        <>
+          <line x1={x(0)} x2={x(0)} y1={y(0)} y2={base} stroke={COLORS.used} strokeWidth={1.5} />
+          <text x={x(0)} y={y(0) - 8} textAnchor="middle" className="fill-[#4a4a4a] text-[13px]">
+            {ordinal(median)}
+          </text>
+        </>
+      )}
+      {zy !== null && (
+        <>
+          <text x={x(zy)} y={y(zy) - 12} textAnchor="middle" className="fill-[#4a4a4a] text-[13px]">
+            {ordinal(you)}
+          </text>
+          <circle cx={x(zy)} cy={y(zy)} r={6} fill={COLORS.correct} stroke="#fff" strokeWidth={2} />
+        </>
+      )}
+      {median === null && (
+        <text x={W / 2} y={base - 60} textAnchor="middle" className="fill-[#8d99a6] text-[14px]">
+          Ranks appear once enough students have answered.
+        </text>
+      )}
+    </svg>
+  );
+}

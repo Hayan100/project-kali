@@ -1,0 +1,20 @@
+import { expect, test } from 'vitest';
+import { cleanBlock, cleanInline } from './sanitize.ts';
+
+test('strips scripts, styles, links and event handlers', () => {
+  expect(
+    cleanBlock(
+      '<p style="font-size:15pt" onclick="x()">Hi <a href="file:///C:/x.jpg">link</a><script>alert(1)</script><img src=x onerror=alert(1)></p>',
+    ),
+  ).toBe('<p>Hi link</p>');
+});
+
+test('keeps tables with spans', () => {
+  expect(cleanBlock('<table><tr><td colspan="2" style="x">Lab</td></tr></table>')).toBe(
+    '<table><tr><td colspan="2">Lab</td></tr></table>',
+  );
+});
+
+test('inline fields drop block tags', () => {
+  expect(cleanInline('<p><b>RCA</b> occlusion</p>')).toBe('<b>RCA</b> occlusion');
+});

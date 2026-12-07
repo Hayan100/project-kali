@@ -1,0 +1,136 @@
+import { DurableObject } from 'cloudflare:workers';
+import { Bank, type Question } from '@usmle/core';
+import seedBanks from '../../../content/banks.json';
+
+/** A bank as the admin portal keeps it: the student-facing fields plus its draft state and current release. */
+export type AdminBank = Bank & { hidden: boolean; release?: number; count?: number; publishedAt?: number };
+export type Report = {
+  key: string;
+  bankId: string;
+  qid: string;
+  version: number;
+  reason: string;
+  text: string;
+  user: string;
+  email: string;
+  at: number;
+  status: 'open' | 'done';
+};
+export type LogEntry = { at: number; who: string; action: string; target: string; detail?: string };
+
+const stamp = () => `${Date.now().toString(36).padStart(9, '0')}-${crypto.randomUUID().slice(0, 6)}`;
+const qKey = (bankId: string, id: string) => `q:${bankId}:${id}`;
+const sameContent = (a: Question, b: Question) => JSON.stringify({ ...a, version: 0 }) === JSON.stringify({ ...b, version: 0 });
+
+/**
+ * One for the whole app: the admin copy of every bank and question, old question versions, student question reports
+ * and the admin audit log. Keys: `bank:<id>`, `q:<bank>:<id>`, `v:<bank>:<id>:<version>`, `rep:<stamp>`, `log:<stamp>`.
+ * Students never read this directly; they get encrypted releases built by the admin portal's Publish button.
+ */
+export class Content extends DurableObject {
+  constructor(ctx: DurableObjectState, env: never) {
+    super(ctx, env);
+    // The banks that were in content/banks.json before the admin portal start out published, so nothing disappears.
+    ctx.blockConcurrencyWhile(async () => {
+      if (await ctx.storage.get('seeded')) return;
+      for (const b of Bank.array().parse(seedBanks)) await ctx.storage.put(`bank:${b.id}`, { ...b, hidden: false, release: 1 });
+      await ctx.storage.put('seeded', true);
+    });
+  }
+
+  async banks() {
+    return [...(await this.ctx.storage.list<AdminBank>({ prefix: 'bank:' })).values()];
+  }
+
+  async saveBank(bank: AdminBank, who: string) {
+    const old = await this.ctx.storage.get<AdminBank>(`bank:${bank.id}`);
+    await this.ctx.storage.put(`bank:${bank.id}`, {
+      ...bank,
+      release: old?.release,
+      count: old?.count,
+      publishedAt: old?.publishedAt,
+    });
+    await this.log(who, old ? 'edit bank' : 'create bank', bank.id);
+  }
+
+  async setRelease(bankId: string, release: number, count: number, who: string) {
+    const bank = await this.ctx.storage.get<AdminBank>(`bank:${bankId}`);
+    if (!bank) return false;
+    await this.ctx.storage.put(`bank:${bankId}`, { ...bank, release, count, publishedAt: Date.now() });
+    await this.log(who, 'publish', bankId, `release ${release}, ${count} questions`);
+    return true;
+  }
+
+  async questions(bankId: string) {
+    return [...(await this.ctx.storage.list<Question>({ prefix: `q:${bankId}:` })).values()];
+  }
+
+  /**
+   * Saves new or edited questions (already validated). An edited question gets the next version and its old version
+   * is kept, so students' old attempts still show what they saw. Unchanged questions are skipped.
+   */
+  async saveQuestions(bankId: string, incoming: Question[], who: string) {
+    let created = 0;
+    let updated = 0;
+    for (let i = 0; i < incoming.length; i += 64) {
+      const part = incoming.slice(i, i + 64);
+      const old = await this.ctx.storage.get<Question>(part.map(q => qKey(bankId, q.id)));
+      const writes: Record<string, Question> = {};
+      for (const q of part) {
+        const prev = old.get(qKey(bankId, q.id));
+        if (prev && sameContent(prev, q)) continue;
+        if (prev) {
+          writes[`v:${bankId}:${q.id}:${prev.version}`] = prev;
+          updated++;
+        } else created++;
+        writes[qKey(bankId, q.id)] = { ...q, version: prev ? prev.version + 1 : q.version };
+      }
+      await this.ctx.storage.put(writes);
+    }
+    if (created + updated)
+      await this.log(
+        who,
+        incoming.length > 1 ? 'import' : created ? 'add question' : 'edit question',
+        bankId,
+        `${created} new, ${updated} changed`,
+      );
+    return { created, updated };
+  }
+
+  /** Status changes don't change the question's content, so they keep its version. */
+  async setStatus(bankId: string, ids: string[], status: Question['status'], who: string) {
+    const old = await this.ctx.storage.get<Question>(ids.map(id => qKey(bankId, id)));
+    await this.ctx.storage.put(Object.fromEntries([...old].map(([k, q]) => [k, { ...q, status }])));
+    await this.log(who, `mark ${status}`, bankId, ids.join(', ').slice(0, 300));
+  }
+
+  async history(bankId: string, id: string) {
+    return [...(await this.ctx.storage.list<Question>({ prefix: `v:${bankId}:${id}:` })).values()].sort(
+      (a, b) => b.version - a.version,
+    );
+  }
+
+  async report(r: Omit<Report, 'key' | 'at' | 'status'>) {
+    const key = `rep:${stamp()}`;
+    await this.ctx.storage.put(key, { ...r, key, at: Date.now(), status: 'open' });
+  }
+
+  async reports() {
+    return [...(await this.ctx.storage.list<Report>({ prefix: 'rep:', reverse: true, limit: 500 })).values()];
+  }
+
+  async setReport(key: string, status: Report['status'], who: string) {
+    const r = await this.ctx.storage.get<Report>(key);
+    if (!r) return;
+    await this.ctx.storage.put(key, { ...r, status });
+    await this.log(who, `report ${status}`, `${r.bankId}/${r.qid}`);
+  }
+
+  async log(who: string, action: string, target: string, detail?: string) {
+    await this.ctx.storage.put(`log:${stamp()}`, { at: Date.now(), who, action, target, detail } satisfies LogEntry);
+  }
+
+  async logs() {
+    return [...(await this.ctx.storage.list<LogEntry>({ prefix: 'log:', reverse: true, limit: 300 })).values()];
+  }
+}
