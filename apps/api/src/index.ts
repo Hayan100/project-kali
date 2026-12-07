@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { Bank, Question } from '@usmle/core';
+import { Bank, BookSlug, LibraryCatalog, Question, Sha256 } from '@usmle/core';
 import { questionKey, toB64 } from '@usmle/core/crypto';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -456,6 +456,37 @@ app.post('/reports', async c => {
 });
 
 /** Published, encrypted releases. Public: without keys they are unreadable. Chunk and image names are content hashes. */
+/** Published books and their topic catalogs are in the private R2 bucket. */
+async function libraryCatalog(bucket: R2Bucket) {
+  const entry = await bucket.get('library/catalog.json');
+  return entry ? LibraryCatalog.parse(await entry.json()) : [];
+}
+
+app.get('/library/books', async c =>
+  c.json(await libraryCatalog(c.env.CONTENT_FILES), 200, { 'Cache-Control': 'private, no-store' }),
+);
+
+app.get('/library/books/:id/:version/:file', async c => {
+  const id = BookSlug.safeParse(c.req.param('id'));
+  const version = Sha256.safeParse(c.req.param('version'));
+  const file = c.req.param('file');
+  if (!id.success || !version.success) return c.body(null, 404);
+  const books = await libraryCatalog(c.env.CONTENT_FILES);
+  const book = books.find(book => book.id === id.data && book.sha256 === version.data);
+  if (!book) return c.body(null, 404);
+  const part = /^part-(0|[1-9][0-9]?)\.pdf$/.exec(file);
+  const partSize = part ? book.parts?.[Number(part[1])] : undefined;
+  if (file !== 'catalog.json' && !(file === 'book.pdf' && !book.parts) && !partSize) return c.body(null, 404);
+  const obj = await c.env.CONTENT_FILES.get(`library/books/${book.id}/${book.sha256}/${file}`);
+  if (!obj) return c.body(null, 404);
+  return c.body(obj.body, 200, {
+    'Cache-Control': 'private, no-store',
+    'Content-Type': file === 'catalog.json' ? 'application/json' : 'application/pdf',
+    'Content-Length': String(obj.size),
+    'X-Content-Type-Options': 'nosniff',
+  });
+});
+
 app.get('/content/:bankId/:path{.+}', async c => {
   const bankId = BankId.parse(c.req.param('bankId'));
   const path = c.req.param('path');

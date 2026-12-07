@@ -1,13 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
-  BookOpen,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Crop,
   Eraser,
-  FolderOpen,
   Highlighter,
   List,
   MessageSquarePlus,
@@ -31,9 +29,10 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { CardDialog } from '@/features/flashcards/card-dialogs';
 import { ClipDialog } from '@/features/notebook/clip-dialog';
-import { contentOf, contentPages, flatten, importBook, loadCatalog, openPdf, type Pdf, type Subject, topicAt } from '@/lib/book';
+import { contentOf, contentPages, flatten, loadCatalog, openPdf, type Pdf, type Subject, topicAt } from '@/lib/book';
 import { type Book, db, type HighlightColor, type Mark, type TocNode } from '@/lib/db';
 import { cn } from '@/lib/utils';
+import { LibraryShelf } from './library-shelf';
 import { MARK_COLORS, PdfPage, type Pen, type Rect, renderCrop } from './pdf-page';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, c => `&${{ '&': 'amp', '<': 'lt', '>': 'gt', '"': 'quot' }[c]};`);
@@ -44,50 +43,22 @@ const PEN_COLORS = ['#1f2937', '#e5484d', '#2563eb', '#16a34a', '#9333ea'];
 const MARKER_COLORS = ['#facc15', '#4ade80', '#f472b6', '#60a5fa', '#fb923c'];
 const SIZES = { pen: [1, 2, 3.5], highlighter: [2, 3, 4.5] };
 
-/** Medical Library: the student's own copy of a review book, read as an ebook with highlights, ink, clips and flashcards. */
 export function LibraryPage() {
   const books = useLiveQuery(() => db.books.toArray());
-  const [params] = useSearchParams();
-  const book = books?.[0];
+  const [params, setParams] = useSearchParams();
+  const bookId = params.get('book');
+  const reading = ['topic', 'page', 'q', 'mark'].some(key => params.has(key));
+  const book = bookId ? books?.find(book => book.id === bookId) : reading ? books?.[0] : undefined;
   const subjects = useMemo(() => (book ? contentOf(book.toc) : []), [book]);
   if (!books) return null;
-  if (!book) return <Upload />;
-  const reading = params.has('topic') || params.has('page') || params.has('q');
-  return reading ? <Reader book={book} subjects={subjects} /> : <Home book={book} subjects={subjects} />;
-}
-
-function Upload() {
-  const [step, setStep] = useState('');
-  const [error, setError] = useState('');
+  if (!book) return <LibraryShelf books={books} onOpen={selected => setParams({ book: selected.id })} />;
+  if (reading) return <Reader key={book.id} book={book} subjects={subjects} />;
   return (
-    <div className="mx-auto max-w-2xl rounded-md bg-white p-8 text-center text-[#3c4a57] shadow-sm">
-      <BookOpen className="mx-auto mb-3 size-10 text-primary" />
-      <h2 className="text-lg font-semibold">Open your copy of First Aid</h2>
-      <p className="mt-2 text-sm">
-        Choose your own copy of <i>First Aid for the USMLE Step 1</i> (the book file you have). It stays on this device and is
-        never uploaded. Your highlights, handwriting, notes and clips back up with your progress.
-      </p>
-      <label className="mt-5 inline-flex cursor-pointer items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm text-white">
-        <FolderOpen className="size-4" /> {step || 'Choose book file'}
-        <input
-          type="file"
-          accept="application/pdf"
-          className="sr-only"
-          disabled={!!step}
-          onChange={async e => {
-            const file = e.target.files?.[0];
-            if (!file) return;
-            setError('');
-            try {
-              await importBook(file, setStep);
-            } catch {
-              setError('That file could not be opened as a book.');
-            }
-            setStep('');
-          }}
-        />
-      </label>
-      {error && <p className="mt-3 text-sm text-incorrect">{error}</p>}
+    <div className="space-y-4">
+      <Button variant="outline" onClick={() => setParams({})}>
+        <ChevronLeft /> All books
+      </Button>
+      <Home key={book.id} book={book} subjects={subjects} />
     </div>
   );
 }
@@ -112,10 +83,21 @@ function Home({ book, subjects }: { book: Book; subjects: Subject[] }) {
   const hits = term
     ? subjects.flatMap(s => topicsOf(s).filter(t => t.node.title.toLowerCase().includes(term))).slice(0, 100)
     : [];
-  const openTopic = (n: TocNode) => setParams({ topic: n.id });
+  const openTopic = (n: TocNode) => setParams({ book: book.id, topic: n.id });
   const label = (p: number) => book.labels[p - 1] ?? String(p);
 
-  if (!subject) return <p className="text-sm">This book has no study chapters in its contents. Load its catalog file below.</p>;
+  if (!subject) {
+    return (
+      <div className="space-y-3 rounded-md border bg-white p-5">
+        <h2 className="font-semibold">{bookTitle(book)}</h2>
+        <p className="text-sm">This PDF has no study bookmarks.</p>
+        <div className="flex items-center gap-4">
+          <Button onClick={() => setParams({ book: book.id, page: String(book.at?.page ?? 1) })}>Read book</Button>
+          <CatalogInput book={book} />
+        </div>
+      </div>
+    );
+  }
   const allOpen = subject.node.children.every(c => open[c.id] !== false);
 
   return (
@@ -165,7 +147,9 @@ function Home({ book, subjects }: { book: Book; subjects: Subject[] }) {
           <input
             value={q}
             onChange={e => setQ(e.target.value)}
-            onKeyDown={e => e.key === 'Enter' && term && setParams({ q: q.trim(), page: String(subject.node.page) })}
+            onKeyDown={e =>
+              e.key === 'Enter' && term && setParams({ book: book.id, q: q.trim(), page: String(subject.node.page) })
+            }
             placeholder="Search topics · press Enter to search the whole book"
             className="min-w-0 flex-1 py-1 text-sm outline-none"
           />
@@ -258,25 +242,42 @@ function Home({ book, subjects }: { book: Book; subjects: Subject[] }) {
         )}
       </section>
 
-      <p className="flex gap-4 text-xs text-[#8d99a6]">
-        <label className="cursor-pointer text-primary">
-          Load catalog file
-          <input
-            type="file"
-            accept="application/json,.json"
-            className="sr-only"
-            onChange={async e => {
-              const file = e.target.files?.[0];
-              if (file) await loadCatalog(file, book).catch((err: Error) => alert(err.message));
-              e.target.value = '';
-            }}
-          />
-        </label>
-        <button type="button" className="text-primary" onClick={() => db.books.delete(book.id)}>
-          Use a different book file
-        </button>
+      <div className="flex gap-4 text-xs text-[#8d99a6]">
+        <CatalogInput book={book} />
         <span className="ml-auto">The book file stays on this device.</span>
-      </p>
+      </div>
+    </div>
+  );
+}
+
+function CatalogInput({ book }: { book: Book }) {
+  const [error, setError] = useState('');
+  return (
+    <div>
+      <label className="cursor-pointer text-sm text-primary">
+        Load catalog file
+        <input
+          type="file"
+          accept="application/json,.json"
+          className="sr-only"
+          onChange={async e => {
+            const file = e.currentTarget.files?.[0];
+            e.currentTarget.value = '';
+            if (!file) return;
+            setError('');
+            try {
+              await loadCatalog(file, book);
+            } catch (error) {
+              setError(error instanceof Error ? error.message : 'Could not open the catalog.');
+            }
+          }}
+        />
+      </label>
+      {error && (
+        <p role="alert" className="text-sm text-incorrect">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -311,7 +312,10 @@ function Reader({ book, subjects }: { book: Book; subjects: Subject[] }) {
   const [redo, setRedo] = useState<Mark[]>([]);
   const scroller = useRef<HTMLDivElement>(null);
 
-  const pages = useMemo(() => contentPages(subjects), [subjects]);
+  const pages = useMemo(
+    () => (subjects.length ? contentPages(subjects) : Array.from({ length: book.pages }, (_, i) => i + 1)),
+    [book.pages, subjects],
+  );
   const flat = useMemo(() => flatten(subjects.map(s => s.node)), [subjects]);
   const indexOf = useMemo(() => new Map(pages.map((p, i) => [p, i])), [pages]);
   const label = (p: number) => book.labels[p - 1] ?? String(p);
@@ -433,6 +437,7 @@ function Reader({ book, subjects }: { book: Book; subjects: Subject[] }) {
   useEffect(() => {
     if (!size || !opened.current) return;
     const id = setTimeout(() => {
+      if (!opened.current) return;
       db.books
         .where(':id')
         .equals(book.id)
@@ -440,10 +445,11 @@ function Reader({ book, subjects }: { book: Book; subjects: Subject[] }) {
           b.at = { page, topic: topicId };
           if (!b.read?.includes(page)) b.read = [...(b.read ?? []), page];
         });
-      setParams(topicId ? { topic: topicId } : { page: String(page) }, { replace: true });
+      const location = new URLSearchParams({ book: book.id, ...(topicId ? { topic: topicId } : { page: String(page) }) });
+      if (location.toString() !== params.toString()) setParams(location, { replace: true });
     }, 800);
     return () => clearTimeout(id);
-  }, [page, topicId, size, book.id, setParams]);
+  }, [page, topicId, size, book.id, params, setParams]);
 
   useEffect(() => {
     const el = scroller.current;
@@ -455,7 +461,7 @@ function Reader({ book, subjects }: { book: Book; subjects: Subject[] }) {
 
   const source = (p: number) => {
     const t = topicAt(flat, p, Number.NEGATIVE_INFINITY);
-    return `<a href="/bank/${bank.id}/library?page=${p}">${esc(bookTitle(book))}, p. ${esc(label(p))}</a>${t ? ` · ${esc(t.title)}` : ''}`;
+    return `<a href="/bank/${bank.id}/library?book=${book.id}&amp;page=${p}">${esc(bookTitle(book))}, p. ${esc(label(p))}</a>${t ? ` · ${esc(t.title)}` : ''}`;
   };
   const save = async (m: Omit<Mark, 'id' | 'bankId' | 'book' | 'updatedAt'>) => {
     const topicId = topicAt(flat, m.page, Number.NEGATIVE_INFINITY)?.id;
@@ -508,7 +514,13 @@ function Reader({ book, subjects }: { book: Book; subjects: Subject[] }) {
     <div className="-m-6 flex h-[calc(100vh-4rem)] flex-col bg-[#e9ecef] text-[#3c4a57]">
       {/* Top bar: back, where you are (opens the contents), topic arrows, notebook and flashcards. */}
       <header className="flex items-center gap-1 bg-[#2f4050] px-2 py-1.5 text-white">
-        <IconBtn label="Back to library" onClick={() => setParams({})}>
+        <IconBtn
+          label="Back to book topics"
+          onClick={() => {
+            opened.current = false;
+            setParams({ book: book.id });
+          }}
+        >
           <ChevronLeft />
         </IconBtn>
         <button

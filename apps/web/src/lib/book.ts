@@ -1,5 +1,7 @@
+import { type LibraryBook, LibraryCatalog, sha256Hex } from '@usmle/core';
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import { api, remote } from './api';
 import { type Book, db, type TocNode } from './db';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -10,7 +12,19 @@ export type Pdf = pdfjs.PDFDocumentProxy;
 // The student's own PDF stays on their device (IndexedDB). Only their highlights and clips back up.
 
 /** Opens a PDF blob; `destroy()` on the returned task closes it and frees its worker. */
-export const openPdf = (blob: Blob) => pdfjs.getDocument({ url: URL.createObjectURL(blob) });
+export function openPdf(blob: Blob) {
+  const url = URL.createObjectURL(blob);
+  const task = pdfjs.getDocument({ url });
+  const destroy = task.destroy.bind(task);
+  task.destroy = async () => {
+    try {
+      await destroy();
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  };
+  return task;
+}
 
 type Vp = { convertToViewportPoint(x: number, y: number): number[] };
 /** PDF rect [x1, y1, x2, y2] to viewport pixels, normalized so x1 < x2 and y1 < y2. */
@@ -71,19 +85,100 @@ export async function buildToc(pdf: Pdf): Promise<TocNode[]> {
 /** Stores the student's PDF on this device with its contents table and page labels. */
 export async function importBook(file: File, onStep?: (s: string) => void): Promise<Book> {
   onStep?.('Checking the file…');
-  const id = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()))]
-    .map(b => b.toString(16).padStart(2, '0'))
-    .join('');
+  const id = await sha256Hex(new Uint8Array(await file.arrayBuffer()));
   const existing = await db.books.get(id);
   if (existing) return existing;
   const task = openPdf(file);
-  const pdf = await task.promise;
-  onStep?.('Reading the bookmarks…');
-  const labels = (await pdf.getPageLabels()) ?? Array.from({ length: pdf.numPages }, (_, i) => String(i + 1));
-  const book: Book = { id, name: file.name, size: file.size, blob: file, pages: pdf.numPages, labels, toc: await buildToc(pdf) };
-  await task.destroy();
-  await db.books.put(book);
-  return book;
+  try {
+    const pdf = await task.promise;
+    onStep?.('Reading the bookmarks…');
+    const labels = (await pdf.getPageLabels()) ?? Array.from({ length: pdf.numPages }, (_, i) => String(i + 1));
+    const book: Book = {
+      id,
+      name: file.name,
+      size: file.size,
+      blob: file,
+      pages: pdf.numPages,
+      labels,
+      toc: await buildToc(pdf),
+    };
+    await db.books.put(book);
+    return book;
+  } finally {
+    await task.destroy();
+  }
+}
+
+export async function listLibraryBooks(signal?: AbortSignal) {
+  if (!remote) return [];
+  const response = await api('/library/books', { cache: 'no-store', signal });
+  if (response.status === 404) return [];
+  return LibraryCatalog.parse(await response.json());
+}
+
+export const libraryBookTitle = (book: LibraryBook) => [book.title, book.edition].filter(Boolean).join(' ');
+
+export async function downloadLibraryBook(book: LibraryBook, onProgress: (bytes: number) => void) {
+  const prefix = `/library/books/${book.id}/${book.sha256}`;
+  const indexResponse = await api(`${prefix}/catalog.json`, { cache: 'no-store' });
+  if (!indexResponse.ok) throw new Error('This book’s topic catalog is unavailable.');
+  const catalog = await indexResponse.json();
+  const toc = fromCatalog(catalog, { id: book.sourceSha256, pages: book.pages });
+  if (!toc.length) throw new Error('This book’s topic catalog is empty.');
+  const existing = await db.books.get(book.sourceSha256);
+  if (existing) {
+    await db.books.put({ ...existing, toc });
+    return;
+  }
+
+  const parts: BlobPart[] = [];
+  let received = 0;
+  const files = book.parts?.map((size, index) => ({ name: `part-${index}.pdf`, size })) ?? [
+    { name: 'book.pdf', size: book.size },
+  ];
+  for (const { name, size } of files) {
+    const response = await api(`${prefix}/${name}`, { cache: 'no-store' });
+    if (!response.ok || !response.body) throw new Error('This book is unavailable.');
+    const reader = response.body.getReader();
+    let receivedPart = 0;
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        receivedPart += value.byteLength;
+        if (receivedPart > size) throw new Error('The download is larger than expected.');
+        received += value.byteLength;
+        parts.push(value);
+        onProgress(received);
+      }
+      if (receivedPart !== size) throw new Error('The download ended early. Try downloading the book again.');
+    } catch (error) {
+      await reader.cancel().catch(() => {});
+      throw error;
+    } finally {
+      reader.releaseLock();
+    }
+  }
+  const blob = new Blob(parts, { type: 'application/pdf' });
+  if (received !== book.size || (await sha256Hex(new Uint8Array(await blob.arrayBuffer()))) !== book.sha256)
+    throw new Error('The downloaded book failed verification. Try downloading it again.');
+  const task = openPdf(blob);
+  try {
+    const pdf = await task.promise;
+    if (pdf.numPages !== book.pages) throw new Error('The downloaded book has an unexpected page count.');
+    const labels = (await pdf.getPageLabels()) ?? Array.from({ length: pdf.numPages }, (_, i) => String(i + 1));
+    await db.books.add({
+      id: book.sourceSha256,
+      name: libraryBookTitle(book),
+      size: blob.size,
+      blob,
+      pages: book.pages,
+      labels,
+      toc,
+    });
+  } finally {
+    await task.destroy();
+  }
 }
 
 /** Every node in reading order, with its path of titles. */
