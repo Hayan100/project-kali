@@ -312,10 +312,11 @@ function Reader({ book, subjects }: { book: Book; subjects: Subject[] }) {
   const [redo, setRedo] = useState<Mark[]>([]);
   const scroller = useRef<HTMLDivElement>(null);
 
-  const pages = useMemo(
-    () => (subjects.length ? contentPages(subjects) : Array.from({ length: book.pages }, (_, i) => i + 1)),
-    [book.pages, subjects],
-  );
+  const pages = useMemo(() => {
+    const all = subjects.length ? contentPages(subjects) : Array.from({ length: book.pages }, (_, i) => i + 1);
+    const excluded = new Set(book.excludedPages);
+    return all.filter(page => !excluded.has(page));
+  }, [book.excludedPages, book.pages, subjects]);
   const flat = useMemo(() => flatten(subjects.map(s => s.node)), [subjects]);
   const indexOf = useMemo(() => new Map(pages.map((p, i) => [p, i])), [pages]);
   const label = (p: number) => book.labels[p - 1] ?? String(p);

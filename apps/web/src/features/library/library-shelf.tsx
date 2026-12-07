@@ -2,7 +2,15 @@ import type { LibraryBook } from '@usmle/core';
 import { BookOpen, Download, FolderOpen } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { contentOf, downloadLibraryBook, flatten, importBook, libraryBookTitle, listLibraryBooks } from '@/lib/book';
+import {
+  contentOf,
+  downloadLibraryBook,
+  flatten,
+  importBook,
+  libraryBookTitle,
+  listLibraryBooks,
+  refreshBookTopics,
+} from '@/lib/book';
 import type { Book } from '@/lib/db';
 
 const megabytes = (bytes: number) => `${(bytes / 1_000_000).toFixed(1)} MB`;
@@ -112,7 +120,14 @@ export function LibraryShelf({ books, onOpen }: { books: Book[]; onOpen: (book: 
                 </p>
               )}
               {local ? (
-                <Button onClick={() => onOpen(local)}>Open</Button>
+                <Button
+                  onClick={async () => {
+                    const selected = hosted ? await refreshBookTopics(hosted, local).catch(() => local) : local;
+                    onOpen(selected);
+                  }}
+                >
+                  Open
+                </Button>
               ) : hosted ? (
                 <Button onClick={() => void download(hosted)} disabled={pending}>
                   <Download /> {error ? 'Retry download' : 'Download'}

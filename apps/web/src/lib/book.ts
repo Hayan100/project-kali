@@ -118,19 +118,37 @@ export async function listLibraryBooks(signal?: AbortSignal) {
 
 export const libraryBookTitle = (book: LibraryBook) => [book.title, book.edition].filter(Boolean).join(' ');
 
-export async function downloadLibraryBook(book: LibraryBook, onProgress: (bytes: number) => void) {
-  const prefix = `/library/books/${book.id}/${book.sha256}`;
-  const indexResponse = await api(`${prefix}/catalog.json`, { cache: 'no-store' });
-  if (!indexResponse.ok) throw new Error('This book’s topic catalog is unavailable.');
-  const catalog = await indexResponse.json();
+const libraryBookPath = (book: LibraryBook) => `/library/books/${book.id}/${book.sha256}`;
+
+async function fetchBookTopics(book: LibraryBook) {
+  const response = await api(`${libraryBookPath(book)}/catalog.json`, { cache: 'no-store' });
+  if (!response.ok) throw new Error('This book’s topic catalog is unavailable.');
+  const catalog = await response.json();
   const toc = fromCatalog(catalog, { id: book.sourceSha256, pages: book.pages });
   if (!toc.length) throw new Error('This book’s topic catalog is empty.');
+  return { toc, excludedPages: excludedPages(catalog, book.pages), catalogVersion: book.sha256 };
+}
+
+export async function refreshBookTopics(book: LibraryBook, local: Book): Promise<Book> {
+  if (local.catalogVersion === book.sha256) return local;
+  const topics = await fetchBookTopics(book);
+  return db.transaction('rw', db.books, async () => {
+    const current = await db.books.get(local.id);
+    if (!current) return local;
+    const updated = { ...current, ...topics };
+    await db.books.put(updated);
+    return updated;
+  });
+}
+
+export async function downloadLibraryBook(book: LibraryBook, onProgress: (bytes: number) => void) {
   const existing = await db.books.get(book.sourceSha256);
   if (existing) {
-    await db.books.put({ ...existing, toc });
+    await refreshBookTopics(book, existing);
     return;
   }
-
+  const topics = await fetchBookTopics(book);
+  const prefix = libraryBookPath(book);
   const parts: BlobPart[] = [];
   let received = 0;
   const files = book.parts?.map((size, index) => ({ name: `part-${index}.pdf`, size })) ?? [
@@ -174,7 +192,7 @@ export async function downloadLibraryBook(book: LibraryBook, onProgress: (bytes:
       blob,
       pages: book.pages,
       labels,
-      toc,
+      ...topics,
     });
   } finally {
     await task.destroy();
@@ -199,7 +217,10 @@ type CatTopic = {
   endPdfPage?: number;
   topics?: CatTopic[];
 };
-type Catalog = { book?: { pdf?: { sha256?: string } }; groups?: { id: string; title: string; chapters?: CatTopic[] }[] };
+type Catalog = {
+  book?: { pdf?: { sha256?: string; excludedPdfPages?: unknown } };
+  groups?: { id: string; title: string; chapters?: CatTopic[] }[];
+};
 
 /**
  * Contents from a catalog file the student loads (groups → chapters → nested topics), kept on the device like the book.
@@ -243,8 +264,21 @@ export function fromCatalog(json: unknown, book: Pick<Book, 'id' | 'pages'>): To
 
 /** Replaces a book's contents with a catalog file's. */
 export async function loadCatalog(file: File, book: Book) {
-  const toc = fromCatalog(JSON.parse(await file.text()), book);
-  await db.books.put({ ...book, toc });
+  const catalog = JSON.parse(await file.text());
+  const toc = fromCatalog(catalog, book);
+  await db.books.put({ ...book, toc, excludedPages: excludedPages(catalog, book.pages), catalogVersion: undefined });
+}
+
+function excludedPages(json: unknown, pages: number): number[] {
+  const excluded = (json as Catalog)?.book?.pdf?.excludedPdfPages;
+  if (!Array.isArray(excluded)) return [];
+  return [...new Set(excluded.filter((page): page is number => Number.isInteger(page) && page >= 1 && page <= pages))];
+}
+
+function studyTopics(nodes: TocNode[]): TocNode[] {
+  return nodes
+    .filter(node => !/^notes$/i.test(node.title.trim()))
+    .map(node => ({ ...node, children: studyTopics(node.children) }));
 }
 
 // Parts of a review book that aren't study material: cover, authors, guides, indexes and so on.
@@ -259,8 +293,8 @@ export function contentOf(toc: TocNode[]): Subject[] {
   for (const g of toc) {
     if (SKIP.test(g.title) || SKIP.test(g.id)) continue;
     const kids = g.children.filter(c => !/overview/i.test(c.title) && !SKIP.test(c.title));
-    if (kids.length) out.push(...kids.map(node => ({ group: g.title, node })));
-    else out.push({ group: g.title, node: g });
+    if (kids.length) out.push(...studyTopics(kids).map(node => ({ group: g.title, node })));
+    else out.push({ group: g.title, node: { ...g, children: studyTopics(g.children) } });
   }
   return out;
 }

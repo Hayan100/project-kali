@@ -149,6 +149,8 @@ export interface Book {
   pages: number;
   labels: string[]; // printed page label per PDF page
   toc: TocNode[];
+  excludedPages?: number[]; // physical PDF pages omitted from study navigation
+  catalogVersion?: string;
   at?: { page: number; topic?: string; y?: number }; // where the student left off
   read?: number[]; // pages the student has scrolled through, for progress
 }
