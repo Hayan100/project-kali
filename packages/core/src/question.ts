@@ -12,6 +12,10 @@ export const QuestionImage = z.object({
   label: text,
   where: z.enum(['question', 'explanation']),
   credit: text, // "Own work" or the licence and author
+  inlineId: z
+    .string()
+    .regex(/^[a-z0-9-]{1,64}$/)
+    .optional(),
 });
 
 export const Question = z
@@ -23,11 +27,17 @@ export const Question = z
     system: text,
     topic: z.string().optional(),
     stem_html: text,
-    choices: z.partialRecord(Letter, text),
+    choices: z.partialRecord(Letter, z.string()),
     correct: Letter,
     explanation_html: text,
     choice_explanations: z.partialRecord(Letter, text).optional(),
-    objective: text,
+    objective: z.string().trim().default(''),
+    source_stats: z
+      .object({
+        correct: z.number().min(0).max(100).optional(),
+        choices: z.partialRecord(Letter, z.number().min(0).max(100)).optional(),
+      })
+      .optional(),
     images: z.array(QuestionImage).optional(),
   })
   .superRefine((q, ctx) => {
@@ -39,6 +49,9 @@ export const Question = z
       ctx.addIssue({ code: 'custom', path: ['correct'], message: 'must be one of the choice letters' });
     for (const k of Object.keys(q.choice_explanations ?? {}))
       if (!keys.includes(k)) ctx.addIssue({ code: 'custom', path: ['choice_explanations', k], message: 'unknown choice letter' });
+    const inlineIds = (q.images ?? []).flatMap(image => (image.inlineId ? [image.inlineId] : []));
+    if (new Set(inlineIds).size !== inlineIds.length)
+      ctx.addIssue({ code: 'custom', path: ['images'], message: 'duplicate inline image ID' });
   });
 export type Question = z.infer<typeof Question>;
 

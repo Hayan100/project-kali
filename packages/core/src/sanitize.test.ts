@@ -18,3 +18,11 @@ test('keeps tables with spans', () => {
 test('inline fields drop block tags', () => {
   expect(cleanInline('<p><b>RCA</b> occlusion</p>')).toBe('<b>RCA</b> occlusion');
 });
+
+test('keeps an inline figure placeholder in its table cell', () => {
+  expect(
+    cleanBlock(
+      '<table><tr><td>A</td><td><img data-fig="question-1" src="https://example.com/x" width="320" onerror="x()"></td></tr></table>',
+    ),
+  ).toBe('<table><tr><td>A</td><td><img data-fig="question-1" width="320" /></td></tr></table>');
+});

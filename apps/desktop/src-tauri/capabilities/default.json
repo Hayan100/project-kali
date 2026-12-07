@@ -5,7 +5,10 @@
   "windows": ["main"],
   "permissions": [
     "core:default",
-    "opener:allow-open-url",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "https://uxuhpcacdkjvlwqpwprh.supabase.co/auth/v1/authorize[?]*" }]
+    },
     "deep-link:default",
     "updater:default",
     "process:allow-restart"

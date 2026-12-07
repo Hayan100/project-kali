@@ -41,7 +41,11 @@ export async function signInWithGoogle() {
   });
   if (error) throw error;
   const { openUrl } = await import('@tauri-apps/plugin-opener');
-  await openUrl(data.url);
+  try {
+    await openUrl(data.url);
+  } catch (cause) {
+    throw new Error('Aorta Med could not open Google sign-in in your browser.', { cause });
+  }
 }
 
 type GoogleId = {

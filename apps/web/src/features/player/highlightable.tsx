@@ -1,3 +1,4 @@
+import type { Question } from '@usmle/core';
 import { NotebookText, Trash2, Zap } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Highlighter from 'web-highlighter';
@@ -23,6 +24,7 @@ export function selectionHtml() {
 
 interface Props {
   html: string;
+  images?: Question['images'];
   where: Highlight['where'];
   saved: Highlight[];
   onChange(list: Highlight[]): void;
@@ -32,12 +34,12 @@ interface Props {
 
 // HTML the student can highlight: select text, pick a colour; click a highlight to recolour or remove it.
 // Mount with a key per question: saved highlights are applied once, on mount.
-export function Highlightable({ html, where, saved, onChange, onClip, className }: Props) {
+export function Highlightable({ html, images, where, saved, onChange, onClip, className }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const hl = useRef<Highlighter>(null);
   const list = useRef(saved.filter(h => h.where === where));
   const [menu, setMenu] = useState<{ x: number; y: number; id?: string } | null>(null);
-  const content = useMemo(() => safeHtml(html), [html]);
+  const content = useMemo(() => safeHtml(html, images), [html, images]);
   const multicolor = useSettings(s => s.multicolor);
 
   useEffect(() => {

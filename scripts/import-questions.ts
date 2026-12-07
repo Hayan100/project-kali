@@ -40,7 +40,7 @@ if (problems.length) {
   process.exit(1);
 }
 
-const questions = batch.map(({ q }) => sanitizeQuestion(q as Question));
+const questions = batch.map(({ q }) => sanitizeQuestion(Question.parse(q)));
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set (see .env.example)');
 const sql = postgres(process.env.DATABASE_URL, { prepare: false, max: 1 });
 let added = 0,

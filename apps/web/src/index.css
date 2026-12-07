@@ -99,6 +99,13 @@
 .prose-q th {
   background: var(--muted);
 }
+.prose-q img[data-fig] {
+  max-width: 100%;
+  height: auto;
+}
+.choice-content > :last-child {
+  margin-bottom: 0;
+}
 
 /* Test player. Two looks (UWorld-style and NBME-style) share one screen; themes only swap variables. */
 .player {

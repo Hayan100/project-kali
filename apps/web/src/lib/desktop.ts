@@ -7,8 +7,22 @@ import { supabase } from './supabase';
 /** Google sign-in finishes in the browser, which opens aortamed://auth?code=… back into the app. */
 function finishSignIn(urls: string[] | null) {
   for (const link of urls ?? []) {
-    const code = new URL(link).searchParams.get('code');
-    if (code) supabase?.auth.exchangeCodeForSession(code).catch(e => alert(`Sign-in failed: ${e.message ?? e}`));
+    let url: URL;
+    try {
+      url = new URL(link);
+    } catch {
+      continue;
+    }
+    if (url.protocol !== 'aortamed:' || url.hostname !== 'auth') continue;
+    const code = url.searchParams.get('code');
+    if (code)
+      supabase?.auth
+        .exchangeCodeForSession(code)
+        .then(({ error }) => {
+          if (error) alert(`Sign-in failed: ${error.message}`);
+        })
+        .catch(() => alert('Sign-in failed. Please try again.'));
+    else if (url.searchParams.has('error')) alert('Google sign-in was cancelled or could not be completed.');
   }
 }
 getCurrent().then(finishSignIn);

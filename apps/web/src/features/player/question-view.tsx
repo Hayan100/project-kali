@@ -1,9 +1,10 @@
 import type { Letter, Question } from '@usmle/core';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { AlignLeft, Check, Clock, Flag, X } from 'lucide-react';
+import { useId } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { db, type TestItem } from '@/lib/db';
-import { Html } from '@/lib/html';
+import { safeHtml } from '@/lib/html';
 import { useAnswerStats } from '@/lib/stats';
 import { cn } from '@/lib/utils';
 import { type Clips, Highlightable } from './highlightable';
@@ -16,7 +17,7 @@ const escapeText = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 const explanationHtml = (q: Question, letters: Letter[]) =>
   q.explanation_html +
   letters.map(l => (q.choice_explanations?.[l] ? `<p><b>(Choice ${l})</b> ${q.choice_explanations[l]}</p>` : '')).join('') +
-  `<p><b>Educational objective:</b><br>${escapeText(q.objective)}</p>`;
+  (q.objective ? `<p><b>Educational objective:</b><br>${escapeText(q.objective)}</p>` : '');
 
 const spent = (ms: number) => {
   const s = Math.floor(ms / 1000);
@@ -46,12 +47,14 @@ export function QuestionView({
     })),
   );
   const { split, appearance, elimination, hidePercent } = useSettings();
+  const choiceId = useId();
   const tests = useLiveQuery(() => db.tests.where('bankId').equals(bankId).toArray(), [bankId]);
   const nbme = appearance === 'nbme';
   const reveal = review || item.submitted;
   const statsOf = useAnswerStats(bankId, tests);
   const stats = reveal && !hidePercent ? statsOf(item.qid) : undefined;
   const showStats = !!stats?.total;
+  const sourceStats = reveal && !hidePercent ? question.source_stats : undefined;
   const letters = Object.keys(question.choices) as Letter[];
   const onHighlights = (where: 'stem' | 'explanation') => (list: Parameters<typeof setHighlights>[2]) =>
     setHighlights(item.qid, where, list);
@@ -69,6 +72,7 @@ export function QuestionView({
         onClip={onClip}
         key={`${item.qid}-stem`}
         html={question.stem_html}
+        images={question.images}
         where="stem"
         saved={item.highlights}
         onChange={onHighlights('stem')}
@@ -87,16 +91,19 @@ export function QuestionView({
                 {isAnswer && <Check className="size-5 text-success" />}
                 {isWrong && <X className="size-5 text-destructive" />}
               </span>
-              <button
-                type="button"
-                disabled={reveal}
-                onClick={() => select(l)}
-                onContextMenu={e => {
-                  e.preventDefault();
-                  strike(l);
-                }}
-                className="flex items-start gap-3 text-left disabled:cursor-default"
-              >
+              <div className="relative flex min-w-0 items-start gap-3 text-left">
+                <button
+                  type="button"
+                  disabled={reveal}
+                  aria-labelledby={`${choiceId}-${l}`}
+                  aria-pressed={item.selected === l}
+                  onClick={() => select(l)}
+                  onContextMenu={e => {
+                    e.preventDefault();
+                    strike(l);
+                  }}
+                  className="absolute inset-0 min-w-full rounded disabled:cursor-default"
+                />
                 <span
                   className={cn(
                     'mt-0.5 grid size-[1.2em] shrink-0 place-items-center rounded-full border-2 border-[#555] bg-white',
@@ -105,11 +112,20 @@ export function QuestionView({
                 >
                   {item.selected === l && <span className="size-[0.6em] rounded-full bg-primary" />}
                 </span>
-                <span className={cn(struck && 'text-muted-foreground line-through')}>
-                  {l}. <Html html={question.choices[l] ?? ''} />
-                  {showStats && ` (${stats.choice(l)}%)`}
-                </span>
-              </button>
+                <div
+                  id={`${choiceId}-${l}`}
+                  className={cn('flex min-w-0 items-start gap-1', struck && 'text-muted-foreground line-through')}
+                >
+                  <span>{l}.</span>
+                  <div
+                    className="prose-q choice-content min-w-0"
+                    // biome-ignore lint/security/noDangerouslySetInnerHtml: sanitized by safeHtml
+                    dangerouslySetInnerHTML={safeHtml(question.choices[l] ?? '', question.images)}
+                  />
+                  {showStats && `(${stats.choice(l)}%)`}
+                  {sourceStats?.choices?.[l] !== undefined && `(${sourceStats.choices[l]}% source)`}
+                </div>
+              </div>
               {elimination &&
                 !reveal &&
                 (nbme ? (
@@ -152,7 +168,14 @@ export function QuestionView({
           Submit
         </button>
       )}
-      {reveal && <Result item={item} correct={question.correct} answeredCorrectly={showStats ? stats.correct : undefined} />}
+      {reveal && (
+        <Result
+          item={item}
+          correct={question.correct}
+          answeredCorrectly={showStats ? stats.correct : undefined}
+          sourceCorrect={sourceStats?.correct}
+        />
+      )}
     </section>
   );
 
@@ -168,6 +191,7 @@ export function QuestionView({
         onClip={onClip}
         key={`${item.qid}-explanation`}
         html={explanationHtml(question, letters)}
+        images={question.images}
         where="explanation"
         saved={item.highlights}
         onChange={onHighlights('explanation')}
@@ -194,12 +218,22 @@ export function QuestionView({
   );
 }
 
-function Result({ item, correct, answeredCorrectly }: { item: TestItem; correct: Letter; answeredCorrectly?: number }) {
+function Result({
+  item,
+  correct,
+  answeredCorrectly,
+  sourceCorrect,
+}: {
+  item: TestItem;
+  correct: Letter;
+  answeredCorrectly?: number;
+  sourceCorrect?: number;
+}) {
   const label = item.correct === null ? 'Omitted' : item.correct ? 'Correct' : 'Incorrect';
   return (
     <div
       className={cn(
-        'flex max-w-xl items-center gap-10 rounded border border-l-4 bg-card px-3 py-3 shadow-sm',
+        'flex max-w-xl flex-wrap items-center gap-x-10 gap-y-3 rounded border border-l-4 bg-card px-3 py-3 shadow-sm',
         item.correct ? 'border-l-success' : 'border-l-destructive',
       )}
     >
@@ -208,14 +242,21 @@ function Result({ item, correct, answeredCorrectly }: { item: TestItem; correct:
         <div className="text-[0.75em] text-muted-foreground">Correct answer</div>
         <div className="text-[0.9em]">{correct}</div>
       </div>
-      {answeredCorrectly !== undefined && (
-        <div className="flex items-center gap-2 leading-tight">
-          <AlignLeft className="size-7 stroke-1 text-muted-foreground" />
-          <div>
-            <div className="text-[0.9em]">{answeredCorrectly}%</div>
-            <div className="text-[0.75em] text-muted-foreground">Answered correctly</div>
+      {(
+        [
+          ['Answered correctly', answeredCorrectly],
+          ['Answered correctly (source)', sourceCorrect],
+        ] as const
+      ).map(([label, percent]) =>
+        percent === undefined ? null : (
+          <div key={label} className="flex items-center gap-2 leading-tight">
+            <AlignLeft className="size-7 stroke-1 text-muted-foreground" />
+            <div>
+              <div className="text-[0.9em]">{percent}%</div>
+              <div className="text-[0.75em] text-muted-foreground">{label}</div>
+            </div>
           </div>
-        </div>
+        ),
       )}
       <div className="flex items-center gap-2 leading-tight">
         <Clock className="size-7 stroke-1 text-muted-foreground" />
@@ -238,7 +279,7 @@ const Meta = ({ label, value }: { label: string; value: string }) => (
 /** Question or explanation images with their label and credit. `file` is already a URL (decrypted blob or dev file). */
 function Figures({ images = [], where }: { images?: Question['images']; where: 'question' | 'explanation' }) {
   return images
-    .filter(img => img.where === where)
+    .filter(img => img.where === where && !img.inlineId)
     .map(img => (
       <figure key={img.file} className="w-fit max-w-full">
         <img src={img.file} alt={img.label} className="max-h-[60vh] max-w-full rounded border bg-white" draggable={false} />
