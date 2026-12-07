@@ -2,6 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { Bank, Question } from '@usmle/core';
 import { questionKey, toB64 } from '@usmle/core/crypto';
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
@@ -56,6 +57,7 @@ const content = (env: Env) => env.CONTENT.get(env.CONTENT.idFromName('all'));
 const liveBanks = async (env: Env): Promise<Bank[]> =>
   (await content(env).banks())
     .filter(b => b.release && !b.hidden)
+    .sort((a, b) => (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER))
     .map(({ hidden: _h, count: _c, publishedAt: _p, release: _r, ...b }) => b);
 const isAdminEmail = (env: Env, email: string) =>
   (env.ADMIN_EMAILS ?? '')
@@ -272,9 +274,11 @@ app.post('/admin/ban', async c => {
 });
 
 /** Admin portal: banks, questions, images, publishing, student reports, users and the audit log. */
-const FileName = z.string().regex(/^[\w.-]+\.(jpe?g|png|webp|gif|svg)$/i);
-const HashFile = z.string().regex(/^[0-9a-f]{32}\.(json|jpe?g|png|webp|gif|svg)$/i);
+const FileName = z.string().regex(/^[\w.-]+\.(jpe?g|png|webp|gif|svg|mp3|mp4)$/i);
+const HashFile = z.string().regex(/^[0-9a-f]{32}\.(json|jpe?g|png|webp|gif|svg|mp3|mp4)$/i);
 const MAX_IMAGE_BYTES = 5_000_000;
+const MAX_VIDEO_BYTES = 75_000_000;
+const videoFile = (file: string) => /\.mp4$/i.test(file);
 const AdminBankBody = Bank.extend({ hidden: z.boolean().default(true) });
 const imageKey = (bankId: string, file: string) => `admin/images/${BankId.parse(bankId)}/${FileName.parse(file)}`;
 
@@ -320,11 +324,34 @@ app.get('/admin/banks/:bankId/questions/:qid/history', async c =>
 );
 
 // Original images stay in the private backups bucket; students only ever get encrypted copies from a release.
-app.put('/admin/images/:bankId/:file', async c => {
+const mediaUploadLimit = bodyLimit({
+  maxSize: MAX_VIDEO_BYTES + 28,
+  onError: () => {
+    throw new HTTPException(413, { message: 'Bank media file exceeds its upload limit.' });
+  },
+});
+
+function videoBody(request: Request, maxBytes: number) {
+  const length = Number(request.headers.get('Content-Length'));
+  if (!request.body || !Number.isSafeInteger(length) || length < 1)
+    throw new HTTPException(411, { message: 'Video uploads require a file with a known size.' });
+  if (length > maxBytes) throw new HTTPException(413, { message: 'Video exceeds its upload limit.' });
+  return request.body;
+}
+
+app.put('/admin/images/:bankId/:file', mediaUploadLimit, async c => {
+  const file = FileName.parse(c.req.param('file'));
+  const key = imageKey(c.req.param('bankId'), file);
+  if (videoFile(file)) {
+    await c.env.BACKUPS.put(key, videoBody(c.req.raw, MAX_VIDEO_BYTES));
+    return c.body(null, 204);
+  }
+  if (Number(c.req.header('Content-Length')) > MAX_IMAGE_BYTES)
+    throw new HTTPException(413, { message: 'Bank media file exceeds its upload limit.' });
   const bytes = await c.req.arrayBuffer();
   if (!bytes.byteLength || bytes.byteLength > MAX_IMAGE_BYTES)
-    throw new HTTPException(413, { message: 'Images must be under 5 MB.' });
-  await c.env.BACKUPS.put(imageKey(c.req.param('bankId'), c.req.param('file')), bytes);
+    throw new HTTPException(413, { message: 'Bank media file is empty or exceeds its upload limit.' });
+  await c.env.BACKUPS.put(key, bytes);
   return c.body(null, 204);
 });
 app.get('/admin/images/:bankId/:file', async c => {
@@ -357,11 +384,12 @@ app.post('/admin/release/:bankId/missing', async c => {
   const found = await Promise.all(files.map(f => c.env.CONTENT_FILES.head(`${bankId}/${f}`)));
   return c.json(files.filter((_, i) => !found[i]));
 });
-app.put('/admin/release/:bankId/:kind/:file', async c => {
+app.put('/admin/release/:bankId/:kind/:file', mediaUploadLimit, async c => {
   const bankId = BankId.parse(c.req.param('bankId'));
   const kind = z.enum(['chunks', 'images']).parse(c.req.param('kind'));
   const file = HashFile.parse(c.req.param('file'));
-  await c.env.CONTENT_FILES.put(`${bankId}/${kind}/${file}`, await c.req.arrayBuffer(), {
+  const payload = kind === 'images' && videoFile(file) ? videoBody(c.req.raw, MAX_VIDEO_BYTES + 28) : await c.req.arrayBuffer();
+  await c.env.CONTENT_FILES.put(`${bankId}/${kind}/${file}`, payload, {
     httpMetadata: { contentType: kind === 'chunks' ? 'application/json' : 'application/octet-stream' },
   });
   return c.body(null, 204);

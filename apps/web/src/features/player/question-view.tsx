@@ -1,8 +1,9 @@
 import type { Letter, Question } from '@usmle/core';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { AlignLeft, Check, Clock, Flag, X } from 'lucide-react';
-import { useId } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { openQuestionMedia } from '@/lib/content';
 import { db, type TestItem } from '@/lib/db';
 import { safeHtml } from '@/lib/html';
 import { useAnswerStats } from '@/lib/stats';
@@ -77,7 +78,17 @@ export function QuestionView({
         saved={item.highlights}
         onChange={onHighlights('stem')}
       />
-      <Figures images={question.images} where="question" />
+      <Figures question={question} where="question" />
+      {!reveal && mode === 'tutor' && question.hint_html && (
+        <details className="w-fit max-w-full rounded border p-3">
+          <summary className="cursor-pointer">Hint</summary>
+          <div
+            className="prose-q mt-2"
+            // biome-ignore lint/security/noDangerouslySetInnerHtml: sanitized by safeHtml
+            dangerouslySetInnerHTML={safeHtml(question.hint_html, question.images)}
+          />
+        </details>
+      )}
 
       <ul className={cn('w-fit max-w-full', nbme ? 'border-2 border-[#5f86b8] bg-card/60 py-2 pr-3 pl-9' : 'pl-6')}>
         {letters.map(l => {
@@ -196,7 +207,7 @@ export function QuestionView({
         saved={item.highlights}
         onChange={onHighlights('explanation')}
       />
-      <Figures images={question.images} where="explanation" />
+      <Figures question={question} where="explanation" />
       <dl className="grid grid-cols-3 gap-4 border-t pt-4">
         <Meta label="Subject" value={question.subject} />
         <Meta label="System" value={question.system} />
@@ -277,15 +288,76 @@ const Meta = ({ label, value }: { label: string; value: string }) => (
 );
 
 /** Question or explanation images with their label and credit. `file` is already a URL (decrypted blob or dev file). */
-function Figures({ images = [], where }: { images?: Question['images']; where: 'question' | 'explanation' }) {
-  return images
+function Figures({ question, where }: { question: Question; where: 'question' | 'explanation' }) {
+  return (question.images ?? [])
     .filter(img => img.where === where && !img.inlineId)
     .map(img => (
-      <figure key={img.file} className="w-fit max-w-full">
-        <img src={img.file} alt={img.label} className="max-h-[60vh] max-w-full rounded border bg-white" draggable={false} />
+      <figure key={`${question.id}-${img.file}-${img.label}`} className="w-fit max-w-full">
+        {img.mediaType ? (
+          <MediaExhibit question={question} image={img} />
+        ) : (
+          <img src={img.file} alt={img.label} className="max-h-[60vh] max-w-full rounded border bg-white" draggable={false} />
+        )}
         <figcaption className="mt-1 text-[0.8em] text-muted-foreground">
           {img.label} <span className="opacity-70">· {img.credit}</span>
         </figcaption>
       </figure>
     ));
+}
+
+function MediaExhibit({ question, image }: { question: Question; image: NonNullable<Question['images']>[number] }) {
+  const [attempt, setAttempt] = useState(0);
+  const [url, setUrl] = useState<string>();
+  const [error, setError] = useState<string>();
+
+  useEffect(() => {
+    if (!attempt) return;
+    let cancelled = false;
+    let close: (() => void) | undefined;
+    openQuestionMedia(question, image.file).then(
+      exhibit => {
+        if (cancelled) exhibit.close();
+        else {
+          close = exhibit.close;
+          setUrl(exhibit.url);
+        }
+      },
+      (reason: Error) => {
+        if (!cancelled) setError(reason.message);
+      },
+    );
+    return () => {
+      cancelled = true;
+      close?.();
+    };
+  }, [attempt, image.file, question]);
+
+  if (!url)
+    return (
+      <>
+        <button
+          type="button"
+          className="rounded border px-3 py-2"
+          disabled={attempt > 0 && !error}
+          onClick={() => {
+            setError(undefined);
+            setAttempt(value => value + 1);
+          }}
+        >
+          {attempt > 0 && !error ? 'Loading exhibit…' : `Open ${image.mediaType}`}
+        </button>
+        {error && (
+          <p role="alert" className="mt-2 text-sm text-destructive">
+            {error}
+          </p>
+        )}
+      </>
+    );
+  return image.mediaType === 'audio' ? (
+    // biome-ignore lint/a11y/useMediaCaption: the source exhibit has no caption track
+    <audio src={url} aria-label={image.label} controls preload="metadata" />
+  ) : (
+    // biome-ignore lint/a11y/useMediaCaption: the source exhibit has no caption track
+    <video src={url} aria-label={image.label} className="max-h-[60vh] max-w-full" controls preload="metadata" />
+  );
 }

@@ -12,7 +12,7 @@ export const banks: Bank[] = import.meta.env.DEV && !remote ? Bank.array().parse
 export const setBanks = (list: Bank[]) => banks.splice(0, banks.length, ...list);
 
 /** What Create Test, the dashboard and results need. Not secret: no stem, choices or answer. */
-export type QuestionMeta = Pick<Question, 'id' | 'version' | 'subject' | 'system' | 'topic'>;
+export type QuestionMeta = Pick<Question, 'id' | 'version' | 'subject' | 'system' | 'topic' | 'form_position'>;
 type FileRef = { file: string; size: number };
 export type Manifest = {
   release: number;
@@ -77,15 +77,21 @@ export async function loadIndex(bankId: string): Promise<QuestionMeta[]> {
 }
 
 // Decrypted questions (and their images, as blob: URLs) live in memory only and are dropped after 2 hours.
-const unlocked = new Map<string, { q: Question; until: number }>();
+type UnlockedQuestion = { q: Question; until: number; key: Uint8Array<ArrayBuffer>; mediaUrls: Set<string> };
+const unlocked = new Map<string, UnlockedQuestion>();
+const mediaAccess = new WeakMap<Question, { bankId: string; cacheId: string }>();
+
+function forgetQuestion(cacheId: string) {
+  const access = unlocked.get(cacheId);
+  if (!access) return;
+  for (const img of access.q.images ?? []) if (!img.mediaType) URL.revokeObjectURL(img.file);
+  for (const url of access.mediaUrls) URL.revokeObjectURL(url);
+  unlocked.delete(cacheId);
+}
 
 /** Forgets every decrypted question of a bank, e.g. when access is revoked. */
 export function forgetBank(bankId: string) {
-  for (const [k, v] of unlocked)
-    if (k.startsWith(`${bankId}/`)) {
-      for (const img of v.q.images ?? []) URL.revokeObjectURL(img.file);
-      unlocked.delete(k);
-    }
+  for (const k of unlocked.keys()) if (k.startsWith(`${bankId}/`)) forgetQuestion(k);
 }
 
 export const MIME: Record<string, string> = {
@@ -95,7 +101,37 @@ export const MIME: Record<string, string> = {
   jpeg: 'image/jpeg',
   gif: 'image/gif',
   webp: 'image/webp',
+  mp3: 'audio/mpeg',
+  mp4: 'video/mp4',
 };
+
+async function decryptAsset(bankId: string, file: string, key: Uint8Array<ArrayBuffer>) {
+  const response = await contentFile(bankId, `images/${file}`);
+  const bytes = await decryptBytes(key, new Uint8Array(await response.arrayBuffer()));
+  return new Blob([bytes], { type: MIME[file.split('.').pop() ?? ''] ?? 'application/octet-stream' });
+}
+
+/** Audio and video download with the bank. Decrypt one exhibit into memory when the student opens it. */
+export async function openQuestionMedia(question: Question, file: string) {
+  if (!question.images?.some(img => img.mediaType && img.file === file)) throw new Error('Unknown media file.');
+  if (!remote) return { url: file, close: () => {} };
+  const scope = mediaAccess.get(question);
+  const access = scope && unlocked.get(scope.cacheId);
+  const allowed = () =>
+    scope && access && access.q === question && unlocked.get(scope.cacheId) === access && access.until >= Date.now();
+  if (!scope || !access || !allowed()) throw new Error('Reopen the test to unlock this exhibit.');
+  const blob = await decryptAsset(scope.bankId, file, access.key);
+  if (!allowed()) throw new Error('Reopen the test to unlock this exhibit.');
+  const url = URL.createObjectURL(blob);
+  access.mediaUrls.add(url);
+  return {
+    url,
+    close: () => {
+      access.mediaUrls.delete(url);
+      URL.revokeObjectURL(url);
+    },
+  };
+}
 
 /** Full questions for a test. Remote: fetches the chunks, images and keys it needs, then decrypts. */
 export async function loadQuestions(bankId: string, ids: string[]): Promise<Question[]> {
@@ -127,16 +163,21 @@ export async function loadQuestions(bankId: string, ids: string[]): Promise<Ques
       );
       const images = await Promise.all(
         (data.images ?? []).map(async img => {
-          const sealed = new Uint8Array(await (await contentFile(bankId, `images/${img.file}`)).arrayBuffer());
-          const type = MIME[img.file.split('.').pop() ?? ''] ?? 'application/octet-stream';
-          return { ...img, file: URL.createObjectURL(new Blob([await decryptBytes(key, sealed)], { type })) };
+          if (img.mediaType) return img;
+          return { ...img, file: URL.createObjectURL(await decryptAsset(bankId, img.file, key)) };
         }),
       );
       const { chunk: _, ...rest } = meta;
-      unlocked.set(`${bankId}/${meta.id}`, {
-        q: { ...rest, status: 'ready', ...data, ...(images.length && { images }) } as Question,
+      const q: Question = { ...rest, status: 'ready', ...data, ...(images.length && { images }) };
+      const cacheId = `${bankId}/${meta.id}`;
+      forgetQuestion(cacheId);
+      unlocked.set(cacheId, {
+        q,
         until: expiresAt,
+        key,
+        mediaUrls: new Set(),
       });
+      mediaAccess.set(q, { bankId, cacheId });
     }
   }
   return wanted.flatMap(q => unlocked.get(`${bankId}/${q.id}`)?.q ?? []);

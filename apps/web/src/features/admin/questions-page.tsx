@@ -281,14 +281,14 @@ function ImportDialog({ bankId, onClose, onDone }: { bankId: string; onClose(): 
         </DialogHeader>
         <div className="grid gap-3 text-sm">
           <p className="text-muted-foreground">
-            Choose the question .json files and their images together. If any question has a problem, nothing is saved and you get
+            Choose the question .json files and their media together. If any question has a problem, nothing is saved and you get
             the full list. A question with an existing id replaces it as a new version.
           </p>
-          <input type="file" multiple accept=".json,image/*" onChange={e => setFiles([...(e.target.files ?? [])])} />
+          <input type="file" multiple accept=".json,image/*,.mp3,.mp4" onChange={e => setFiles([...(e.target.files ?? [])])} />
           {files.length > 0 && (
             <p>
               {files.filter(f => f.name.endsWith('.json')).length} question files,{' '}
-              {files.filter(f => !f.name.endsWith('.json')).length} images
+              {files.filter(f => !f.name.endsWith('.json')).length} media files
             </p>
           )}
           {error && <p className="max-h-60 overflow-y-auto whitespace-pre-wrap text-destructive">{error}</p>}

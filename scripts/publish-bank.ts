@@ -30,17 +30,18 @@ if (!parsed.success) throw new Error(parsed.error.message);
 const dir = join(out, bankId);
 const manifestPath = join(dir, 'manifest.json');
 const release = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')).release + 1 : 1;
-const { manifest, files } = await buildRelease(
+const { manifest } = await buildRelease(
   bankId,
   release,
   parsed.data,
   q => questionKey(master, bankId, q.id, q.version),
   async name => new Uint8Array(readFileSync(join(bankFolder ? join(file, 'images') : join('content/images', bankId), name))),
+  async file => {
+    const path = join(dir, file.path);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, file.bytes);
+  },
 );
-for (const f of files) {
-  mkdirSync(dirname(join(dir, f.path)), { recursive: true });
-  writeFileSync(join(dir, f.path), f.bytes);
-}
 writeFileSync(manifestPath, JSON.stringify(manifest));
 console.log(
   `${bankId} release ${release}: ${manifest.questions.length} questions, ${manifest.chunks.length} chunks, ${manifest.images.length} images -> ${dir}`,

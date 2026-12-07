@@ -35,9 +35,12 @@ export const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | 
 export async function signInWithGoogle() {
   if (!desktop) return supabase?.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin } });
   // Desktop: sign in in the user's browser, which hands the code back through aortamed://auth (see lib/desktop.ts).
+  // Enable the branded return page after adding its exact URL to the Supabase redirect allowlist.
+  const redirectTo =
+    import.meta.env.VITE_DESKTOP_AUTH_HANDOFF === '1' ? 'https://usmle-prep-9r8.pages.dev/desktop-auth' : 'aortamed://auth';
   const { data, error } = await auth().signInWithOAuth({
     provider: 'google',
-    options: { redirectTo: 'aortamed://auth', skipBrowserRedirect: true },
+    options: { redirectTo, skipBrowserRedirect: true },
   });
   if (error) throw error;
   const { openUrl } = await import('@tauri-apps/plugin-opener');

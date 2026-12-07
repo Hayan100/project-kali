@@ -28,7 +28,7 @@ export async function api(path: string, init: RequestInit = {}) {
   if (!res.ok && res.status !== 404 && res.status !== 412) {
     const json = await res.json().catch(() => null);
     const message = json?.error ?? json?.problems?.join('\n'); // problems: the admin import's list
-    throw new Error(message || `Server error ${res.status}`);
+    throw Object.assign(new Error(message || `Server error ${res.status}`), { status: res.status });
   }
   return res;
 }

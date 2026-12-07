@@ -17,6 +17,7 @@ export async function buildRelease(
   all: Question[],
   keyOf: (q: Question) => Promise<Bytes>,
   imageOf: (file: string) => Promise<Bytes>,
+  writeFile?: (file: ReleaseFile) => Promise<void>,
 ) {
   // shortcut: sorted by id, so adding a question shifts later chunks; group by subject if banks grow past a few thousand.
   const questions = all
@@ -24,6 +25,10 @@ export async function buildRelease(
     .map(sanitizeQuestion)
     .sort((a, b) => a.id.localeCompare(b.id));
   const files: ReleaseFile[] = [];
+  const write = async (file: ReleaseFile) => {
+    if (writeFile) await writeFile(file);
+    else files.push(file);
+  };
   const chunks: { file: string; size: number }[] = [];
   const images: { file: string; size: number }[] = [];
   for (let i = 0; i < questions.length; i += CHUNK) {
@@ -35,7 +40,7 @@ export async function buildRelease(
       for (const img of q.images ?? []) {
         const sealed = await encryptBytes(key, await imageOf(img.file));
         const file = await hashName(sealed, img.file.split('.').pop() as string);
-        files.push({ path: `images/${file}`, bytes: sealed });
+        await write({ path: `images/${file}`, bytes: sealed });
         images.push({ file, size: sealed.length });
         qImages.push({ ...img, file });
       }
@@ -44,7 +49,7 @@ export async function buildRelease(
     }
     const bytes = new TextEncoder().encode(JSON.stringify(part)) as Bytes;
     const file = await hashName(bytes, 'json');
-    files.push({ path: `chunks/${file}`, bytes });
+    await write({ path: `chunks/${file}`, bytes });
     chunks.push({ file, size: bytes.length });
   }
   const manifest = {
@@ -60,6 +65,7 @@ export async function buildRelease(
       subject: q.subject,
       system: q.system,
       topic: q.topic,
+      form_position: q.form_position,
       chunk: Math.floor(i / CHUNK),
     })),
   };

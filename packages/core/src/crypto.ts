@@ -25,9 +25,15 @@ const aes = (raw: Bytes, use: 'encrypt' | 'decrypt') => crypto.subtle.importKey(
  * and an unchanged chunk keeps its file name across releases. Safe because a key never sees two plaintexts with one IV.
  */
 export async function encryptBytes(raw: Bytes, plain: Bytes): Promise<Bytes> {
-  const iv = new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array([...raw, ...plain]))).slice(0, 12);
+  const input = new Uint8Array(raw.length + plain.length);
+  input.set(raw);
+  input.set(plain, raw.length);
+  const iv = new Uint8Array(await crypto.subtle.digest('SHA-256', input)).slice(0, 12);
   const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aes(raw, 'encrypt'), plain));
-  return new Uint8Array([...iv, ...sealed]);
+  const out = new Uint8Array(iv.length + sealed.length);
+  out.set(iv);
+  out.set(sealed, iv.length);
+  return out;
 }
 
 export async function decryptBytes(raw: Bytes, data: Bytes): Promise<Bytes> {

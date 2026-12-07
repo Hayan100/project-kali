@@ -1,5 +1,5 @@
 import { type Bank, fromB64, type Question } from '@usmle/core';
-import { buildRelease } from '@usmle/core/release';
+import { buildRelease, type ReleaseFile } from '@usmle/core/release';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { CONTENT_URL, type Manifest } from '@/lib/content';
@@ -42,8 +42,32 @@ export function useAdmin<T>(path: string | null) {
 /** Image files may only use letters, digits, dots, dashes and underscores. */
 export const imageName = (name: string) => name.replace(/[^\w.-]+/g, '-');
 
+async function mediaRequest(path: string, init: RequestInit) {
+  for (let retry = 0; ; retry++) {
+    try {
+      return await api(path, init);
+    } catch (error) {
+      if (retry === 3 || (error as { status?: number }).status !== 429) throw error;
+      await new Promise(resolve => setTimeout(resolve, 10_500));
+    }
+  }
+}
+
+async function missingFiles(path: string, files: string[]) {
+  const unique = [...new Set(files)];
+  const missing: string[] = [];
+  for (let start = 0; start < unique.length; start += 32) {
+    const reply = await mediaRequest(path, {
+      method: 'POST',
+      body: JSON.stringify({ files: unique.slice(start, start + 32) }),
+    });
+    missing.push(...((await reply.json()) as string[]));
+  }
+  return missing;
+}
+
 export async function uploadImage(bankId: string, file: File, name = imageName(file.name)) {
-  await api(`/admin/images/${bankId}/${encodeURIComponent(name)}`, {
+  await mediaRequest(`/admin/images/${bankId}/${encodeURIComponent(name)}`, {
     method: 'PUT',
     body: file,
     headers: { 'Content-Type': 'application/octet-stream' },
@@ -52,8 +76,7 @@ export async function uploadImage(bankId: string, file: File, name = imageName(f
 }
 
 export async function missingImages(bankId: string, files: string[]) {
-  if (!files.length) return [];
-  return (await (await send(`/admin/images/${bankId}/missing`, 'POST', { files: [...new Set(files)] })).json()) as string[];
+  return missingFiles(`/admin/images/${bankId}/missing`, files);
 }
 
 /** Saves questions (all or nothing). Throws with the server's list of problems when any question is invalid. */
@@ -90,37 +113,47 @@ export async function publish(bankId: string, current: number | undefined, progr
   }
   const release = Math.max((await liveManifest(bankId))?.release ?? 0, current ?? 0) + 1;
 
+  const pending = new Map<string, ReleaseFile>();
+  let pendingBytes = 0;
+  let done = 0;
+  const flush = async () => {
+    const missing = await missingFiles(`/admin/release/${bankId}/missing`, [...pending.keys()]);
+    for (const path of missing) {
+      const file = pending.get(path);
+      if (!file) throw new Error('The release returned an unknown media path.');
+      const result = await mediaRequest(`/admin/release/${bankId}/${path}`, {
+        method: 'PUT',
+        body: file.bytes,
+        headers: { 'Content-Type': 'application/octet-stream' },
+      });
+      if (!result.ok) throw new Error(`Upload failed for ${path}.`);
+      progress(`Uploaded ${++done} files…`);
+    }
+    pending.clear();
+    pendingBytes = 0;
+  };
   progress('Encrypting…');
-  const { manifest, files } = await buildRelease(
+  const { manifest } = await buildRelease(
     bankId,
     release,
     ready,
     async q => fromB64(keys[`${q.id}@${q.version}`]) as Uint8Array<ArrayBuffer>,
     async file => {
-      const res = await api(`/admin/images/${bankId}/${encodeURIComponent(file)}`);
-      if (!res.ok) throw new Error(`Image ${file} is missing.`);
+      const res = await mediaRequest(`/admin/images/${bankId}/${encodeURIComponent(file)}`, {});
+      if (!res.ok) throw new Error(`Media file ${file} is missing.`);
       return new Uint8Array(await res.arrayBuffer());
     },
-  );
-  const unique = [...new Map(files.map(f => [f.path, f])).values()];
-  const todo = new Set(
-    (await (await send(`/admin/release/${bankId}/missing`, 'POST', { files: unique.map(f => f.path) })).json()) as string[],
-  );
-  const upload = unique.filter(f => todo.has(f.path));
-  let done = 0;
-  // Six uploads at a time.
-  await Promise.all(
-    Array.from({ length: 6 }, async () => {
-      for (let f = upload.shift(); f; f = upload.shift()) {
-        await api(`/admin/release/${bankId}/${f.path}`, {
-          method: 'PUT',
-          body: f.bytes,
-          headers: { 'Content-Type': 'application/octet-stream' },
-        });
-        progress(`Uploading ${++done} of ${todo.size} files…`);
+    async file => {
+      if (pendingBytes + file.bytes.byteLength > 80_000_000 && pending.size) await flush();
+      if (!pending.has(file.path)) {
+        pending.set(file.path, file);
+        pendingBytes += file.bytes.byteLength;
       }
-    }),
+      if (pending.size === 24) await flush();
+    },
   );
-  await api(`/admin/release/${bankId}/manifest`, { method: 'PUT', body: JSON.stringify(manifest) });
-  return { release, count: manifest.questions.length, uploaded: todo.size };
+  if (pending.size) await flush();
+  const result = await mediaRequest(`/admin/release/${bankId}/manifest`, { method: 'PUT', body: JSON.stringify(manifest) });
+  if (!result.ok) throw new Error('Could not publish the manifest.');
+  return { release, count: manifest.questions.length, uploaded: done };
 }

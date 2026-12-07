@@ -1,16 +1,16 @@
 import { z } from 'zod';
 
 // Question format: one JSON file per question, or an array. Original content only.
-const LETTERS = 'ABCDEFGHIJ';
-export const Letter = z.enum(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J']);
+export const Letter = z.enum(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L']);
 export type Letter = z.infer<typeof Letter>;
 
 const text = z.string().trim().min(1);
 
 export const QuestionImage = z.object({
-  file: z.string().regex(/^[\w.-]+\.(jpe?g|png|webp|gif|svg)$/i, 'plain image file name'),
+  file: z.string().regex(/^[\w.-]+\.(jpe?g|png|webp|gif|svg|mp3|mp4)$/i, 'plain media file name'),
   label: text,
-  where: z.enum(['question', 'explanation']),
+  where: z.enum(['question', 'explanation', 'hint']),
+  mediaType: z.enum(['audio', 'video']).optional(),
   credit: text, // "Own work" or the licence and author
   inlineId: z
     .string()
@@ -26,10 +26,12 @@ export const Question = z
     subject: text,
     system: text,
     topic: z.string().optional(),
+    form_position: z.number().int().positive().optional(),
     stem_html: text,
     choices: z.partialRecord(Letter, z.string()),
     correct: Letter,
     explanation_html: text,
+    hint_html: text.optional(),
     choice_explanations: z.partialRecord(Letter, text).optional(),
     objective: z.string().trim().default(''),
     source_stats: z
@@ -43,8 +45,8 @@ export const Question = z
   .superRefine((q, ctx) => {
     const keys = Object.keys(q.choices);
     // Choices must be A, B, C... in order, with no gaps.
-    if (keys.length < 2 || keys.join('') !== LETTERS.slice(0, keys.length))
-      ctx.addIssue({ code: 'custom', path: ['choices'], message: 'need 2-10 choices keyed A, B, C... in order' });
+    if (keys.length < 2 || keys.join('') !== Letter.options.slice(0, keys.length).join(''))
+      ctx.addIssue({ code: 'custom', path: ['choices'], message: 'need 2-12 choices keyed A, B, C... in order' });
     if (!keys.includes(q.correct))
       ctx.addIssue({ code: 'custom', path: ['correct'], message: 'must be one of the choice letters' });
     for (const k of Object.keys(q.choice_explanations ?? {}))
@@ -52,6 +54,11 @@ export const Question = z
     const inlineIds = (q.images ?? []).flatMap(image => (image.inlineId ? [image.inlineId] : []));
     if (new Set(inlineIds).size !== inlineIds.length)
       ctx.addIssue({ code: 'custom', path: ['images'], message: 'duplicate inline image ID' });
+    for (const image of q.images ?? []) {
+      const mediaType = /\.mp3$/i.test(image.file) ? 'audio' : /\.mp4$/i.test(image.file) ? 'video' : undefined;
+      if (image.mediaType !== mediaType || (mediaType && image.inlineId))
+        ctx.addIssue({ code: 'custom', path: ['images'], message: 'media type does not match the file or inline placement' });
+    }
   });
 export type Question = z.infer<typeof Question>;
 
@@ -70,6 +77,8 @@ export const Bank = z.object({
   // open: every signed-in student. restricted: only accounts the admin granted (see `pnpm grant`).
   access: z.enum(['open', 'restricted']).default('open'),
   lockedCard: z.enum(['show', 'hide']).default('show'), // how the launcher shows a restricted bank to others
+  sortOrder: z.number().int().nonnegative().optional(),
+  testMode: z.literal('forms').optional(),
 });
 export type Bank = z.infer<typeof Bank>;
 

@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router';
 import { useBank } from '@/app/bank-shell';
 import { Switch } from '@/components/ui/switch';
 import { createTest } from '@/features/player/test-model';
-import { useIndex } from '@/lib/content';
+import { type QuestionMeta, useIndex } from '@/lib/content';
 import { db } from '@/lib/db';
 import { cn } from '@/lib/utils';
 import { countBy, inPools, MAX_PER_BLOCK, nextName, POOLS, type Pool, parseIds, pick, questionPools } from './pools';
@@ -12,6 +12,69 @@ import { countBy, inPools, MAX_PER_BLOCK, nextName, POOLS, type Pool, parseIds, 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export function CreateTestPage() {
+  const bank = useBank();
+  return bank.testMode === 'forms' ? <FormTests /> : <QuestionBankTests />;
+}
+
+function FormTests() {
+  const bank = useBank();
+  const questions = useIndex(bank.id);
+  const navigate = useNavigate();
+  const [tutor, setTutor] = useState(true);
+  const [starting, setStarting] = useState(false);
+  if (!questions) return null;
+  const forms = new Map<string, QuestionMeta[]>();
+  for (const question of questions) {
+    const form = forms.get(question.subject);
+    if (form) form.push(question);
+    else forms.set(question.subject, [question]);
+  }
+  const start = async (name: string, form: QuestionMeta[]) => {
+    setStarting(true);
+    try {
+      const test = {
+        ...createTest({ bankId: bank.id, mode: tutor ? 'tutor' : 'timed', timed: false, questions: form }),
+        name,
+        pool: name,
+      };
+      await db.tests.add(test);
+      navigate(`/bank/${bank.id}/test/${test.id}`);
+    } finally {
+      setStarting(false);
+    }
+  };
+  return (
+    <div className="mx-auto max-w-6xl rounded-xl border border-[#e7eaec] bg-white text-sm text-[#3c4a57]">
+      <Section title="Test mode">
+        <Toggle label="Tutor feedback" checked={tutor} onChange={setTutor} />
+      </Section>
+      <Section title="Choose a form">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {[...forms]
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([name, items]) => {
+              const ordered = [...items].sort((a, b) => (a.form_position ?? 0) - (b.form_position ?? 0));
+              const complete = ordered.every((q, i) => q.form_position === i + 1);
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  disabled={starting || !complete}
+                  onClick={() => void start(name, ordered)}
+                  className="flex justify-between gap-3 rounded border p-4 text-left hover:bg-muted disabled:opacity-50"
+                >
+                  <span className="font-semibold">{name}</span>
+                  <span>{complete ? `${items.length} questions` : 'Form unavailable'}</span>
+                </button>
+              );
+            })}
+        </div>
+      </Section>
+    </div>
+  );
+}
+
+function QuestionBankTests() {
   const bank = useBank();
   const navigate = useNavigate();
   const questions = useIndex(bank.id);

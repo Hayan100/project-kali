@@ -45,6 +45,7 @@ export function sanitizeQuestion(q: Question): Question {
     ...q,
     stem_html: cleanBlock(q.stem_html),
     explanation_html: cleanBlock(q.explanation_html),
+    ...(q.hint_html !== undefined && { hint_html: cleanBlock(q.hint_html) }),
     objective: cleanInline(q.objective),
     choices: map(q.choices, cleanBlock),
     choice_explanations: q.choice_explanations && map(q.choice_explanations, cleanInline),

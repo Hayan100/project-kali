@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
 import { saveQuestions, uploadImage, useAdmin } from './admin-api';
 import { input } from './admin-page';
 
-const LETTERS = 'ABCDEFGHIJ'.split('') as Letter[];
+const LETTERS = 'ABCDEFGHIJKL'.split('') as Letter[];
 const empty: Question = {
   id: '',
   version: 1,
