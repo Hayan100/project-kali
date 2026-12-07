@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { Bank, type Question } from '@usmle/core';
+import { Bank, contentOf, type Question } from '@usmle/core';
 import seedBanks from '../../../content/banks.json';
 
 /** A bank as the admin portal keeps it: the student-facing fields plus its draft state and current release. */
@@ -67,8 +67,8 @@ export class Content extends DurableObject {
   }
 
   /**
-   * Saves new or edited questions (already validated). An edited question gets the next version and its old version
-   * is kept, so students' old attempts still show what they saw. Unchanged questions are skipped.
+   * Saves validated questions. Classification edits only affect the release index, so they keep the encrypted
+   * question version. Other edits retain the previous version for students' old attempts.
    */
   async saveQuestions(bankId: string, incoming: Question[], who: string) {
     let created = 0;
@@ -80,6 +80,11 @@ export class Content extends DurableObject {
       for (const q of part) {
         const prev = old.get(qKey(bankId, q.id));
         if (prev && sameContent(prev, q)) continue;
+        if (prev && prev.status === q.status && JSON.stringify(contentOf(prev)) === JSON.stringify(contentOf(q))) {
+          writes[qKey(bankId, q.id)] = { ...q, version: prev.version };
+          updated++;
+          continue;
+        }
         if (prev) {
           writes[`v:${bankId}:${q.id}:${prev.version}`] = prev;
           updated++;

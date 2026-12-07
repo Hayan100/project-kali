@@ -84,6 +84,7 @@ export async function buildRelease(
       id: q.id,
       version: q.version,
       subject: q.subject,
+      subjects: q.subjects,
       system: q.system,
       topic: q.topic,
       form_position: q.form_position,

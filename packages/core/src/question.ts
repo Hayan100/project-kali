@@ -26,6 +26,7 @@ export const Question = z
     version: z.number().int().positive(),
     status: z.enum(['ready', 'pending', 'archived']),
     subject: text,
+    subjects: z.array(text).min(1).optional(),
     system: text,
     topic: z.string().optional(),
     form_position: z.number().int().positive().optional(),
@@ -85,4 +86,14 @@ export const Bank = z.object({
 export type Bank = z.infer<typeof Bank>;
 
 /** The part stored as content (everything except the indexed columns). */
-export const contentOf = ({ id: _i, version: _v, status: _s, subject: _su, system: _sy, topic: _t, ...data }: Question) => data;
+export const contentOf = ({
+  id: _i,
+  version: _v,
+  status: _s,
+  subject: _su,
+  subjects: _sus,
+  system: _sy,
+  topic: _t,
+  form_position: _p,
+  ...data
+}: Question) => data;

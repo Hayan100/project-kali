@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decryptBytes, decryptJson, fromB64, questionKey, toB64 } from './crypto.ts';
-import type { Question } from './question.ts';
+import { contentOf, type Question } from './question.ts';
 import { buildRelease, type ReleasedImage } from './release.ts';
 
 const master = toB64(new Uint8Array(32).fill(7));
@@ -34,6 +34,20 @@ describe('buildRelease', () => {
     expect(data.stem_html).toBe('<p>Stem q1</p>');
     expect(files[0].path).toBe(`chunks/${manifest.chunks[0].file}`);
   });
+  it('keeps classifications and form order in the index without changing the encrypted question data', async () => {
+    const original = q('q1');
+    const revised = { ...original, subjects: ['Physiology', 'Anatomy'], topic: 'Filtration', form_position: 3 };
+    expect(contentOf(revised)).toEqual(contentOf(original));
+    const key = (x: Question) => questionKey(master, 'b', x.id, x.version);
+    const { manifest } = await buildRelease('b', 4, [revised], key, async () => new Uint8Array());
+    expect(manifest.questions[0]).toMatchObject({
+      version: original.version,
+      subjects: revised.subjects,
+      topic: 'Filtration',
+      form_position: 3,
+    });
+  });
+
   it('shares encrypted copies while preserving each question’s figure placement', async () => {
     const key = (x: Question) => questionKey(master, 'b', x.id, x.version);
     const image = { file: 'shared.png', label: 'Original', credit: 'Own work', where: 'question' } as const;

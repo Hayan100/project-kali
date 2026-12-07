@@ -23,10 +23,13 @@ export function questionPools(tests: TestRecord[]) {
 export const inPools = (poolsOf: (qid: string) => Set<Pool>, chosen: Pool[]) => (q: Question) =>
   chosen.some(p => poolsOf(q.id).has(p));
 
-/** Count of questions per key (subject or system). */
-export const countBy = (qs: Question[], key: 'subject' | 'system') =>
+export const subjectsOf = (q: Question) => q.subjects ?? [q.subject];
+
+/** Each question contributes once to every classification it belongs to. */
+export const countBy = (qs: Question[], key: 'subject' | 'system' | 'topic') =>
   qs.reduce<Record<string, number>>((acc, q) => {
-    acc[q[key]] = (acc[q[key]] ?? 0) + 1;
+    const values = key === 'subject' ? subjectsOf(q) : [q[key]];
+    for (const value of new Set(values)) if (value) acc[value] = (acc[value] ?? 0) + 1;
     return acc;
   }, {});
 

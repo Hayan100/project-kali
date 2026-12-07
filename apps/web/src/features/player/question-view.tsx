@@ -209,7 +209,7 @@ export function QuestionView({
       />
       <Figures question={question} where="explanation" />
       <dl className="grid grid-cols-3 gap-4 border-t pt-4">
-        <Meta label="Subject" value={question.subject} />
+        <Meta label="Subject" value={question.subjects?.join(', ') ?? question.subject} />
         <Meta label="System" value={question.system} />
         <Meta label="Topic" value={question.topic ?? '-'} />
       </dl>

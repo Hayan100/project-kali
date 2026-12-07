@@ -7,7 +7,7 @@ import { createTest } from '@/features/player/test-model';
 import { type QuestionMeta, useIndex } from '@/lib/content';
 import { db } from '@/lib/db';
 import { cn } from '@/lib/utils';
-import { countBy, inPools, MAX_PER_BLOCK, nextName, POOLS, type Pool, parseIds, pick, questionPools } from './pools';
+import { countBy, inPools, MAX_PER_BLOCK, nextName, POOLS, type Pool, parseIds, pick, questionPools, subjectsOf } from './pools';
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
@@ -86,6 +86,7 @@ function QuestionBankTests() {
   const [pools, setPools] = useState<Pool[]>(['unused']);
   const [subjects, setSubjects] = useState<string[]>([]);
   const [systems, setSystems] = useState<string[]>([]);
+  const [topic, setTopic] = useState('');
   const [count, setCount] = useState(0);
   const [ids, setIds] = useState('');
 
@@ -94,20 +95,23 @@ function QuestionBankTests() {
   const poolsOf = questionPools(tests);
   const inPool = questions.filter(inPools(poolsOf, pools));
   const bySubject = countBy(inPool, 'subject');
-  const inSubjects = inPool.filter(q => subjects.includes(q.subject));
+  const inSubjects = inPool.filter(q => subjectsOf(q).some(subject => subjects.includes(subject)));
   const bySystem = countBy(inSubjects, 'system');
-  const chosen = inSubjects.filter(q => systems.includes(q.system));
+  const inSystems = inSubjects.filter(q => systems.includes(q.system));
+  const byTopic = countBy(inSystems, 'topic');
+  const selectedTopic = byTopic[topic] ? topic : '';
+  const chosen = selectedTopic ? inSystems.filter(q => q.topic === selectedTopic) : inSystems;
   const parsed = parseIds(ids, questions);
   const available = custom ? parsed.found.length : chosen.length;
   const max = Math.min(MAX_PER_BLOCK, available);
   const n = custom ? max : Math.min(count, max);
 
-  const allSubjects = [...new Set(questions.map(q => q.subject))].sort();
+  const allSubjects = [...new Set(questions.flatMap(subjectsOf))].sort();
   const allSystems = [...new Set(questions.map(q => q.system))].sort();
   // Changing an upper filter drops choices below it that no longer have questions.
   const setSubjectsAndPrune = (next: string[]) => {
     setSubjects(next);
-    const left = new Set(inPool.filter(q => next.includes(q.subject)).map(q => q.system));
+    const left = new Set(inPool.filter(q => subjectsOf(q).some(subject => next.includes(subject))).map(q => q.system));
     setSystems(s => s.filter(x => left.has(x)));
   };
 
@@ -211,6 +215,26 @@ function QuestionBankTests() {
               ))}
             </Grid>
           </Section>
+
+          {Object.keys(byTopic).length > 0 && (
+            <Section title="Topic">
+              <select
+                aria-label="Topic"
+                value={selectedTopic}
+                onChange={e => setTopic(e.target.value)}
+                className="max-w-full rounded border px-3 py-2"
+              >
+                <option value="">All topics</option>
+                {Object.keys(byTopic)
+                  .sort()
+                  .map(name => (
+                    <option key={name} value={name}>
+                      {name} ({byTopic[name]})
+                    </option>
+                  ))}
+              </select>
+            </Section>
+          )}
 
           <Section title="No. of Questions">
             <div className="flex items-center gap-3">

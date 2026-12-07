@@ -14,7 +14,7 @@ export const banks: Bank[] = import.meta.env.DEV && !remote ? Bank.array().parse
 export const setBanks = (list: Bank[]) => banks.splice(0, banks.length, ...list);
 
 /** What Create Test, the dashboard and results need. Not secret: no stem, choices or answer. */
-export type QuestionMeta = Pick<Question, 'id' | 'version' | 'subject' | 'system' | 'topic' | 'form_position'>;
+export type QuestionMeta = Pick<Question, 'id' | 'version' | 'subject' | 'subjects' | 'system' | 'topic' | 'form_position'>;
 type FileRef = { file: string; size: number };
 export type Manifest = {
   release: number;
@@ -183,7 +183,7 @@ export async function loadQuestions(bankId: string, ids: string[]): Promise<Ques
         }),
       );
       const { chunk: _, ...rest } = meta;
-      const q: Question = { ...rest, status: 'ready', ...questionData, ...(images.length && { images }) };
+      const q: Question = { ...questionData, ...rest, status: 'ready', ...(images.length && { images }) };
       const cacheId = `${bankId}/${meta.id}`;
       forgetQuestion(cacheId);
       unlocked.set(cacheId, {

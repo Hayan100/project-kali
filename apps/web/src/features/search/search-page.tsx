@@ -42,17 +42,18 @@ export function SearchPage() {
   const used = questions.filter(q => opensIn.has(q.id));
   const text = new Map(words.map(w => [w.id.slice(bank.id.length + 1), w.words]));
   const noteOf = new Map(notes.map(n => [n.qid, n.text]));
-  const options = (key: keyof Filters) => [...new Set(used.flatMap(q => q[key] ?? []))].sort();
+  const options = (key: keyof Filters) =>
+    [...new Set(used.flatMap(q => (key === 'subject' ? (q.subjects ?? [q.subject]) : (q[key] ?? []))))].sort();
 
   const q = query.trim();
   const rows = q
     ? used.filter(
         x =>
-          (!filters.subject || x.subject === filters.subject) &&
+          (!filters.subject || (x.subjects ?? [x.subject]).includes(filters.subject)) &&
           (!filters.system || x.system === filters.system) &&
           (!filters.topic || x.topic === filters.topic) &&
           (x.id.toLowerCase() === q.toLowerCase() ||
-            matches(q, [text.get(x.id), x.subject, x.system, x.topic, noteOf.get(x.id)].join(' '))),
+            matches(q, [text.get(x.id), ...(x.subjects ?? [x.subject]), x.system, x.topic, noteOf.get(x.id)].join(' '))),
       )
     : [];
   const shown = rows.slice(page * perPage, (page + 1) * perPage);

@@ -23,6 +23,12 @@ describe('pools', () => {
     expect(qs.filter(inPools(poolsOf, ['unused', 'incorrect'])).map(x => x.id)).toEqual(['2', '4']);
   });
 
+  it('counts a question under every source subject and its topic', () => {
+    const renal = { ...q('5'), subjects: ['Pathology', 'Anatomy'], topic: 'Filtration' };
+    expect(countBy([renal, q('6')], 'subject')).toEqual({ Pathology: 2, Anatomy: 1 });
+    expect(countBy([renal, q('6')], 'topic')).toEqual({ Filtration: 1 });
+  });
+
   it('counts, picks, parses ids and names tests', () => {
     expect(countBy(qs, 'subject')).toEqual({ Pathology: 3, Physiology: 1 });
     expect(pick(qs, 2)).toHaveLength(2);
