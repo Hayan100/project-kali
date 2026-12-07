@@ -1,4 +1,5 @@
 import { Bank, decryptBytes, decryptJson, fromB64, Question } from '@usmle/core';
+import type { ReleasedImage } from '@usmle/core/release';
 import { useEffect, useState } from 'react';
 import bankList from '../../../../content/banks.json';
 import { api, remote } from './api';
@@ -79,7 +80,13 @@ export async function loadIndex(bankId: string): Promise<QuestionMeta[]> {
 }
 
 // Decrypted questions (and their images, as blob: URLs) live in memory only and are dropped after 2 hours.
-type UnlockedQuestion = { q: Question; until: number; key: Uint8Array<ArrayBuffer>; mediaUrls: Set<string> };
+type UnlockedQuestion = {
+  q: Question;
+  until: number;
+  key: Uint8Array<ArrayBuffer>;
+  assetKeys: Map<string, Uint8Array<ArrayBuffer>>;
+  mediaUrls: Set<string>;
+};
 const unlocked = new Map<string, UnlockedQuestion>();
 const mediaAccess = new WeakMap<Question, { bankId: string; cacheId: string }>();
 
@@ -122,7 +129,7 @@ export async function openQuestionMedia(question: Question, file: string) {
   const allowed = () =>
     scope && access && access.q === question && unlocked.get(scope.cacheId) === access && access.until >= Date.now();
   if (!scope || !access || !allowed()) throw new Error('Reopen the test to unlock this exhibit.');
-  const blob = await decryptAsset(scope.bankId, file, access.key);
+  const blob = await decryptAsset(scope.bankId, file, access.assetKeys.get(file) ?? access.key);
   if (!allowed()) throw new Error('Reopen the test to unlock this exhibit.');
   const url = URL.createObjectURL(blob);
   access.mediaUrls.add(url);
@@ -159,24 +166,31 @@ export async function loadQuestions(bankId: string, ids: string[]): Promise<Ques
     );
     for (const meta of part) {
       const key = fromB64(keys[meta.id]);
-      const data = await decryptJson<Omit<Question, keyof QuestionMeta | 'status'>>(
+      const data = await decryptJson<Omit<Question, keyof QuestionMeta | 'status' | 'images'> & { images?: ReleasedImage[] }>(
         key,
         fromB64(byChunk.get(meta.chunk)?.[meta.id] ?? ''),
       );
+      const assetKeys = new Map<string, Uint8Array<ArrayBuffer>>();
+      const { images: releasedImages, ...questionData } = data;
       const images = await Promise.all(
-        (data.images ?? []).map(async img => {
-          if (img.mediaType) return img;
-          return { ...img, file: URL.createObjectURL(await decryptAsset(bankId, img.file, key)) };
+        (releasedImages ?? []).map(async ({ assetKey, ...img }) => {
+          const mediaKey = assetKey ? fromB64(assetKey) : key;
+          if (img.mediaType) {
+            if (assetKey) assetKeys.set(img.file, mediaKey);
+            return img;
+          }
+          return { ...img, file: URL.createObjectURL(await decryptAsset(bankId, img.file, mediaKey)) };
         }),
       );
       const { chunk: _, ...rest } = meta;
-      const q: Question = { ...rest, status: 'ready', ...data, ...(images.length && { images }) };
+      const q: Question = { ...rest, status: 'ready', ...questionData, ...(images.length && { images }) };
       const cacheId = `${bankId}/${meta.id}`;
       forgetQuestion(cacheId);
       unlocked.set(cacheId, {
         q,
         until: expiresAt,
         key,
+        assetKeys,
         mediaUrls: new Set(),
       });
       mediaAccess.set(q, { bankId, cacheId });

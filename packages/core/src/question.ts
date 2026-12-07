@@ -18,6 +18,8 @@ export const QuestionImage = z.object({
     .optional(),
 });
 
+export type QuestionImage = z.infer<typeof QuestionImage>;
+
 export const Question = z
   .object({
     id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, '1-64 letters, digits, _ or -'),

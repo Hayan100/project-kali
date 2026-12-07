@@ -37,7 +37,10 @@ export const useAccount = create<AccountState>((set, get) => ({
 
   async checkin({ claim = false, turnstile } = {}) {
     try {
-      const res = await api('/checkin', { method: 'POST', body: JSON.stringify({ claim, label: label(), turnstile }) });
+      const res = await api('/checkin', {
+        method: 'POST',
+        body: JSON.stringify({ claim, label: label(), turnstile, sharedMedia: true }),
+      });
       const data = (await res.json()) as {
         status: Exclude<Status, 'loading' | 'error'>;
         devices: Device[];

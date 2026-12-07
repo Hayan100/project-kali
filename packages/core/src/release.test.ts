@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { decryptJson, fromB64, questionKey, toB64 } from './crypto.ts';
+import { decryptBytes, decryptJson, fromB64, questionKey, toB64 } from './crypto.ts';
 import type { Question } from './question.ts';
-import { buildRelease } from './release.ts';
+import { buildRelease, type ReleasedImage } from './release.ts';
 
 const master = toB64(new Uint8Array(32).fill(7));
 const q = (id: string, status: Question['status'] = 'ready'): Question => ({
@@ -33,5 +33,31 @@ describe('buildRelease', () => {
     const data = await decryptJson<{ stem_html: string }>(await key(q('q1')), fromB64(chunk.q1));
     expect(data.stem_html).toBe('<p>Stem q1</p>');
     expect(files[0].path).toBe(`chunks/${manifest.chunks[0].file}`);
+  });
+  it('shares encrypted copies while preserving each question’s figure placement', async () => {
+    const key = (x: Question) => questionKey(master, 'b', x.id, x.version);
+    const image = { file: 'shared.png', label: 'Original', credit: 'Own work', where: 'question' } as const;
+    const first = { ...q('q1'), images: [{ ...image, inlineId: 'stem-1' }] };
+    const second = { ...q('q2'), images: [{ ...image, where: 'explanation' as const, inlineId: 'answer-1' }] };
+    const unrelated = { ...q('q3'), images: [{ ...image, file: 'unique.png' }] };
+    const data = new Uint8Array([1, 4, 9]);
+    const { manifest, files } = await buildRelease('b', 1, [first, second, unrelated], key, async () => data);
+    expect(manifest.sharedMedia).toBe(true);
+    expect(manifest.images).toHaveLength(2);
+    const chunk = JSON.parse(new TextDecoder().decode(files.find(f => f.path.startsWith('chunks/'))?.bytes));
+    const load = async (x: Question) =>
+      (await decryptJson<{ images: ReleasedImage[] }>(await key(x), fromB64(chunk[x.id]))).images[0];
+    const [a, b, c] = await Promise.all([load(first), load(second), load(unrelated)]);
+    expect(a.inlineId).toBe('stem-1');
+    expect(b.inlineId).toBe('answer-1');
+    expect(b.where).toBe('explanation');
+    expect(a.file).toBe(b.file);
+    expect(a.assetKey).toBeTruthy();
+    expect(a.assetKey).toBe(b.assetKey);
+    expect(c.assetKey).toBeUndefined();
+    const sealed = files.find(f => f.path === `images/${a.file}`)?.bytes;
+    if (!sealed || !a.assetKey) throw new Error('Shared asset is missing');
+    await expect(decryptBytes(fromB64(a.assetKey), sealed)).resolves.toEqual(data);
+    await expect(decryptBytes(await key(unrelated), sealed)).rejects.toThrow();
   });
 });

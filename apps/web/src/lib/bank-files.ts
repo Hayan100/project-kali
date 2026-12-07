@@ -33,7 +33,7 @@ async function directory(bankId: string, create: boolean) {
 
 /** Only authenticated ciphertext is written here. Question keys and decrypted media remain in memory. */
 export async function largeBankFiles(bankId: string, size: number) {
-  if (size < LARGE_BANK) return undefined;
+  if (size < LARGE_BANK || !globalThis.FileSystemFileHandle?.prototype.createWritable) return undefined;
   const files = await directory(bankId, true);
   if (!files) return undefined;
   return {

@@ -54,11 +54,11 @@ async function markOf(secret: string, user: string) {
 const marks = (env: Env) => env.MARKS.get(env.MARKS.idFromName('all'));
 const content = (env: Env) => env.CONTENT.get(env.CONTENT.idFromName('all'));
 /** Banks students see: published and not hidden. */
-const liveBanks = async (env: Env): Promise<Bank[]> =>
+const liveBanks = async (env: Env, supportsSharedMedia = true): Promise<Bank[]> =>
   (await content(env).banks())
-    .filter(b => b.release && !b.hidden)
+    .filter(b => b.release && !b.hidden && (supportsSharedMedia || !b.sharedMedia))
     .sort((a, b) => (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER))
-    .map(({ hidden: _h, count: _c, publishedAt: _p, release: _r, ...b }) => b);
+    .map(({ hidden: _h, count: _c, publishedAt: _p, release: _r, sharedMedia: _s, ...b }) => b);
 const isAdminEmail = (env: Env, email: string) =>
   (env.ADMIN_EMAILS ?? '')
     .split(',')
@@ -165,18 +165,19 @@ async function isHuman(secret: string, token: string, ip: string | undefined) {
  * (one session at a time), records a Turnstile pass, and returns bank access so revoked banks lock within minutes.
  */
 app.post('/checkin', async c => {
-  const { claim, label, turnstile } = await body(
+  const { claim, label, turnstile, sharedMedia } = await body(
     c.req.raw,
     z.object({
       claim: z.boolean().default(false),
       label: z.string().max(80).default(''),
       turnstile: z.string().max(4096).optional(),
+      sharedMedia: z.boolean().default(false),
     }),
   );
   const m = member(c);
   if (turnstile && c.env.TURNSTILE_SECRET && (await isHuman(c.env.TURNSTILE_SECRET, turnstile, c.req.header('CF-Connecting-IP'))))
     await m.markHuman(Date.now() + HUMAN_FOR_MS);
-  const banks = await liveBanks(c.env);
+  const banks = await liveBanks(c.env, sharedMedia);
   const session = await m.checkin(device(c), label, claim, Number(c.env.MAX_DEVICES));
   const mark = await markOf(c.env.CONTENT_MASTER_KEY, c.get('user'));
   if (await m.rememberMark(mark)) await marks(c.env).save(mark, c.get('user'), c.get('email'));
@@ -399,10 +400,16 @@ app.put('/admin/release/:bankId/manifest', async c => {
   const bankId = BankId.parse(c.req.param('bankId'));
   const text = await c.req.text();
   const m = z
-    .object({ bankId: z.literal(bankId), release: z.number().int().positive(), questions: z.array(z.unknown()) })
+    .object({
+      bankId: z.literal(bankId),
+      release: z.number().int().positive(),
+      questions: z.array(z.unknown()),
+      sharedMedia: z.boolean().optional(),
+    })
     .parse(JSON.parse(text));
   await c.env.CONTENT_FILES.put(`${bankId}/manifest.json`, text, { httpMetadata: { contentType: 'application/json' } });
-  if (!(await content(c.env).setRelease(bankId, m.release, m.questions.length, c.get('who')))) throw new HTTPException(404);
+  if (!(await content(c.env).setRelease(bankId, m.release, m.questions.length, c.get('who'), m.sharedMedia)))
+    throw new HTTPException(404);
   return c.body(null, 204);
 });
 

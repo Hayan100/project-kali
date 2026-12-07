@@ -3,7 +3,7 @@ import { Bank, type Question } from '@usmle/core';
 import seedBanks from '../../../content/banks.json';
 
 /** A bank as the admin portal keeps it: the student-facing fields plus its draft state and current release. */
-export type AdminBank = Bank & { hidden: boolean; release?: number; count?: number; publishedAt?: number };
+export type AdminBank = Bank & { hidden: boolean; release?: number; count?: number; publishedAt?: number; sharedMedia?: boolean };
 export type Report = {
   key: string;
   bankId: string;
@@ -49,14 +49,15 @@ export class Content extends DurableObject {
       release: old?.release,
       count: old?.count,
       publishedAt: old?.publishedAt,
+      sharedMedia: old?.sharedMedia,
     });
     await this.log(who, old ? 'edit bank' : 'create bank', bank.id);
   }
 
-  async setRelease(bankId: string, release: number, count: number, who: string) {
+  async setRelease(bankId: string, release: number, count: number, who: string, sharedMedia?: boolean) {
     const bank = await this.ctx.storage.get<AdminBank>(`bank:${bankId}`);
     if (!bank) return false;
-    await this.ctx.storage.put(`bank:${bankId}`, { ...bank, release, count, publishedAt: Date.now() });
+    await this.ctx.storage.put(`bank:${bankId}`, { ...bank, release, count, sharedMedia, publishedAt: Date.now() });
     await this.log(who, 'publish', bankId, `release ${release}, ${count} questions`);
     return true;
   }
