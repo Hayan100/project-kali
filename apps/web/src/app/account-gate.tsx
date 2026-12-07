@@ -3,12 +3,13 @@ import { type ReactNode, useEffect, useRef } from 'react';
 import { Outlet } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { startCheckins, useAccount } from '@/lib/account';
+import { signOut } from '@/lib/supabase';
 
 const SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined;
 
-/** Behind sign-in, when there is a server: one active device, a device limit and the bot check. */
+/** Behind sign-in, when there is a server: one active sign-in and the bot check. */
 export function AccountGate() {
-  const { status, message, devices, needsHuman, checkin, removeDevice } = useAccount();
+  const { status, message, needsHuman, checkin } = useAccount();
   useEffect(startCheckins, []);
 
   if (status === 'loading') return null;
@@ -27,31 +28,9 @@ export function AccountGate() {
     );
   if (status === 'elsewhere')
     return (
-      <Screen title="Your account is open on another device">
-        <p>One device can study at a time. Continuing here signs the other device out of its session.</p>
-        <Button onClick={() => checkin({ claim: true })}>Use this device</Button>
-      </Screen>
-    );
-  if (status === 'device-limit')
-    return (
-      <Screen title="Too many devices">
-        <p>
-          Your account can be used on {devices.length} devices. Remove one to use this one. Devices unused for 30 days are removed
-          automatically.
-        </p>
-        <ul className="divide-y rounded border text-left">
-          {devices.map(d => (
-            <li key={d.id} className="flex items-center justify-between gap-4 px-4 py-2.5">
-              <span>
-                {d.label}
-                <span className="block text-xs text-muted-foreground">Last used {new Date(d.lastSeen).toLocaleString()}</span>
-              </span>
-              <Button variant="outline" size="sm" onClick={() => removeDevice(d.id).then(() => checkin({ claim: true }))}>
-                Remove
-              </Button>
-            </li>
-          ))}
-        </ul>
+      <Screen title="Sign in to continue">
+        <p>A newer sign-in has replaced this session.</p>
+        <Button onClick={() => void signOut()}>Return to sign-in</Button>
       </Screen>
     );
   return (

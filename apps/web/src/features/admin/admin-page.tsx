@@ -14,7 +14,8 @@ import { type AdminBank, getJson, type Report, send, useAdmin } from './admin-ap
 
 const TABS = [
   ['/admin', 'Banks'],
-  ['/admin/reports', 'Reports'],
+  ['/admin/reports', 'Question reports'],
+  ['/admin/feedback', 'Student feedback'],
   ['/admin/users', 'Users'],
   ['/admin/log', 'Activity'],
 ] as const;
@@ -559,5 +560,68 @@ export function LogPage() {
         </tbody>
       </table>
     </div>
+  );
+}
+
+type StudentFeedback = {
+  key: string;
+  category: 'bug' | 'feature' | 'complaint';
+  subject: string;
+  message: string;
+  email: string;
+  at: number;
+  status: 'open' | 'done';
+};
+
+export function StudentFeedbackPage() {
+  const { data, error, reload } = useAdmin<StudentFeedback[]>('/admin/feedback');
+  const [updateError, setUpdateError] = useState('');
+  const [pending, setPending] = useState('');
+  const [includeResolved, setIncludeResolved] = useState(false);
+  const entries = data?.filter(entry => includeResolved || entry.status === 'open');
+  const save = async (entry: StudentFeedback) => {
+    setPending(entry.key);
+    setUpdateError('');
+    try {
+      await send('/admin/feedback/status', 'POST', { key: entry.key, status: entry.status === 'open' ? 'done' : 'open' });
+      reload();
+    } catch (error) {
+      setUpdateError(error instanceof Error ? error.message : 'Could not update this feedback.');
+    } finally {
+      setPending('');
+    }
+  };
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">Student feedback</h1>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={includeResolved} onChange={e => setIncludeResolved(e.target.checked)} /> Include
+          resolved
+        </label>
+      </div>
+      {(error || updateError) && (
+        <p role="alert" className="text-destructive">
+          {error || updateError}
+        </p>
+      )}
+      {entries?.length === 0 && <p className="text-muted-foreground">No feedback to show.</p>}
+      {entries?.map(entry => (
+        <article key={entry.key} className="rounded-lg border bg-white p-4">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="break-words font-semibold">{entry.subject}</h2>
+              <p className="break-all text-sm text-muted-foreground">
+                <span className="capitalize">{entry.category}</span> · {entry.email} · {when(entry.at)}
+              </p>
+            </div>
+            <Button variant="outline" size="sm" disabled={!!pending} onClick={() => void save(entry)}>
+              {entry.status === 'open' ? 'Mark resolved' : 'Reopen'}
+            </Button>
+          </div>
+          <p className="mt-3 whitespace-pre-wrap break-words">{entry.message}</p>
+        </article>
+      ))}
+    </section>
   );
 }

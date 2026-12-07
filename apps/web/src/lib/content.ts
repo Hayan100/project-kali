@@ -34,7 +34,8 @@ const devImages = import.meta.env.DEV
 
 const once = <T>(fn: (bankId: string) => Promise<T>) => {
   const cache = new Map<string, Promise<T>>();
-  return (bankId: string) => {
+  return (bankId: string, refresh = false) => {
+    if (refresh) cache.delete(bankId);
     if (!cache.has(bankId))
       cache.set(
         bankId,
@@ -88,6 +89,7 @@ type UnlockedQuestion = {
   mediaUrls: Set<string>;
 };
 const unlocked = new Map<string, UnlockedQuestion>();
+let unlockGeneration = 0;
 const mediaAccess = new WeakMap<Question, { bankId: string; cacheId: string }>();
 
 function forgetQuestion(cacheId: string) {
@@ -102,6 +104,14 @@ function forgetQuestion(cacheId: string) {
 export function forgetBank(bankId: string) {
   for (const k of unlocked.keys()) if (k.startsWith(`${bankId}/`)) forgetQuestion(k);
 }
+
+export function clearUnlockedQuestions() {
+  unlockGeneration++;
+  for (const key of unlocked.keys()) forgetQuestion(key);
+}
+
+// Release files keep their provenance. Displayed figure credits name the original content provider.
+export const studentFigureCredit = (credit: string) => credit.replace(/\s+via\s+MedQ\s*(?:Forma|Bank)\s*$/i, '');
 
 export const MIME: Record<string, string> = {
   svg: 'image/svg+xml',
@@ -145,6 +155,10 @@ export async function openQuestionMedia(question: Question, file: string) {
 /** Full questions for a test. Remote: fetches the chunks, images and keys it needs, then decrypts. */
 export async function loadQuestions(bankId: string, ids: string[]): Promise<Question[]> {
   if (!remote) return (await devQuestions(bankId)).filter(q => ids.includes(q.id));
+  const generation = unlockGeneration;
+  const assertSession = () => {
+    if (generation !== unlockGeneration) throw new Error('Sign in again to unlock this question.');
+  };
   const m = await manifest(bankId);
   const wanted = m.questions.filter(q => ids.includes(q.id));
   const missing = wanted.filter(q => (unlocked.get(`${bankId}/${q.id}`)?.until ?? 0) < Date.now());
@@ -174,6 +188,7 @@ export async function loadQuestions(bankId: string, ids: string[]): Promise<Ques
       const { images: releasedImages, ...questionData } = data;
       const images = await Promise.all(
         (releasedImages ?? []).map(async ({ assetKey, ...img }) => {
+          img.credit = studentFigureCredit(img.credit);
           const mediaKey = assetKey ? fromB64(assetKey) : key;
           if (img.mediaType) {
             if (assetKey) assetKeys.set(img.file, mediaKey);
@@ -182,6 +197,10 @@ export async function loadQuestions(bankId: string, ids: string[]): Promise<Ques
           return { ...img, file: URL.createObjectURL(await decryptAsset(bankId, img.file, mediaKey)) };
         }),
       );
+      if (generation !== unlockGeneration) {
+        for (const img of images) if (!img.mediaType) URL.revokeObjectURL(img.file);
+        assertSession();
+      }
       const { chunk: _, ...rest } = meta;
       const q: Question = { ...questionData, ...rest, status: 'ready', ...(images.length && { images }) };
       const cacheId = `${bankId}/${meta.id}`;
@@ -196,6 +215,7 @@ export async function loadQuestions(bankId: string, ids: string[]): Promise<Ques
       mediaAccess.set(q, { bankId, cacheId });
     }
   }
+  assertSession();
   return wanted.flatMap(q => unlocked.get(`${bankId}/${q.id}`)?.q ?? []);
 }
 

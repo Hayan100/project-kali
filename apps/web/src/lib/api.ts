@@ -3,6 +3,7 @@ import { supabase } from './supabase';
 // The API Worker (apps/api). Without VITE_API_URL the app runs on plain local content with no server (development).
 const base = import.meta.env.VITE_API_URL as string | undefined;
 export const remote = !!base;
+export const SESSION_REPLACED = 'aortamed:session-replaced';
 
 /** This browser's device id, for the device limit and single session. Random, so it says nothing about the device. */
 function deviceId() {
@@ -27,6 +28,9 @@ export async function api(path: string, init: RequestInit = {}) {
   });
   if (!res.ok && res.status !== 404 && res.status !== 412) {
     const json = await res.json().catch(() => null);
+    if (res.status === 409 && json?.code === 'SESSION_REPLACED') {
+      window.dispatchEvent(new CustomEvent<string | undefined>(SESSION_REPLACED, { detail: token }));
+    }
     const message = json?.error ?? json?.problems?.join('\n'); // problems: the admin import's list
     throw Object.assign(new Error(message || `Server error ${res.status}`), { status: res.status });
   }

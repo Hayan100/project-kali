@@ -16,6 +16,16 @@ export type Report = {
   at: number;
   status: 'open' | 'done';
 };
+export type StudentFeedback = {
+  key: string;
+  category: 'bug' | 'feature' | 'complaint';
+  subject: string;
+  message: string;
+  user: string;
+  email: string;
+  at: number;
+  status: 'open' | 'done';
+};
 export type LogEntry = { at: number; who: string; action: string; target: string; detail?: string };
 
 const stamp = () => `${Date.now().toString(36).padStart(9, '0')}-${crypto.randomUUID().slice(0, 6)}`;
@@ -114,6 +124,30 @@ export class Content extends DurableObject {
     return [...(await this.ctx.storage.list<Question>({ prefix: `v:${bankId}:${id}:` })).values()].sort(
       (a, b) => b.version - a.version,
     );
+  }
+
+  async addFeedback(entry: Omit<StudentFeedback, 'key' | 'at' | 'status'>) {
+    const key = `feedback:${stamp()}`;
+    const now = Date.now();
+    const limitsKey = `feedback-limit:${entry.user}`;
+    return this.ctx.storage.transaction(async tx => {
+      const recent = ((await tx.get<number[]>(limitsKey)) ?? []).filter(at => now - at < 3600_000);
+      if (recent.length >= 5) return false;
+      await tx.put({ [key]: { ...entry, key, at: now, status: 'open' }, [limitsKey]: [...recent, now] });
+      return true;
+    });
+  }
+
+  async listFeedback() {
+    return [...(await this.ctx.storage.list<StudentFeedback>({ prefix: 'feedback:', reverse: true, limit: 500 })).values()];
+  }
+
+  async resolveFeedback(key: string, status: StudentFeedback['status'], who: string) {
+    const entry = await this.ctx.storage.get<StudentFeedback>(key);
+    if (!entry) return false;
+    await this.ctx.storage.put(key, { ...entry, status });
+    await this.log(who, `feedback ${status}`, key);
+    return true;
   }
 
   async report(r: Omit<Report, 'key' | 'at' | 'status'>) {

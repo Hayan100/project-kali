@@ -1,14 +1,16 @@
 import type { Bank } from '@usmle/core';
 import { create } from 'zustand';
-import { api, remote } from './api';
-import { forgetBank, setBanks } from './content';
+import { api, remote, SESSION_REPLACED } from './api';
+import { clearUnlockedQuestions, forgetBank, setBanks } from './content';
+import { signOut, supabase } from './supabase';
 
-// The signed-in account as the server sees it: this device's session, registered devices and bank access.
-// Checked on start, every 5 minutes and when the tab comes back, so a revoked bank locks within minutes.
+// Check the active device on start, when the app regains focus, and while it is open.
 
 export type Device = { id: string; label: string; lastSeen: number };
 export type BankAccess = { state: 'open' | 'granted' | 'locked'; expiresAt?: number | null };
-type Status = 'loading' | 'ok' | 'elsewhere' | 'device-limit' | 'banned' | 'error';
+type Status = 'loading' | 'ok' | 'elsewhere' | 'banned' | 'error';
+export const DEVICE_NOTICE = 'aortamed-device-notice';
+let generation = 0;
 
 interface AccountState {
   status: Status;
@@ -18,8 +20,7 @@ interface AccountState {
   needsHuman: boolean;
   mark?: string; // this account's copy mark (see core/mark.ts)
   admin?: boolean; // may open the admin portal
-  checkin(opts?: { claim?: boolean; turnstile?: string }): Promise<boolean>;
-  removeDevice(id: string): Promise<void>;
+  checkin(opts?: { turnstile?: string }): Promise<boolean>;
 }
 
 const label = () => {
@@ -35,11 +36,12 @@ export const useAccount = create<AccountState>((set, get) => ({
   access: {},
   needsHuman: false,
 
-  async checkin({ claim = false, turnstile } = {}) {
+  async checkin({ turnstile } = {}) {
+    const attempt = generation;
     try {
       const res = await api('/checkin', {
         method: 'POST',
-        body: JSON.stringify({ claim, label: label(), turnstile, sharedMedia: true }),
+        body: JSON.stringify({ label: label(), turnstile, sharedMedia: true }),
       });
       const data = (await res.json()) as {
         status: Exclude<Status, 'loading' | 'error'>;
@@ -50,6 +52,11 @@ export const useAccount = create<AccountState>((set, get) => ({
         admin?: boolean;
         banks: Bank[];
       };
+      if (attempt !== generation) return false;
+      if (data.status === 'elsewhere') {
+        await expireDevice();
+        return false;
+      }
       for (const [bankId, a] of Object.entries(data.access)) if (a.state === 'locked') forgetBank(bankId);
       const { banks, ...rest } = data;
       setBanks(banks ?? []);
@@ -57,27 +64,48 @@ export const useAccount = create<AccountState>((set, get) => ({
       return true;
     } catch (e) {
       // A failed periodic check keeps the current state; only the first one blocks the app.
-      if (get().status === 'loading') set({ status: 'error', message: (e as Error).message });
+      if (attempt === generation && get().status === 'loading') set({ status: 'error', message: (e as Error).message });
       return false;
     }
   },
-
-  async removeDevice(id) {
-    await api(`/devices/${id}`, { method: 'DELETE' });
-    await get().checkin();
-  },
 }));
 
-/** Starts the periodic check-in. Returns a stop function. */
+function resetAccount() {
+  generation++;
+  clearUnlockedQuestions();
+  setBanks([]);
+  useAccount.setState({ status: 'loading', devices: [], access: {}, needsHuman: false, mark: undefined, admin: false });
+}
+
+async function expireDevice(expectedToken?: string) {
+  if (expectedToken) {
+    const current = (await supabase?.auth.getSession())?.data.session?.access_token;
+    if (current !== expectedToken) return;
+  }
+  resetAccount();
+  useAccount.setState({ status: 'elsewhere' });
+  sessionStorage.setItem(DEVICE_NOTICE, 'Sign in again to use Aorta Med on this device.');
+  await signOut();
+}
+
+/** Starts checks for the current sign-in and drops private data when its gate unmounts. */
 export function startCheckins() {
   if (!remote) return () => {};
   const { checkin } = useAccount.getState();
-  checkin();
-  const timer = setInterval(() => checkin(), 5 * 60_000);
-  const onShow = () => document.visibilityState === 'visible' && checkin();
+  const onShow = () => {
+    if (document.visibilityState === 'visible') void checkin();
+  };
+  const onReplaced = (event: Event) => void expireDevice((event as CustomEvent<string | undefined>).detail);
+  void checkin();
+  const timer = setInterval(onShow, 25_000);
+  window.addEventListener('focus', onShow);
   document.addEventListener('visibilitychange', onShow);
+  window.addEventListener(SESSION_REPLACED, onReplaced);
   return () => {
     clearInterval(timer);
+    window.removeEventListener('focus', onShow);
     document.removeEventListener('visibilitychange', onShow);
+    window.removeEventListener(SESSION_REPLACED, onReplaced);
+    resetAccount();
   };
 }

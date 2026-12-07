@@ -1,9 +1,8 @@
 import { type Bank, EXAMS } from '@usmle/core';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Lock, MoreVertical, RefreshCw } from 'lucide-react';
+import { BookOpen, Lock, MoreVertical, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { UserMenu } from '@/app/user-menu';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -12,73 +11,163 @@ import { remote } from '@/lib/api';
 import { banks, type Manifest, manifest } from '@/lib/content';
 import { db } from '@/lib/db';
 import { downloadBank, removeDownload, useDownloads } from '@/lib/downloads';
+import { useSession } from '@/lib/supabase';
+import { WorkspaceFrame } from './workspace-frame';
 
-// Start screen after sign-in: every bank the student can see, grouped by exam, with access and download state.
+const number = new Intl.NumberFormat();
+const bankLogos: Record<string, string> = {
+  'uworld-step-1': '/qbank-logos/uworld.png',
+  'amboss-usmle-step-1-2026': '/qbank-logos/amboss.png',
+  'nbme-step1': '/qbank-logos/nbme.jpg',
+};
+
 export function LauncherPage() {
+  const { session } = useSession();
+  const profile = session?.user.user_metadata;
+  const name = [profile?.display_name, profile?.full_name, profile?.name].find(
+    value => typeof value === 'string' && value.trim(),
+  );
   const access = useAccount(s => s.access);
   const checkin = useAccount(s => s.checkin);
+  const { state: downloads } = useDownloads();
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const [search, setSearch] = useState('');
+
   const refresh = async () => {
     setRefreshing(true);
     setRefreshError(false);
     try {
-      setRefreshError(!(await checkin()));
+      const updated = await checkin();
+      setRefreshError(!updated);
+      if (updated) setRevision(n => n + 1);
     } finally {
       setRefreshing(false);
     }
   };
   const visible = banks.filter(b => !(remote && access[b.id]?.state === 'locked' && b.lockedCard === 'hide'));
-  const groups = Object.entries(Object.groupBy(visible, b => b.exam));
-  return (
-    <div className="min-h-screen">
-      <header className="flex items-center justify-between border-b border-t-4 border-t-primary bg-white px-6 py-2">
-        <img src="/logo.webp" alt="Aorta Med" width={1047} height={454} className="h-12 w-auto" />
-        <UserMenu />
-      </header>
+  const installed = visible.filter(bank => !remote || downloads[bank.id] !== undefined);
+  const available = visible.filter(bank => remote && downloads[bank.id] === undefined);
+  const matching = available.filter(b =>
+    [b.name, EXAMS[b.exam], b.description].join(' ').toLowerCase().includes(search.trim().toLowerCase()),
+  );
+  const groups = Object.entries(Object.groupBy(matching, b => b.exam));
 
-      <main className="mx-auto max-w-4xl space-y-8 p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-3xl font-semibold">My QBanks</h1>
+  return (
+    <WorkspaceFrame>
+      <div className="space-y-10">
+        <section className="flex flex-wrap items-end justify-between gap-5 rounded-2xl bg-[#292737] p-6 text-white sm:p-8">
+          <div className="min-w-0">
+            <p className="mb-1 text-sm font-medium text-[#f3b9c4]">
+              {name ? `Welcome, ${String(name).slice(0, 80)}` : 'Welcome to Aorta Med'}
+            </p>
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">My QBanks</h1>
+          </div>
           {remote && (
-            <Button variant="outline" onClick={() => void refresh()} disabled={refreshing}>
+            <Button variant="outline" className="text-[#292737]" onClick={() => void refresh()} disabled={refreshing}>
               <RefreshCw className={refreshing ? 'animate-spin' : undefined} /> {refreshing ? 'Refreshing…' : 'Refresh QBanks'}
             </Button>
           )}
-        </div>
+        </section>
         {refreshError && (
           <p role="status" className="text-sm text-destructive">
             Could not refresh the catalog. Try again.
           </p>
         )}
-        {groups.map(([exam, list]) => (
-          <section key={exam} className="space-y-3">
-            <h2 className="border-b pb-2 text-lg font-medium">{EXAMS[exam as keyof typeof EXAMS]}</h2>
-            {list?.map(bank => (
-              <BankCard key={bank.id} bank={bank} />
-            ))}
-          </section>
-        ))}
-      </main>
-    </div>
+        <section aria-label="Downloaded question banks">
+          {installed.length ? (
+            <div className="grid gap-4 lg:grid-cols-2">
+              {installed.map(bank => (
+                <BankCard key={bank.id} bank={bank} revision={revision} />
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-dashed border-[#ded2da] bg-white p-6">
+              <div>
+                <h2 className="font-semibold">No question banks downloaded</h2>
+                <p className="text-sm text-muted-foreground">Download a bank to start studying.</p>
+              </div>
+              <Button variant="outline" asChild>
+                <a href="#browse">Browse QBanks</a>
+              </Button>
+            </div>
+          )}
+        </section>
+        <section id="browse" aria-labelledby="browse-title" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="browse-title" className="text-2xl font-bold tracking-tight">
+              Browse more QBanks
+            </h2>
+            <input
+              className="h-10 w-full max-w-xs rounded-lg border bg-white px-3 text-sm"
+              type="search"
+              aria-label="Search available question banks"
+              placeholder="Search available QBanks"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+            />
+          </div>
+          {groups.length ? (
+            groups.map(([exam, list]) => (
+              <div key={exam} className="space-y-3">
+                <h3 className="font-semibold">{EXAMS[exam as keyof typeof EXAMS]}</h3>
+                <div className="grid gap-4 lg:grid-cols-2">
+                  {list?.map(bank => (
+                    <BankCard key={bank.id} bank={bank} revision={revision} />
+                  ))}
+                </div>
+              </div>
+            ))
+          ) : (
+            <p className="rounded-xl border bg-white p-5 text-muted-foreground">
+              {search ? 'No question banks match this search.' : 'You have downloaded all available question banks.'}
+            </p>
+          )}
+        </section>
+      </div>
+    </WorkspaceFrame>
   );
 }
 
 const mbFormat = new Intl.NumberFormat(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const mb = (bytes: number) => `${mbFormat.format(bytes / 1_000_000)} MB`;
 
-function BankCard({ bank }: { bank: Bank }) {
+function BankCard({ bank, revision }: { bank: Bank; revision: number }) {
   const access = useAccount(s => s.access[bank.id]);
   const { state: downloads, partials, progress } = useDownloads();
   const [m, setM] = useState<Manifest>();
   const [error, setError] = useState<string>();
   const locked = remote && access?.state === 'locked';
   useEffect(() => {
-    if (remote && !locked) manifest(bank.id).then(setM, e => setError(e.message));
-  }, [bank.id, locked]);
+    let current = true;
+    if (remote && !locked) {
+      manifest(bank.id, revision > 0).then(
+        result => {
+          if (current) {
+            setM(result);
+            setError(undefined);
+          }
+        },
+        error => {
+          if (current) setError(error.message);
+        },
+      );
+    }
+    return () => {
+      current = false;
+    };
+  }, [bank.id, locked, revision]);
   const tests = useLiveQuery(() => db.tests.where('bankId').equals(bank.id).toArray(), [bank.id]);
 
-  const used = new Set(tests?.flatMap(t => t.items.map(i => i.qid))).size;
+  const used = new Set(tests?.flatMap(t => t.items.filter(i => i.selected || i.timeMs > 0).map(i => i.qid))).size;
+  const total = m?.questions.length ?? 0;
+  const systems = new Set(m?.questions.map(q => q.system).filter(system => system !== 'Unclassified' && system !== 'All Systems'))
+    .size;
+  const forms = bank.testMode === 'forms' ? new Set(m?.questions.map(q => q.subject)).size : 0;
+  const coverage = [total && `${number.format(total)} questions`, forms && `${forms} forms`, systems && `${systems} systems`]
+    .filter(Boolean)
+    .join(' · ');
   const last = Math.max(0, ...(tests ?? []).map(t => t.updatedAt ?? t.createdAt));
   const downloaded = downloads[bank.id];
   const transfer = progress.get(bank.id);
@@ -124,31 +213,42 @@ function BankCard({ bank }: { bank: Bank }) {
         </div>
       </div>
     );
-  else if (!ready && m)
-    action = (
+  else if (!ready)
+    action = m ? (
       <Button onClick={() => run(() => downloadBank(bank.id))}>
         {partials[bank.id] === m.release ? 'Resume download' : `Download (${mb(m.size)})`}
       </Button>
+    ) : (
+      <Button disabled>{error ? 'Download unavailable' : 'Checking download…'}</Button>
     );
 
   return (
-    <Card className="py-4">
-      <CardContent className="flex items-center justify-between gap-4 px-5">
-        <div className="min-w-0">
-          <div className="font-medium">{bank.name}</div>
+    <Card className="rounded-xl border-[#e9e0e5] bg-white py-5 shadow-none">
+      <CardContent className="flex flex-wrap items-start gap-4 px-5">
+        <div className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#f6e6ec] text-[#9b2541]">
+          {bankLogos[bank.id] ? (
+            <img className="size-10 rounded-md object-contain" src={bankLogos[bank.id]} alt="" width={40} height={40} />
+          ) : (
+            <BookOpen className="size-5" aria-hidden="true" />
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="text-base font-semibold">{bank.name}</div>
           <div className="text-sm text-muted-foreground">
             {locked ? 'You do not have access to this bank. Ask your administrator to request access.' : bank.description}
           </div>
+          {coverage && <p className="mt-2 text-sm font-semibold text-[#754355]">{coverage}</p>}
           {!locked && ready && (m || !remote) && (
             <div className="mt-1 text-xs text-muted-foreground">
-              {used} {m && `/ ${m.questions.length}`} used{m && ` · ${Math.round((used / m.questions.length) * 100)}%`}
+              {number.format(used)} {total > 0 && `/ ${number.format(total)}`} studied
+              {total > 0 && ` · ${Math.min(100, Math.round((used / total) * 100))}%`}
               {last > 0 && ` · last studied ${new Date(last).toLocaleDateString()}`}
               {access?.expiresAt && ` · access until ${new Date(access.expiresAt).toLocaleDateString()}`}
             </div>
           )}
           {error && <div className="mt-1 text-xs text-destructive">{error}</div>}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 pl-16 sm:w-auto sm:max-w-full sm:pl-0">
           {ready && m && downloaded !== undefined && m.release > downloaded && !transfer && !locked && (
             <Button variant="outline" onClick={() => run(() => downloadBank(bank.id))}>
               {partials[bank.id] === m.release ? 'Resume update' : 'Update'}

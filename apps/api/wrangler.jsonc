@@ -8,7 +8,6 @@
     "SUPABASE_URL": "https://uxuhpcacdkjvlwqpwprh.supabase.co",
     "ALLOWED_ORIGIN": "https://aortamed.pk,https://usmle-prep-9r8.pages.dev,tauri://localhost,http://tauri.localhost,https://tauri.localhost", // comma-separated; .dev.vars overrides it locally
     "DAILY_KEY_LIMIT": "300",
-    "MAX_DEVICES": "3",
     "ADMIN_EMAILS": "mhayankhan100@gmail.com" // accounts that may open the admin portal
   },
   "ratelimits": [{ "name": "LIMITER", "namespace_id": "1001", "simple": { "limit": 60, "period": 10 } }],

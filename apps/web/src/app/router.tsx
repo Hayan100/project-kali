@@ -18,6 +18,7 @@ import { LabValues } from '@/features/tools/lab-values';
 import { AuthGate } from './auth-gate';
 import { BankShell } from './bank-shell';
 
+const workspace = () => import('@/features/launcher/workspace-pages');
 const admin = () => import('@/features/admin/admin-page'); // admin pages load only for admins
 
 // One line per page. New features add their route here.
@@ -26,6 +27,9 @@ export const router = createBrowserRouter([
     element: <AuthGate />,
     children: [
       { index: true, element: <LauncherPage /> },
+      { path: 'profile', lazy: async () => ({ Component: (await workspace()).ProfilePage }) },
+      { path: 'support-education', lazy: async () => ({ Component: (await workspace()).SupportEducationPage }) },
+      { path: 'feedback', lazy: async () => ({ Component: (await workspace()).FeedbackPage }) },
       {
         path: 'bank/:bankId',
         element: <BankShell />,
@@ -58,6 +62,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, lazy: async () => ({ Component: (await admin()).BanksPage }) },
           { path: 'reports', lazy: async () => ({ Component: (await admin()).ReportsPage }) },
+          { path: 'feedback', lazy: async () => ({ Component: (await admin()).StudentFeedbackPage }) },
           { path: 'users', lazy: async () => ({ Component: (await admin()).UsersPage }) },
           { path: 'log', lazy: async () => ({ Component: (await admin()).LogPage }) },
           {

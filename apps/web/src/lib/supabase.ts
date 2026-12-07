@@ -6,11 +6,11 @@ const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
 // shortcut: without Supabase settings the app runs signed-in as a local developer; set both env vars before deploying.
 // The desktop app gets Google's answer through the aortamed:// link, so it uses the code (PKCE) flow, not the URL hash.
-export const desktop = '__TAURI_INTERNALS__' in window;
+export const desktop = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 export const supabase =
   url && key ? createClient(url, key, desktop ? { auth: { flowType: 'pkce', detectSessionInUrl: false } } : undefined) : null;
 // Email links can't open the desktop app's own pages, so they go to the website.
-const site = desktop ? 'https://usmle-prep-9r8.pages.dev' : location.origin;
+const site = desktop ? 'https://usmle-prep-9r8.pages.dev' : globalThis.location?.origin;
 
 /** undefined = still loading, null = signed out. */
 export function useSession() {
@@ -96,4 +96,4 @@ export const signIn = (email: string, password: string) => auth().signInWithPass
 export const signUp = (email: string, password: string) => auth().signUp({ email, password, options: { emailRedirectTo: site } });
 export const sendReset = (email: string) => auth().resetPasswordForEmail(email, { redirectTo: site });
 export const setPassword = (password: string) => auth().updateUser({ password });
-export const signOut = () => supabase?.auth.signOut();
+export const signOut = () => supabase?.auth.signOut({ scope: 'local' });

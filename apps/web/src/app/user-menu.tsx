@@ -1,4 +1,4 @@
-import { ChevronDown, LogOut, RotateCcw, Shield } from 'lucide-react';
+import { ChevronDown, LogOut, RotateCcw, Shield, UserRound } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -17,6 +17,11 @@ export function UserMenu() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
+        <DropdownMenuItem asChild>
+          <Link to="/profile">
+            <UserRound /> Profile settings
+          </Link>
+        </DropdownMenuItem>
         {bankId && (
           <DropdownMenuItem asChild>
             <Link to={`/bank/${bankId}/reset`}>

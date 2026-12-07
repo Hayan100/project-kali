@@ -1,6 +1,7 @@
 import { Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { DEVICE_NOTICE } from '@/lib/account';
 import {
   desktop,
   googleClientId,
@@ -138,6 +139,10 @@ function useSubmit() {
 }
 
 export function LoginPage() {
+  const [deviceNotice] = useState(() => sessionStorage.getItem(DEVICE_NOTICE));
+  useEffect(() => {
+    sessionStorage.removeItem(DEVICE_NOTICE);
+  }, []);
   const [mode, setMode] = useState<Mode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPw] = useState('');
@@ -174,6 +179,11 @@ export function LoginPage() {
       title={t.title}
       sub={
         <>
+          {deviceNotice && (
+            <p role="status" className="rounded-md border bg-muted p-3 text-sm">
+              {deviceNotice}
+            </p>
+          )}
           {t.sub}{' '}
           <button type="button" className={link} onClick={go(mode === 'signin' ? 'signup' : 'signin')}>
             {mode === 'signin' ? 'Create one' : 'Sign in'}

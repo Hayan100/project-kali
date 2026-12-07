@@ -8,6 +8,7 @@ import { HTTPException } from 'hono/http-exception';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { z } from 'zod';
 import { type AdminBank, Content } from './content';
+import { authenticatedAt, chooseDeviceSession, type DeviceSession } from './device-session';
 import { FLAG_AT, SLOW_AT, suspicion } from './suspicion';
 
 interface Env {
@@ -15,7 +16,6 @@ interface Env {
   SUPABASE_URL: string;
   ALLOWED_ORIGIN: string; // comma-separated
   DAILY_KEY_LIMIT: string;
-  MAX_DEVICES: string;
   ADMIN_TOKEN?: string; // secret for /admin from scripts (pnpm grant, pnpm security); unset = scripts can't use /admin
   ADMIN_EMAILS?: string; // comma-separated accounts that may open the admin portal
   TURNSTILE_SECRET?: string; // secret; unset = no bot check (local development)
@@ -66,7 +66,10 @@ const isAdminEmail = (env: Env, email: string) =>
     .filter(Boolean)
     .includes(email);
 
-const app = new Hono<{ Bindings: Env; Variables: { user: string; email: string; who: string } }>();
+const app = new Hono<{
+  Bindings: Env;
+  Variables: { user: string; email: string; who: string; sessionId: string; authenticatedAt: number };
+}>();
 
 app.use('*', (c, next) =>
   cors({
@@ -88,13 +91,24 @@ app.use('*', async (c, next) => {
 // /admin also accepts the ADMIN_TOKEN secret (scripts), or the sign-in of an account listed in ADMIN_EMAILS (admin portal).
 let jwks: ReturnType<typeof createRemoteJWKSet> | undefined;
 async function signedIn(env: Env, header: string | undefined, dev: { user?: string; email?: string }) {
-  if (env.DEV_NO_AUTH === '1') return { user: dev.user ?? 'local-dev', email: dev.email ?? 'dev@example.com' };
+  if (env.DEV_NO_AUTH === '1')
+    return {
+      user: dev.user ?? 'local-dev',
+      email: dev.email ?? 'dev@example.com',
+      sessionId: 'local-dev',
+      authenticatedAt: Date.now(),
+    };
   const token = header?.replace(/^Bearer /, '');
   if (!token || !env.SUPABASE_URL) return null;
   jwks ??= createRemoteJWKSet(new URL(`${env.SUPABASE_URL}/auth/v1/.well-known/jwks.json`));
   try {
     const { payload } = await jwtVerify(token, jwks, { issuer: `${env.SUPABASE_URL}/auth/v1`, audience: 'authenticated' });
-    return { user: z.string().parse(payload.sub), email: z.string().parse(payload.email).toLowerCase() };
+    return {
+      user: z.string().parse(payload.sub),
+      email: z.string().parse(payload.email).toLowerCase(),
+      sessionId: z.uuid().parse(payload.session_id),
+      authenticatedAt: authenticatedAt(payload.amr),
+    };
   } catch {
     return null;
   }
@@ -120,6 +134,10 @@ app.use('*', async (c, next) => {
   c.set('user', me.user);
   c.set('email', me.email);
   c.set('who', me.email);
+  c.set('sessionId', me.sessionId);
+  c.set('authenticatedAt', me.authenticatedAt);
+  if (c.req.path !== '/checkin' && c.env.DEV_NO_AUTH !== '1' && !(await member(c).allows(device(c), me.sessionId)))
+    return c.json({ error: 'Sign in to use Aorta Med on this device.', code: 'SESSION_REPLACED' }, 409);
   return next();
 });
 
@@ -160,25 +178,29 @@ async function isHuman(secret: string, token: string, ip: string | undefined) {
   return ((await res.json()) as { success?: boolean }).success === true;
 }
 
-/**
- * Sent on start and every few minutes. Registers this device (up to MAX_DEVICES), makes it the active one when asked
- * (one session at a time), records a Turnstile pass, and returns bank access so revoked banks lock within minutes.
- */
+/** Returns bank access for the active sign-in. A new sign-in can replace it. */
 app.post('/checkin', async c => {
-  const { claim, label, turnstile, sharedMedia } = await body(
+  const { label, turnstile, sharedMedia } = await body(
     c.req.raw,
     z.object({
-      claim: z.boolean().default(false),
       label: z.string().max(80).default(''),
       turnstile: z.string().max(4096).optional(),
       sharedMedia: z.boolean().default(false),
     }),
   );
   const m = member(c);
-  if (turnstile && c.env.TURNSTILE_SECRET && (await isHuman(c.env.TURNSTILE_SECRET, turnstile, c.req.header('CF-Connecting-IP'))))
-    await m.markHuman(Date.now() + HUMAN_FOR_MS);
+  const incoming = { deviceId: device(c), sessionId: c.get('sessionId'), authenticatedAt: c.get('authenticatedAt') };
+  let session = await m.checkin(incoming, label);
+  if (session.status !== 'ok') return c.json({ ...session, banks: [], access: {}, needsHuman: false });
+  if (
+    turnstile &&
+    c.env.TURNSTILE_SECRET &&
+    (await isHuman(c.env.TURNSTILE_SECRET, turnstile, c.req.header('CF-Connecting-IP')))
+  ) {
+    const human = await m.markHuman(incoming, Date.now() + HUMAN_FOR_MS);
+    session = { ...session, human };
+  }
   const banks = await liveBanks(c.env, sharedMedia);
-  const session = await m.checkin(device(c), label, claim, Number(c.env.MAX_DEVICES));
   const mark = await markOf(c.env.CONTENT_MASTER_KEY, c.get('user'));
   if (await m.rememberMark(mark)) await marks(c.env).save(mark, c.get('user'), c.get('email'));
   return c.json({
@@ -191,11 +213,6 @@ app.post('/checkin', async c => {
   });
 });
 
-app.delete('/devices/:id', async c => {
-  await member(c).removeDevice(DeviceId.parse(c.req.param('id')));
-  return c.body(null, 204);
-});
-
 /** Per-question keys, up to one block at a time, within the user's daily limit of distinct questions. */
 app.post('/keys', async c => {
   const { bankId, questions } = await body(
@@ -206,12 +223,12 @@ app.post('/keys', async c => {
   if (!access || access.state === 'locked') throw new HTTPException(403, { message: 'You no longer have access to this bank.' });
   const result = await member(c).take(
     device(c),
+    c.get('sessionId'),
     questions.map(q => `${bankId}/${q.id}`),
     Number(c.env.DAILY_KEY_LIMIT),
     !!c.env.TURNSTILE_SECRET,
   );
-  if (result === 'elsewhere')
-    throw new HTTPException(409, { message: 'Your account is in use on another device. Reload this page to continue here.' });
+  if (result === 'elsewhere') return c.json({ error: 'Sign in to use Aorta Med on this device.', code: 'SESSION_REPLACED' }, 409);
   if (result === 'human') throw new HTTPException(428, { message: 'Please reload the page to finish the security check.' });
   if (result === 'banned') throw new HTTPException(403, { message: 'This account is suspended. Contact support.' });
   const { left, score, reasons, flagNow } = result;
@@ -422,6 +439,15 @@ app.post('/admin/reports/status', async c => {
   await content(c.env).setReport(key, status, c.get('who'));
   return c.body(null, 204);
 });
+app.get('/admin/feedback', async c => c.json(await content(c.env).listFeedback()));
+app.post('/admin/feedback/status', async c => {
+  const { key, status } = await body(
+    c.req.raw,
+    z.object({ key: z.string().regex(/^feedback:[a-z0-9-]{1,40}$/), status: z.enum(['open', 'done']) }),
+  );
+  if (!(await content(c.env).resolveFeedback(key, status, c.get('who')))) throw new HTTPException(404);
+  return c.body(null, 204);
+});
 app.get('/admin/log', async c => c.json(await content(c.env).logs()));
 app.get('/admin/users', async c =>
   c.json(
@@ -437,6 +463,20 @@ app.get('/admin/users/:user', async c => {
   const user = UserId.parse(c.req.param('user'));
   const summary = await c.env.MEMBER.get(c.env.MEMBER.idFromName(user)).summary(Number(c.env.DAILY_KEY_LIMIT));
   return c.json({ ...summary, flag: await marks(c.env).flagOf(user) });
+});
+
+app.post('/feedback', async c => {
+  const entry = await body(
+    c.req.raw,
+    z.object({
+      category: z.enum(['bug', 'feature', 'complaint']),
+      subject: z.string().trim().min(3).max(120),
+      message: z.string().trim().min(10).max(3000),
+    }),
+  );
+  if (!(await content(c.env).addFeedback({ ...entry, user: c.get('user'), email: c.get('email') })))
+    throw new HTTPException(429, { message: 'You have sent several requests. Please try again later.' });
+  return c.body(null, 201);
 });
 
 /** A student reports a problem with a question (the player's Feedback button). */
@@ -587,37 +627,44 @@ export default app;
 export { Content };
 
 type Device = { id: string; label: string; lastSeen: number };
-const DEVICE_STALE_MS = 30 * 86_400_000; // a device unused for 30 days frees its slot
 
 /** One per user: registered devices, the active session, the Turnstile pass and today's unlocked questions. */
 export class Member extends DurableObject {
   private get = <T>(key: string) => this.ctx.storage.get<T>(key);
 
-  async checkin(deviceId: string, label: string, claim: boolean, maxDevices: number) {
+  async allows(deviceId: string, sessionId: string) {
+    const active = await this.get<DeviceSession>('activeSession');
+    return active?.deviceId === deviceId && active?.sessionId === sessionId;
+  }
+
+  async checkin(incoming: DeviceSession, label: string) {
     const now = Date.now();
-    if (await this.get<boolean>('banned')) return { status: 'banned' as const, devices: [], human: false };
-    let devices = ((await this.get<Device[]>('devices')) ?? []).filter(d => now - d.lastSeen < DEVICE_STALE_MS);
-    let active = await this.get<string>('active');
-    const human = ((await this.get<number>('humanUntil')) ?? 0) > now;
-    const known = devices.find(d => d.id === deviceId);
-    if (!known && devices.length >= maxDevices) return { status: 'device-limit' as const, devices, human };
-    devices = [
-      ...devices.filter(d => d.id !== deviceId),
-      { id: deviceId, label: label || known?.label || 'Device', lastSeen: now },
-    ];
-    if (claim || !active || !devices.some(d => d.id === active)) active = deviceId;
-    await this.ctx.storage.put({ devices, active });
-    return { status: active === deviceId ? ('ok' as const) : ('elsewhere' as const), devices, human };
+    return this.ctx.storage.transaction(async tx => {
+      if (await tx.get<boolean>('banned')) return { status: 'banned' as const, devices: [], human: false };
+      const active = await tx.get<DeviceSession>('activeSession');
+      const legacyDevice = await tx.get<string>('active');
+      const decision = chooseDeviceSession(active, legacyDevice, incoming, now);
+      if (decision === 'sign-in') return { status: 'elsewhere' as const, devices: [], human: false };
+      const devices = [{ id: incoming.deviceId, label: label || 'Device', lastSeen: now }];
+      if (decision === 'replace') {
+        await tx.put({ activeSession: incoming, devices });
+        if (active && active.deviceId !== incoming.deviceId) await tx.delete('humanUntil');
+        await tx.delete('active');
+      } else {
+        await tx.put('devices', devices);
+      }
+      const human = ((await tx.get<number>('humanUntil')) ?? 0) > now;
+      return { status: 'ok' as const, devices, human };
+    });
   }
 
-  async removeDevice(id: string) {
-    const devices = ((await this.get<Device[]>('devices')) ?? []).filter(d => d.id !== id);
-    await this.ctx.storage.put('devices', devices);
-    if ((await this.get<string>('active')) === id) await this.ctx.storage.delete('active');
-  }
-
-  async markHuman(until: number) {
-    await this.ctx.storage.put('humanUntil', until);
+  async markHuman(incoming: DeviceSession, until: number) {
+    return this.ctx.storage.transaction(async tx => {
+      const active = await tx.get<DeviceSession>('activeSession');
+      if (active?.deviceId !== incoming.deviceId || active.sessionId !== incoming.sessionId) return false;
+      await tx.put('humanUntil', until);
+      return true;
+    });
   }
 
   /** True the first time this account's mark is seen, so the caller records it once. */
@@ -656,9 +703,9 @@ export class Member extends DurableObject {
    * Counts distinct questions per day and scores the account for scraping. Returns keys left (-1 over the limit) with
    * the score, or why the device may not unlock. A score at FLAG_AT halves today's limit and flags the account once a day.
    */
-  async take(deviceId: string, ids: string[], limit: number, needHuman: boolean) {
+  async take(deviceId: string, sessionId: string, ids: string[], limit: number, needHuman: boolean) {
     if (await this.get<boolean>('banned')) return 'banned' as const;
-    if ((await this.get<string>('active')) !== deviceId) return 'elsewhere' as const;
+    if (!(await this.allows(deviceId, sessionId))) return 'elsewhere' as const;
     if (needHuman && ((await this.get<number>('humanUntil')) ?? 0) < Date.now()) return 'human' as const;
     const now = Date.now();
     const today = new Date(now).toISOString().slice(0, 10);
