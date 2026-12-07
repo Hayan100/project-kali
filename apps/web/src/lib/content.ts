@@ -76,8 +76,8 @@ export async function contentFile(bankId: string, path: string) {
   return res;
 }
 
-export async function loadIndex(bankId: string): Promise<QuestionMeta[]> {
-  return remote ? (await manifest(bankId)).questions : devQuestions(bankId);
+export async function loadIndex(bankId: string, refresh = false): Promise<QuestionMeta[]> {
+  return remote ? (await manifest(bankId, refresh)).questions : devQuestions(bankId, refresh);
 }
 
 // Decrypted questions (and their images, as blob: URLs) live in memory only and are dropped after 2 hours.
@@ -219,11 +219,31 @@ export async function loadQuestions(bankId: string, ids: string[]): Promise<Ques
   return wanted.flatMap(q => unlocked.get(`${bankId}/${q.id}`)?.q ?? []);
 }
 
-export function useIndex(bankId: string) {
-  const [questions, setQuestions] = useState<QuestionMeta[]>();
+export function useQuestionIndex(bankId: string) {
+  const [result, setResult] = useState<{ bankId: string; questions?: QuestionMeta[]; error?: true }>();
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    setQuestions(undefined);
-    loadIndex(bankId).then(setQuestions);
-  }, [bankId]);
-  return questions;
+    let current = true;
+    loadIndex(bankId, attempt > 0).then(
+      questions => {
+        if (current) setResult({ bankId, questions });
+      },
+      () => {
+        if (current) setResult({ bankId, error: true });
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [bankId, attempt]);
+  return {
+    questions: result?.bankId === bankId ? result.questions : undefined,
+    error: result?.bankId === bankId && !!result.error,
+    retry: () => {
+      setResult(undefined);
+      setAttempt(value => value + 1);
+    },
+  };
 }
+
+export const useIndex = (bankId: string) => useQuestionIndex(bankId).questions;

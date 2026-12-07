@@ -1,11 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Check as CheckIcon } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type FormEvent, type ReactNode, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useBank } from '@/app/bank-shell';
 import { Switch } from '@/components/ui/switch';
 import { createTest } from '@/features/player/test-model';
-import { type QuestionMeta, useIndex } from '@/lib/content';
+import { type QuestionMeta, useQuestionIndex } from '@/lib/content';
 import { db } from '@/lib/db';
 import { cn } from '@/lib/utils';
 import { countBy, inPools, nextName, POOLS, type Pool, parseIds, pick, questionPools, subjectsOf } from './pools';
@@ -14,17 +14,19 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export function CreateTestPage() {
   const bank = useBank();
-  return bank.testMode === 'forms' ? <FormTests /> : <QuestionBankTests />;
+  return bank.testMode === 'forms' ? <FormTests key={bank.id} /> : <QuestionBankTests key={bank.id} />;
 }
 
 function FormTests() {
   const bank = useBank();
-  const questions = useIndex(bank.id);
+  const index = useQuestionIndex(bank.id);
+  const { questions } = index;
   const navigate = useNavigate();
   const [tutor, setTutor] = useState(true);
   const [timed, setTimed] = useState(false);
   const [starting, setStarting] = useState(false);
-  if (!questions) return null;
+  const [error, setError] = useState<string>();
+  if (!questions) return <TestIndexStatus {...index} />;
   const forms = new Map<string, QuestionMeta[]>();
   for (const question of questions) {
     const form = forms.get(question.subject);
@@ -33,6 +35,7 @@ function FormTests() {
   }
   const start = async (name: string, form: QuestionMeta[]) => {
     setStarting(true);
+    setError(undefined);
     try {
       const test = {
         ...createTest({ bankId: bank.id, mode: tutor ? 'tutor' : 'timed', timed, questions: form }),
@@ -41,6 +44,8 @@ function FormTests() {
       };
       await db.tests.add(test);
       navigate(`/bank/${bank.id}/test/${test.id}`);
+    } catch {
+      setError('Could not save the test on this device. Try again.');
     } finally {
       setStarting(false);
     }
@@ -54,6 +59,11 @@ function FormTests() {
         </div>
       </Section>
       <Section title="Choose a form">
+        {error && (
+          <p role="alert" className="mb-3 text-destructive">
+            {error}
+          </p>
+        )}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {[...forms]
             .sort(([a], [b]) => a.localeCompare(b))
@@ -82,7 +92,8 @@ function FormTests() {
 function QuestionBankTests() {
   const bank = useBank();
   const navigate = useNavigate();
-  const questions = useIndex(bank.id);
+  const index = useQuestionIndex(bank.id);
+  const { questions } = index;
   const tests = useLiveQuery(() => db.tests.where('bankId').equals(bank.id).toArray(), [bank.id]);
 
   const [tutor, setTutor] = useState(true);
@@ -97,14 +108,14 @@ function QuestionBankTests() {
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string>();
 
-  if (!questions || !tests) return null;
+  if (!questions || !tests) return <TestIndexStatus {...index} />;
 
   const poolsOf = questionPools(tests);
   const inPool = questions.filter(inPools(poolsOf, pools));
   const bySubject = countBy(inPool, 'subject');
-  const inSubjects = inPool.filter(q => subjectsOf(q).some(subject => subjects.includes(subject)));
+  const inSubjects = subjects.length ? inPool.filter(q => subjectsOf(q).some(subject => subjects.includes(subject))) : inPool;
   const bySystem = countBy(inSubjects, 'system');
-  const inSystems = inSubjects.filter(q => systems.includes(q.system));
+  const inSystems = systems.length ? inSubjects.filter(q => systems.includes(q.system)) : inSubjects;
   const byTopic = countBy(inSystems, 'topic');
   const selectedTopic = byTopic[topic] ? topic : '';
   const chosen = selectedTopic ? inSystems.filter(q => q.topic === selectedTopic) : inSystems;
@@ -116,35 +127,33 @@ function QuestionBankTests() {
 
   const allSubjects = [...new Set(questions.flatMap(subjectsOf))].sort();
   const allSystems = [...new Set(questions.map(q => q.system))].sort();
-  // Changing an upper filter drops choices below it that no longer have questions.
-  const setSubjectsAndPrune = (next: string[]) => {
-    setSubjects(next);
-    const left = new Set(inPool.filter(q => subjectsOf(q).some(subject => next.includes(subject))).map(q => q.system));
-    setSystems(s => s.filter(x => left.has(x)));
-  };
-
-  const generate = async () => {
-    if (n === 0 || generating) return;
+  const generate = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!n || generating) return;
     setGenerating(true);
     setError(undefined);
-    const picked = custom ? parsed.found : pick(chosen, n);
-    const test = {
-      ...createTest({ bankId: bank.id, mode: tutor ? 'tutor' : 'timed', timed, questions: picked }),
-      name: nextName(tests),
-      pool: custom ? 'Custom' : pools.map(cap).join(', '),
-    };
     try {
+      const picked = custom ? parsed.found : pick(chosen, n);
+      const test = {
+        ...createTest({ bankId: bank.id, mode: tutor ? 'tutor' : 'timed', timed, questions: picked }),
+        name: nextName(tests),
+        pool: custom ? 'Custom' : pools.map(cap).join(', '),
+      };
       await db.tests.add(test);
       navigate(`/bank/${bank.id}/test/${test.id}`);
     } catch {
-      setError('Could not save the test. Try again.');
+      setError('Could not save the test on this device. Try again.');
     } finally {
       setGenerating(false);
     }
   };
 
   return (
-    <div className="mx-auto max-w-6xl rounded-xl border border-[#e7eaec] bg-white text-sm text-[#3c4a57]">
+    <form
+      noValidate
+      onSubmit={generate}
+      className="mx-auto max-w-6xl rounded-xl border border-[#e7eaec] bg-white text-sm text-[#3c4a57]"
+    >
       <Section title="Test Mode">
         <div className="flex gap-10">
           <Toggle label="Tutor" checked={tutor} onChange={setTutor} />
@@ -205,7 +214,7 @@ function QuestionBankTests() {
 
       {!custom && (
         <>
-          <Section title="Subjects" checkAll={[allSubjects, subjects, setSubjectsAndPrune, bySubject]}>
+          <Section title="Subjects" checkAll={[allSubjects, subjects, setSubjects, bySubject]}>
             <Grid>
               {allSubjects.map(s => (
                 <Check
@@ -213,7 +222,7 @@ function QuestionBankTests() {
                   label={s}
                   count={bySubject[s] ?? 0}
                   checked={subjects.includes(s)}
-                  onChange={on => setSubjectsAndPrune(on ? [...subjects, s] : subjects.filter(x => x !== s))}
+                  onChange={on => setSubjects(on ? [...subjects, s] : subjects.filter(x => x !== s))}
                 />
               ))}
             </Grid>
@@ -263,9 +272,12 @@ function QuestionBankTests() {
                 value={count}
                 aria-invalid={count !== '' && !validCount}
                 onChange={e => setCount(e.target.value)}
-                className="w-16 rounded border border-[#e5e6e7] bg-[#f3f3f4] px-2 py-1 text-center"
+                aria-describedby="question-limit"
+                className="w-24 rounded border border-[#e5e6e7] bg-[#f3f3f4] px-2 py-1 text-center"
               />
-              Available to select <Badge>{available}</Badge>
+              <span id="question-limit">
+                Available to select <Badge>{available}</Badge>
+              </span>
             </div>
           </Section>
         </>
@@ -281,19 +293,33 @@ function QuestionBankTests() {
           <p className="mb-2 text-muted-foreground">
             {available
               ? `Enter a question count from 1 to ${available}.`
-              : 'Select subjects and systems with available questions.'}
+              : 'No questions match. Change the question mode or filters.'}
           </p>
         )}
         <button
-          type="button"
+          type="submit"
           disabled={!n || generating}
-          onClick={generate}
           className="rounded bg-primary px-5 py-2 text-xs font-semibold uppercase text-white hover:bg-primary/90 disabled:opacity-40"
         >
           {generating ? 'Creating test…' : 'Generate Test'}
         </button>
       </div>
+    </form>
+  );
+}
+
+function TestIndexStatus({ error, retry }: ReturnType<typeof useQuestionIndex>) {
+  return error ? (
+    <div role="alert" className="mx-auto max-w-6xl rounded-xl border bg-white p-5">
+      <p className="mb-3 text-destructive">Could not load the question list.</p>
+      <button type="button" onClick={retry} className="font-semibold text-primary underline">
+        Try again
+      </button>
     </div>
+  ) : (
+    <p role="status" className="p-5 text-muted-foreground">
+      Loading test setup…
+    </p>
   );
 }
 
@@ -323,8 +349,8 @@ function Section({
     head = (
       <Check
         label={<span className="font-semibold">{title}</span>}
-        checked={!!usable.length && usable.every(x => chosen.includes(x))}
-        disabled={!usable.length}
+        checked={usable.length ? usable.every(x => chosen.includes(x)) : !!chosen.length}
+        disabled={!usable.length && !chosen.length}
         onChange={on => set(on ? usable : [])}
       />
     );
@@ -344,7 +370,7 @@ function Check({
   label,
   count,
   checked,
-  disabled = count === 0,
+  disabled = count === 0 && !checked,
   onChange,
 }: {
   label: ReactNode;
@@ -355,17 +381,17 @@ function Check({
 }) {
   return (
     <label className={cn('flex cursor-pointer items-center gap-2', disabled && 'cursor-default opacity-50')}>
-      <span className="relative grid size-4 shrink-0 place-items-center">
+      <span className="grid size-4 shrink-0 place-items-center">
         <input
           type="checkbox"
-          className="peer size-full cursor-inherit appearance-none rounded-[3px] border-2 border-[#b6bcc2] checked:border-primary checked:bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          className="peer col-start-1 row-start-1 size-full cursor-inherit appearance-none rounded-[3px] border-2 border-[#b6bcc2] checked:border-primary checked:bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           checked={checked && !disabled}
           disabled={disabled}
           onChange={e => onChange(e.target.checked)}
         />
         <CheckIcon
           aria-hidden="true"
-          className="pointer-events-none absolute hidden size-3 text-primary-foreground peer-checked:block"
+          className="pointer-events-none col-start-1 row-start-1 hidden size-3 text-primary-foreground peer-checked:block"
           strokeWidth={3}
         />
       </span>

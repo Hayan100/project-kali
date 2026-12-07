@@ -12,8 +12,8 @@ export function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm">
-          {email} <ChevronDown />
+        <Button variant="ghost" size="sm" aria-label="Account menu" className="min-w-0 max-w-[42%]">
+          <span className="truncate">{email}</span> <ChevronDown />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
