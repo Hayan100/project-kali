@@ -1,13 +1,16 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Local file and sign-in permissions for the native app.",
+  "description": "Local file and browser handoff permissions for the native app.",
   "windows": ["main"],
   "permissions": [
     "core:default",
     {
       "identifier": "opener:allow-open-url",
-      "allow": [{ "url": "https://uxuhpcacdkjvlwqpwprh.supabase.co/auth/v1/authorize[?]*" }]
+      "allow": [
+        { "url": "https://uxuhpcacdkjvlwqpwprh.supabase.co/auth/v1/authorize[?]*" },
+        { "url": "https://usmle-prep-api.mhayankhan100.workers.dev/support/donate" }
+      ]
     },
     "deep-link:default",
     {

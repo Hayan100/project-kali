@@ -3,6 +3,7 @@ import { supabase } from './supabase';
 // The API Worker (apps/api). Without VITE_API_URL the app runs on plain local content with no server (development).
 const base = import.meta.env.VITE_API_URL as string | undefined;
 export const remote = !!base;
+export const donationCheckout = base ? `${base}/support/donate` : undefined;
 export const SESSION_REPLACED = 'aortamed:session-replaced';
 
 /** This browser's device id, for the device limit and single session. Random, so it says nothing about the device. */

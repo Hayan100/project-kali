@@ -19,6 +19,7 @@ interface Env {
   ADMIN_TOKEN?: string; // secret for /admin from scripts (pnpm grant, pnpm security); unset = scripts can't use /admin
   ADMIN_EMAILS?: string; // comma-separated accounts that may open the admin portal
   TURNSTILE_SECRET?: string; // secret; unset = no bot check (local development)
+  DONATION_CHECKOUT_URL?: string;
   DEV_NO_AUTH?: string; // local only (.dev.vars): skips sign-in checks
   BACKUPS: R2Bucket;
   MEMBER: DurableObjectNamespace<Member>;
@@ -87,7 +88,22 @@ app.use('*', async (c, next) => {
   return next();
 });
 
-// Every route except published content needs a Supabase sign-in token; the user id is the token's subject.
+// Only a configured destination can be used. Browser handoffs carry no student session or payment details.
+function donationDestination(env: Env) {
+  const value = env.DONATION_CHECKOUT_URL?.trim();
+  if (!value) return null;
+  const url = URL.parse(value);
+  return url?.protocol === 'https:' && !url.username && !url.password ? url : null;
+}
+
+app.get('/support/donate', c => {
+  c.header('Cache-Control', 'no-store');
+  c.header('Referrer-Policy', 'no-referrer');
+  const destination = donationDestination(c.env);
+  return destination ? c.redirect(destination.href, 303) : c.text('Donations are not open yet.', 503);
+});
+
+// Protected routes require a Supabase sign-in token; the user id is the token's subject.
 // /admin also accepts the ADMIN_TOKEN secret (scripts), or the sign-in of an account listed in ADMIN_EMAILS (admin portal).
 let jwks: ReturnType<typeof createRemoteJWKSet> | undefined;
 async function signedIn(env: Env, header: string | undefined, dev: { user?: string; email?: string }) {
@@ -139,6 +155,11 @@ app.use('*', async (c, next) => {
   if (c.req.path !== '/checkin' && c.env.DEV_NO_AUTH !== '1' && !(await member(c).allows(device(c), me.sessionId)))
     return c.json({ error: 'Sign in to use Aorta Med on this device.', code: 'SESSION_REPLACED' }, 409);
   return next();
+});
+
+app.get('/support/donations', c => {
+  c.header('Cache-Control', 'no-store');
+  return c.json({ checkoutHost: donationDestination(c.env)?.hostname ?? null });
 });
 
 const body = async <T extends z.ZodType>(req: Request, schema: T): Promise<z.infer<T>> => {

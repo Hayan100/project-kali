@@ -1,7 +1,7 @@
 import { HeartHandshake } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { api } from '@/lib/api';
+import { api, donationCheckout } from '@/lib/api';
 import { desktop, sendReset, setPassword, supabase, useSession } from '@/lib/supabase';
 import { WorkspaceFrame } from './workspace-frame';
 
@@ -248,16 +248,39 @@ export function FeedbackPage() {
 }
 
 export function SupportEducationPage() {
-  const checkout = import.meta.env.VITE_DONATION_URL;
-  let url: URL | undefined;
-  if (checkout) {
+  const checkout = donationCheckout;
+  const [checkoutHost, setCheckoutHost] = useState<string | null>(null);
+  const [status, setStatus] = useState<Status>(null);
+  const [loading, setLoading] = useState(!!donationCheckout);
+
+  useEffect(() => {
+    if (!donationCheckout) return;
+    const request = new AbortController();
+    void (async () => {
+      try {
+        const response = await api('/support/donations', { cache: 'no-store', signal: request.signal });
+        if (!response.ok) throw new Error('Checkout unavailable');
+        const { checkoutHost } = (await response.json()) as { checkoutHost: string | null };
+        if (!request.signal.aborted) setCheckoutHost(checkoutHost);
+      } catch {
+        if (!request.signal.aborted) setStatus({ text: 'Could not check donation availability.', error: true });
+      } finally {
+        if (!request.signal.aborted) setLoading(false);
+      }
+    })();
+    return () => request.abort();
+  }, []);
+
+  const openCheckout = async (url: string) => {
+    setStatus(null);
     try {
-      url = new URL(checkout);
+      const { openUrl } = await import('@tauri-apps/plugin-opener');
+      await openUrl(url);
     } catch {
-      // The donation link is optional until a checkout is configured.
+      setStatus({ text: 'Could not open the donation page in your browser. Try again.', error: true });
     }
-  }
-  const donate = url?.protocol === 'https:' && !url.username && !url.password ? url.href : null;
+  };
+
   return (
     <WorkspaceFrame>
       <section className={`${panel} mx-auto max-w-3xl space-y-4`}>
@@ -267,15 +290,32 @@ export function SupportEducationPage() {
           Aorta Med is free to use. Optional donations are intended to help students who face financial barriers access
           educational resources.
         </p>
-        {donate ? (
-          <Button asChild>
-            <a href={donate} target="_blank" rel="noreferrer noopener">
-              Donate to support education
-            </a>
-          </Button>
-        ) : (
+        {checkoutHost && checkout ? (
+          <div className="space-y-2">
+            <Button asChild>
+              <a
+                href={checkout}
+                target="_blank"
+                rel="noreferrer noopener"
+                onClick={event => {
+                  if (!desktop) return;
+                  event.preventDefault();
+                  void openCheckout(checkout);
+                }}
+              >
+                Donate to support education
+              </a>
+            </Button>
+            <p className="text-sm text-muted-foreground">Checkout opens in your browser at {checkoutHost}.</p>
+          </div>
+        ) : loading ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            Checking donation availability…
+          </p>
+        ) : !status ? (
           <p className="border-t pt-4 text-sm text-muted-foreground">Donations will open when the payment page is ready.</p>
-        )}
+        ) : null}
+        <Message status={status} />
       </section>
     </WorkspaceFrame>
   );
