@@ -4,7 +4,13 @@
 // window.print() does nothing in the desktop webviews (macOS, Linux), so the page asks the shell to print.
 #[tauri::command]
 fn print_page(window: tauri::WebviewWindow) -> Result<(), String> {
-    window.print().map_err(|e| e.to_string())
+    #[cfg(desktop)]
+    return window.print().map_err(|e| e.to_string());
+    #[cfg(mobile)]
+    {
+        let _ = window;
+        Err("Printing is not available on phones".into())
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
