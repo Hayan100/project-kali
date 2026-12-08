@@ -1,7 +1,8 @@
 import type { Letter } from '@usmle/core';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useCompactLayout } from '@/app/mobile-navigation';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { CardDialog } from '@/features/flashcards/card-dialogs';
 import { ClipDialog } from '@/features/notebook/clip-dialog';
@@ -11,6 +12,7 @@ import { remote } from '@/lib/api';
 import { banks } from '@/lib/content';
 import { cn } from '@/lib/utils';
 import { selectionHtml } from './highlightable';
+import { MobilePlayerHeader, MobilePlayerNavigation } from './mobile-player-chrome';
 import { NbmeBottomBar, NbmeStatusColumn, NbmeTopBar } from './nbme-chrome';
 import { NavigatorDialog } from './player-dialogs';
 import { usePlayer } from './player-store';
@@ -25,6 +27,7 @@ import { Watermark } from './watermark';
 export function PlayerPage() {
   const { bankId = '', testId = '' } = useParams();
   const navigate = useNavigate();
+  const compact = useCompactLayout();
   const [state, setState] = useState<'loading' | 'ok' | 'missing' | Error>('loading');
   const [panel, setPanel] = useState<'settings' | 'navigator' | 'notes' | 'feedback' | 'flashcard' | 'notebook' | 'labs' | null>(
     null,
@@ -80,6 +83,11 @@ export function PlayerPage() {
 
   const questionId = test?.id === testId ? test.items[test.position].qid : undefined;
   const question = questionId ? questions.get(questionId) : undefined;
+  const questionScroll = useRef<HTMLElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Each question opens at its start.
+  useLayoutEffect(() => {
+    questionScroll.current?.scrollTo({ top: 0 });
+  }, [questionId]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Retry reruns the same question request.
   useEffect(() => {
@@ -156,8 +164,11 @@ export function PlayerPage() {
   };
 
   return (
-    <div className={cn('player flex h-dvh flex-col bg-background text-foreground', `theme-${theme}`, nbme && 'player-nbme')}>
-      {nbme ? <NbmeTopBar {...chrome} /> : <UWorldTopBar {...chrome} />}
+    <div
+      data-compact-player={compact || undefined}
+      className={cn('player flex h-dvh flex-col bg-background text-foreground', `theme-${theme}`, nbme && 'player-nbme')}
+    >
+      {compact ? <MobilePlayerHeader test={test} /> : nbme ? <NbmeTopBar {...chrome} /> : <UWorldTopBar {...chrome} />}
       {actionError && (
         <p role="alert" className="border-b px-4 py-2 text-destructive">
           {actionError}
@@ -165,13 +176,14 @@ export function PlayerPage() {
       )}
       <div className="relative flex min-h-0 flex-1">
         <Watermark />
-        {nbme && <NbmeStatusColumn test={test} />}
-        <main className="player-content min-w-0 flex-1 overflow-y-auto leading-[1.6]" style={{ fontSize }}>
+        {nbme && !compact && <NbmeStatusColumn test={test} />}
+        <main className="player-content min-w-0 flex-1 overflow-y-auto overflow-x-clip leading-[1.6]" style={{ fontSize }}>
           {question ? (
             <QuestionView
               key={item.qid}
               item={item}
               question={question}
+              compact={compact}
               review={test.status === 'completed'}
               onClip={{
                 ...(chrome.features.includes('flashcards') && { flashcard: tool('flashcard') }),
@@ -190,8 +202,8 @@ export function PlayerPage() {
           )}
         </main>
       </div>
-      {nbme ? <NbmeBottomBar {...chrome} /> : <UWorldBottomBar {...chrome} />}
-      <SettingsPanel open={panel === 'settings'} onOpenChange={o => setPanel(o ? 'settings' : null)} />
+      {compact ? <MobilePlayerNavigation {...chrome} /> : nbme ? <NbmeBottomBar {...chrome} /> : <UWorldBottomBar {...chrome} />}
+      <SettingsPanel compact={compact} open={panel === 'settings'} onOpenChange={o => setPanel(o ? 'settings' : null)} />
       <NavigatorDialog test={test} open={panel === 'navigator'} onOpenChange={o => setPanel(o ? 'navigator' : null)} />
       <NoteDialog bankId={bankId} qid={item.qid} open={panel === 'notes'} onOpenChange={o => setPanel(o ? 'notes' : null)} />
       {question && (
@@ -210,7 +222,7 @@ export function PlayerPage() {
         onOpenChange={o => setPanel(o ? 'flashcard' : null)}
       />
       <Sheet open={panel === 'labs'} onOpenChange={o => setPanel(o ? 'labs' : null)}>
-        <SheetContent className="w-[560px] gap-0 bg-white p-4 font-sans sm:max-w-[560px]">
+        <SheetContent className="w-full max-w-[560px] gap-0 bg-white p-4 font-sans sm:max-w-[560px]">
           <SheetHeader className="p-0 pb-2">
             <SheetTitle>Lab Values</SheetTitle>
           </SheetHeader>

@@ -29,11 +29,13 @@ export function QuestionView({
   item,
   question,
   review,
+  compact,
   onClip,
 }: {
   item: TestItem;
   question: Question;
   review: boolean;
+  compact?: boolean;
   onClip?: Clips;
 }) {
   const { select, submit, toggleStrike, toggleMark, setHighlights, mode, bankId } = usePlayer(
@@ -63,7 +65,7 @@ export function QuestionView({
 
   const questionPane = (
     <section className="space-y-5">
-      {nbme && (
+      {nbme && !compact && (
         <label className="flex w-fit cursor-pointer items-center gap-2 text-[0.95em]">
           <input type="checkbox" checked={item.marked} onChange={toggleMark} className="size-4" />
           <Flag className={cn('size-4', item.marked && 'fill-[#d9342b] text-[#d9342b]')} /> Mark Question
@@ -208,7 +210,7 @@ export function QuestionView({
         onChange={onHighlights('explanation')}
       />
       <Figures question={question} where="explanation" />
-      <dl className="grid grid-cols-3 gap-4 border-t pt-4">
+      <dl className={cn('grid gap-4 border-t pt-4', compact ? 'grid-cols-1' : 'grid-cols-3')}>
         <Meta label="Subject" value={question.subjects?.join(', ') ?? question.subject} />
         <Meta label="System" value={question.system} />
         <Meta label="Topic" value={question.topic ?? '-'} />
@@ -216,13 +218,13 @@ export function QuestionView({
     </section>
   );
 
-  return split ? (
+  return split && !compact ? (
     <div className="grid h-full grid-cols-2">
       <div className="overflow-y-auto p-[2.5em_2em_2.5em_2.5em]">{questionPane}</div>
       <div className="overflow-y-auto border-l p-[2em_2.5em]">{explanationPane}</div>
     </div>
   ) : (
-    <div className="space-y-8 p-[2.5em]">
+    <div className={cn('space-y-8', compact ? 'p-4' : 'p-[2.5em]')}>
       {questionPane}
       {explanationPane}
     </div>

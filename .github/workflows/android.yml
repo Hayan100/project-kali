@@ -36,6 +36,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter web build
       - run: pnpm --filter desktop tauri android init --ci --skip-targets-install
+      - name: Apply Android system-bar insets
+        run: |
+          activity="$(find apps/desktop/src-tauri/gen/android/app/src/main -name MainActivity.kt -print)"
+          test -f "$activity"
+          grep -Fx 'package pk.aortamed.app' "$activity"
+          cp apps/desktop/src-tauri/android/MainActivity.kt "$activity"
       - run: pnpm --filter desktop tauri icon ../web/public/icon.png
       - run: pnpm --filter desktop tauri android build --ci --target aarch64 --apk
       - name: Sign and verify the APK

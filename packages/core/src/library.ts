@@ -11,6 +11,7 @@ export const LibraryBook = z
     size: z.number().int().min(1).max(500_000_000),
     sha256: Sha256,
     sourceSha256: Sha256,
+    catalogRevision: Sha256.optional(),
     parts: z
       .array(
         z

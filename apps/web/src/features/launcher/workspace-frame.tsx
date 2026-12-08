@@ -1,6 +1,9 @@
-import type { ReactNode } from 'react';
+import { BookOpen, Menu, UserRound } from 'lucide-react';
+import { type ReactNode, useState } from 'react';
 import { Link, NavLink } from 'react-router';
+import { MobileHeader, MobileNav, MobileNavButton, MobileNavLink, useCompactLayout } from '@/app/mobile-navigation';
 import { UserMenu } from '@/app/user-menu';
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 
 const links = [
   ['/', 'My QBanks'],
@@ -10,6 +13,39 @@ const links = [
 ] as const;
 
 export function WorkspaceFrame({ children }: { children: ReactNode }) {
+  const compact = useCompactLayout();
+  const [menu, setMenu] = useState(false);
+  if (compact) {
+    return (
+      <div className="flex h-dvh min-w-0 flex-col bg-[#f8f6f7] text-[#242437]">
+        <MobileHeader>
+          <UserMenu compact />
+        </MobileHeader>
+        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip px-4 py-5">{children}</main>
+        <MobileNav label="Workspace">
+          <MobileNavLink label="My QBanks" icon={BookOpen} to="/" />
+          <MobileNavLink label="Profile" icon={UserRound} to="/profile" />
+          <MobileNavButton label="Menu" icon={Menu} expanded={menu} onClick={() => setMenu(true)} />
+        </MobileNav>
+        <Sheet open={menu} onOpenChange={setMenu}>
+          <SheetContent side="bottom" className="mobile-app-sheet max-h-[84dvh] gap-2 overflow-y-auto rounded-t-2xl p-4">
+            <SheetTitle>Workspace menu</SheetTitle>
+            <SheetDescription className="sr-only">More Aorta Med pages</SheetDescription>
+            {links.map(([to, label]) => (
+              <Link
+                key={to}
+                to={to}
+                onClick={() => setMenu(false)}
+                className="flex min-h-11 items-center rounded-md px-2 hover:bg-muted"
+              >
+                {label}
+              </Link>
+            ))}
+          </SheetContent>
+        </Sheet>
+      </div>
+    );
+  }
   return (
     <div className="min-h-dvh bg-[#f8f6f7] text-[#242437]">
       <header className="border-b border-[#e9e0e5] bg-white">

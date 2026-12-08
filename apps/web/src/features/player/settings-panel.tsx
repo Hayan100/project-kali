@@ -18,11 +18,19 @@ const LOOKS: { id: Appearance; label: string; tile: string }[] = [
 ];
 
 // Right-hand settings panel, shared by both looks.
-export function SettingsPanel({ open, onOpenChange }: { open: boolean; onOpenChange(open: boolean): void }) {
+export function SettingsPanel({
+  open,
+  onOpenChange,
+  compact,
+}: {
+  open: boolean;
+  onOpenChange(open: boolean): void;
+  compact?: boolean;
+}) {
   const s = useSettings();
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-80 gap-0 overflow-y-auto bg-[#f2f3f5] p-0 font-sans sm:max-w-80">
+      <SheetContent className="w-80 max-w-full gap-0 overflow-y-auto bg-[#f2f3f5] p-0 font-sans sm:max-w-80">
         <SheetHeader className="bg-white py-4">
           <SheetTitle className="text-center">Settings</SheetTitle>
         </SheetHeader>
@@ -76,7 +84,7 @@ export function SettingsPanel({ open, onOpenChange }: { open: boolean; onOpenCha
             ))}
           </Row>
           <Toggle label="Show Timer" checked={s.showTimer} onChange={v => s.set({ showTimer: v })} />
-          <Toggle label="Split Screen Explanations" checked={s.split} onChange={v => s.set({ split: v })} />
+          {!compact && <Toggle label="Split Screen Explanations" checked={s.split} onChange={v => s.set({ split: v })} />}
         </Section>
 
         <Section title="Features">

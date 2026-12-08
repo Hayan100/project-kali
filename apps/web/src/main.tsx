@@ -21,6 +21,7 @@ const dev = import.meta.env.DEV && !location.search.includes('landing');
 
 const root = createRoot(document.getElementById('root') as HTMLElement);
 if (installed || authLink || dev) {
+  document.documentElement.classList.add('aorta-app');
   const [{ RouterProvider }, { router }] = await Promise.all([import('react-router/dom'), import('./app/router')]);
   root.render(
     <StrictMode>

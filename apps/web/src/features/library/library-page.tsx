@@ -25,6 +25,7 @@ import {
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useBank } from '@/app/bank-shell';
+import { useCompactLayout } from '@/app/mobile-navigation';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { CardDialog } from '@/features/flashcards/card-dialogs';
@@ -103,12 +104,12 @@ function Home({ book, subjects }: { book: Book; subjects: Subject[] }) {
   return (
     <div className="mx-auto max-w-5xl space-y-5 text-[#3c4a57]">
       <section className="grid items-center gap-5 rounded-md bg-white p-5 shadow-sm md:grid-cols-[1fr_1fr_1.3fr_auto]">
-        <label className="text-sm">
+        <label className="min-w-0 text-sm">
           <span className="block text-xs text-[#8d99a6]">Currently Viewing</span>
           <select
             value={subject.node.id}
             onChange={e => setSubjectId(e.target.value)}
-            className="mt-1 w-full border-b border-[#e5e6e7] bg-transparent py-1 text-lg font-semibold outline-none"
+            className="mt-1 w-full min-w-0 max-w-full truncate border-b border-[#e5e6e7] bg-transparent py-1 text-lg font-semibold outline-none"
           >
             {[...new Set(subjects.map(s => s.group))].map(g => (
               <optgroup key={g} label={g}>
@@ -189,7 +190,7 @@ function Home({ book, subjects }: { book: Book; subjects: Subject[] }) {
             <button
               type="button"
               onClick={() => openTopic(subject.node)}
-              className="mb-2 flex w-full items-center gap-2 rounded px-3 py-2 text-left text-lg hover:bg-[#f8f9fa]"
+              className="mb-2 flex w-full min-w-0 flex-wrap items-center gap-2 rounded px-3 py-2 text-left text-lg hover:bg-[#f8f9fa]"
             >
               {subject.node.title}
               <span className="ml-auto text-xs text-[#8d99a6]">
@@ -286,9 +287,17 @@ type Sel = { rects: Rect[]; quote: string; at: DOMRect; page: number };
 type Figure = { page: number; rect: Rect; src: string };
 type Mode = 'read' | 'pen' | 'highlighter' | 'eraser' | 'capture';
 
+function fitPageScale(container: HTMLElement | null, pageWidth: number) {
+  const css = container && getComputedStyle(container);
+  const padding = css ? Number.parseFloat(css.paddingLeft) + Number.parseFloat(css.paddingRight) : 16;
+  const width = (container?.clientWidth ?? window.innerWidth) - padding - 2;
+  return Math.min(2.2, Math.max(0.25, width / pageWidth));
+}
+
 /** The ebook: the study chapters scroll as one book; the topic shown follows the scroll. */
 function Reader({ book, subjects }: { book: Book; subjects: Subject[] }) {
   const bank = useBank();
+  const compact = useCompactLayout();
   const [params, setParams] = useSearchParams();
   const [pdf, setPdf] = useState<Pdf>();
   const [size, setSize] = useState<{ w: number; h: number }>(); // page size at scale 1, in px
@@ -308,6 +317,7 @@ function Reader({ book, subjects }: { book: Book; subjects: Subject[] }) {
   const [hits, setHits] = useState<number[]>();
   const [hit, setHit] = useState(0);
   const [scrollTop, setScrollTop] = useState(0);
+  const [jump, setJump] = useState<{ node: TocNode; offset: number }>();
   const [viewH, setViewH] = useState(800);
   const [redo, setRedo] = useState<Mark[]>([]);
   const scroller = useRef<HTMLDivElement>(null);
@@ -322,13 +332,13 @@ function Reader({ book, subjects }: { book: Book; subjects: Subject[] }) {
   const label = (p: number) => book.labels[p - 1] ?? String(p);
   const H = size ? size.h * scale + GAP : 1;
 
-  // Where the student is reading: a line a third of the way down the view.
-  const line = scrollTop + viewH / 3;
+  // Track headings near the top so stepping between nearby topics does not skip them.
+  const line = scrollTop + 28;
   const at = Math.min(pages.length - 1, Math.max(0, Math.floor(line / H)));
-  const page = pages[at] ?? pages[0] ?? 1;
+  const page = jump?.node.page ?? pages[at] ?? pages[0] ?? 1;
   // shortcut: assumes every page has the first study page's size (true for First Aid); measure per page if a book differs.
   const yPdf = size ? size.h - (line - at * H) / scale : 0;
-  const topic = topicAt(flat, page, yPdf);
+  const topic = jump?.node ?? topicAt(flat, page, yPdf);
   const topicId = topic?.id;
   const subject = subjects.find(s => page >= s.node.page && page <= s.node.end);
 
@@ -353,10 +363,9 @@ function Reader({ book, subjects }: { book: Book; subjects: Subject[] }) {
     task.promise
       .then(async d => {
         const vp = (await d.getPage(pages[0] ?? 1)).getViewport({ scale: 1 });
-        const room = (scroller.current?.clientWidth ?? window.innerWidth - 300) - 64;
         if (!live) return;
         setSize({ w: vp.width, h: vp.height });
-        setScale(Math.min(2.2, Math.max(0.6, Math.round((room / vp.width) * 20) / 20)));
+        setScale(fitPageScale(scroller.current, vp.width));
         setPdf(d);
       })
       .catch(() => {});
@@ -371,10 +380,14 @@ function Reader({ book, subjects }: { book: Book; subjects: Subject[] }) {
     const i = indexOf.get(p) ?? pages.findIndex(x => x >= p);
     if (i < 0 || !size || !scroller.current) return;
     const y = top === undefined ? 0 : (size.h - top) * scale - 12;
+    setJump(undefined);
     scroller.current.scrollTo({ top: i * H + Math.max(0, y) });
+    setScrollTop(scroller.current.scrollTop);
+    return scroller.current.scrollTop;
   };
   const goTopic = (n: TocNode) => {
-    goTo(n.page, n.top);
+    const offset = goTo(n.page, n.top);
+    if (offset !== undefined) setJump({ node: n, offset });
     setDrawer(false);
   };
 
@@ -419,7 +432,7 @@ function Reader({ book, subjects }: { book: Book; subjects: Subject[] }) {
     const t = params.get('topic') ? flat.find(x => x.node.id === params.get('topic'))?.node : undefined;
     const mark = params.get('mark') ? marks?.find(m => m.id === params.get('mark')) : undefined;
     requestAnimationFrame(() => {
-      if (t) goTo(t.page, t.top);
+      if (t) goTopic(t);
       else if (mark) goTo(mark.page, (mark.rects[0]?.[3] ?? 0) + 20);
       else goTo(Number(params.get('page')) || book.at?.page || pages[0] || 1);
       if (params.get('q')) runSearch(params.get('q') as string);
@@ -512,7 +525,12 @@ function Reader({ book, subjects }: { book: Book; subjects: Subject[] }) {
   const strokeTool = mode === 'pen' || mode === 'highlighter' ? mode : null;
 
   return (
-    <div className="-m-6 flex h-[calc(100vh-4rem)] flex-col bg-[#e9ecef] text-[#3c4a57]">
+    <div
+      className={cn(
+        'flex min-w-0 flex-col bg-[#e9ecef] text-[#3c4a57]',
+        compact ? '-m-3 h-[calc(100%+1.5rem)]' : '-m-6 h-[calc(100vh-4rem)]',
+      )}
+    >
       {/* Top bar: back, where you are (opens the contents), topic arrows, notebook and flashcards. */}
       <header className="flex items-center gap-1 bg-[#2f4050] px-2 py-1.5 text-white">
         <IconBtn
@@ -534,7 +552,8 @@ function Reader({ book, subjects }: { book: Book; subjects: Subject[] }) {
             {[subject?.group, subject?.node.title].filter(Boolean).join(' › ')}
           </span>
           <span className="flex items-center gap-1 truncate text-sm font-semibold">
-            {topic?.title ?? subject?.node.title ?? bookTitle(book)} <ChevronDown className="size-3.5 shrink-0" />
+            <span className="min-w-0 truncate">{topic?.title ?? subject?.node.title ?? bookTitle(book)}</span>
+            <ChevronDown className="size-3.5 shrink-0" />
           </span>
         </button>
         <span className="hidden px-1 text-xs text-white/70 sm:inline">p. {label(page)}</span>
@@ -548,21 +567,25 @@ function Reader({ book, subjects }: { book: Book; subjects: Subject[] }) {
         >
           <ChevronRight />
         </IconBtn>
-        <span className="mx-1 h-6 w-px bg-white/20" />
+        {!compact && <span className="mx-1 h-6 w-px bg-white/20" />}
         <IconBtn label="Contents" active={drawer} onClick={() => setDrawer(d => !d)}>
           <List />
         </IconBtn>
-        <IconBtn label="My Notebook" to="../notebook">
-          <NotebookText />
-        </IconBtn>
-        <IconBtn label="Flashcards" to="../flashcards">
-          <Zap />
-        </IconBtn>
+        {!compact && (
+          <>
+            <IconBtn label="My Notebook" to="../notebook">
+              <NotebookText />
+            </IconBtn>
+            <IconBtn label="Flashcards" to="../flashcards">
+              <Zap />
+            </IconBtn>
+          </>
+        )}
       </header>
 
       {/* Second bar: search, the study tools palette, zoom. */}
       <div className="flex flex-wrap items-center gap-2 border-b bg-white px-3 py-1.5 text-sm shadow-sm">
-        <div className="flex min-w-48 flex-1 items-center gap-2 rounded-full bg-[#f1f3f5] px-3">
+        <div className={cn('flex min-w-0 flex-1 items-center gap-2 rounded-full bg-[#f1f3f5] px-3', compact && 'basis-full')}>
           <Search className="size-4 text-[#8d99a6]" />
           <input
             value={search}
@@ -627,15 +650,13 @@ function Reader({ book, subjects }: { book: Book; subjects: Subject[] }) {
         </div>
 
         <div className="flex items-center gap-0.5 rounded-full bg-[#f1f3f5] p-0.5">
-          <Tool label="Zoom out" onClick={() => setScale(s => Math.max(0.6, Math.round((s - 0.1) * 10) / 10))}>
+          <Tool label="Zoom out" onClick={() => setScale(s => Math.max(0.25, Math.round((s - 0.1) * 10) / 10))}>
             <ZoomOut />
           </Tool>
           <button
             type="button"
             title="Fit page width"
-            onClick={() =>
-              size && scroller.current && setScale(Math.round(((scroller.current.clientWidth - 64) / size.w) * 20) / 20)
-            }
+            onClick={() => size && setScale(fitPageScale(scroller.current, size.w))}
             className="w-12 text-center text-xs"
           >
             {Math.round(scale * 100)}%
@@ -704,10 +725,13 @@ function Reader({ book, subjects }: { book: Book; subjects: Subject[] }) {
           ref={scroller}
           onScroll={e => {
             const t = e.currentTarget.scrollTop;
-            requestAnimationFrame(() => setScrollTop(t));
+            requestAnimationFrame(() => {
+              setScrollTop(t);
+              setJump(current => (current && Math.abs(current.offset - t) <= 12 ? current : undefined));
+            });
             if (sel) setSel(null);
           }}
-          className="h-full overflow-auto overscroll-contain px-6 py-4"
+          className={cn('h-full overflow-auto overscroll-contain', compact ? 'p-2' : 'px-6 py-4')}
         >
           {!pdf || !size ? (
             <p className="p-6 text-sm text-[#8d99a6]">Opening the book…</p>
@@ -918,7 +942,7 @@ function ContentsDrawer({
   const row = (n: TocNode) => cn('w-full rounded text-left hover:bg-[#f1f3f5]', current === n.id && 'bg-[#fdecec] text-primary');
 
   return (
-    <aside className="absolute inset-y-0 left-0 z-20 flex w-80 flex-col border-r bg-white text-sm shadow-xl">
+    <aside className="absolute inset-y-0 left-0 z-20 flex w-80 max-w-full flex-col border-r bg-white text-sm shadow-xl">
       <div className="flex items-center gap-2 border-b px-3 py-2">
         <select
           aria-label="Subject"
@@ -926,10 +950,16 @@ function ContentsDrawer({
           onChange={e => setSubjectId(e.target.value)}
           className="min-w-0 flex-1 bg-transparent py-1 font-semibold outline-none"
         >
-          {subjects.map(s => (
-            <option key={s.node.id} value={s.node.id}>
-              {s.node.title}
-            </option>
+          {[...new Set(subjects.map(s => s.group))].map(group => (
+            <optgroup key={group} label={group}>
+              {subjects
+                .filter(s => s.group === group)
+                .map(s => (
+                  <option key={s.node.id} value={s.node.id}>
+                    {s.node.title}
+                  </option>
+                ))}
+            </optgroup>
           ))}
         </select>
         <button type="button" aria-label="Close contents" onClick={onClose}>
@@ -957,7 +987,7 @@ function ContentsDrawer({
                 style={{ paddingLeft: 8 + Math.max(0, path.length - 2) * 14 }}
               >
                 <Check className={cn('size-3 shrink-0', read.has(node.page) ? 'text-correct' : 'text-transparent')} />
-                <span className="flex-1 truncate">{node.title}</span>
+                <span className="min-w-0 flex-1 break-words">{node.title}</span>
                 <span className="text-xs text-[#8d99a6]">{label(node.page)}</span>
               </button>
             ))}

@@ -124,6 +124,20 @@
   --bar-icon: #ffffff;
   font-family: "Open Sans Variable", Verdana, sans-serif;
 }
+.player-content {
+  overflow-wrap: anywhere;
+}
+
+.player-content .prose-q pre,
+[data-compact-player] .prose-q table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+[data-compact-player] .prose-q table {
+  display: block;
+}
+
 .player-nbme.theme-white .player-content {
   background: linear-gradient(#fcfcfc, #d7dced);
 }
@@ -170,4 +184,22 @@
 }
 .hl-orange {
   background: #ffb347;
+}
+
+.aorta-app #root {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.mobile-app-header {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+}
+
+.mobile-app-nav,
+.mobile-app-sheet {
+  padding-bottom: max(0.375rem, env(safe-area-inset-bottom, 0px));
+  padding-left: max(0.375rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.375rem, env(safe-area-inset-right, 0px));
 }

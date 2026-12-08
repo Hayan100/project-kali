@@ -126,11 +126,11 @@ async function fetchBookTopics(book: LibraryBook) {
   const catalog = await response.json();
   const toc = fromCatalog(catalog, { id: book.sourceSha256, pages: book.pages });
   if (!toc.length) throw new Error('This book’s topic catalog is empty.');
-  return { toc, excludedPages: excludedPages(catalog, book.pages), catalogVersion: book.sha256 };
+  return { toc, excludedPages: excludedPages(catalog, book.pages), catalogVersion: book.catalogRevision ?? book.sha256 };
 }
 
 export async function refreshBookTopics(book: LibraryBook, local: Book): Promise<Book> {
-  if (local.catalogVersion === book.sha256) return local;
+  if (local.catalogVersion === (book.catalogRevision ?? book.sha256)) return local;
   const topics = await fetchBookTopics(book);
   return db.transaction('rw', db.books, async () => {
     const current = await db.books.get(local.id);

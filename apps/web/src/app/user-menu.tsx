@@ -5,15 +5,27 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useAccount } from '@/lib/account';
 import { signOut, supabase, useSession } from '@/lib/supabase';
 
-export function UserMenu() {
+export function UserMenu({ compact = false }: { compact?: boolean }) {
   const { email } = useSession();
   const { bankId } = useParams();
   const admin = useAccount(s => s.admin);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" aria-label="Account menu" className="min-w-0 max-w-[42%]">
-          <span className="truncate">{email}</span> <ChevronDown />
+        <Button
+          variant="ghost"
+          size={compact ? 'icon' : 'sm'}
+          aria-label="Account menu"
+          className={compact ? 'size-11 shrink-0' : 'min-w-0 max-w-[42%]'}
+        >
+          {compact ? (
+            <UserRound />
+          ) : (
+            <>
+              <span className="truncate">{email}</span>
+              <ChevronDown />
+            </>
+          )}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
