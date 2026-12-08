@@ -1,0 +1,18 @@
+node_modules/
+dist/
+.wrangler/
+*.tsbuildinfo
+.env*
+!.env.example
+.DS_Store
+.dev.vars
+apps/web/public/releases/
+releases/
+apps/web/public/downloads/
+
+# Private: the app's name, live addresses, admin email and signing config. CI gets them from repository secrets.
+apps/api/wrangler.jsonc
+apps/desktop/src-tauri/tauri.brand.json
+apps/web/public/privacy.html
+docs/
+AGENTS.md

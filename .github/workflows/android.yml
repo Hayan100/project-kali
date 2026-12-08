@@ -1,0 +1,86 @@
+name: Android APK
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      ANDROID_NDK_VERSION: "28.2.13676358"
+      ANDROID_BUILD_TOOLS: "36.0.0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - uses: actions/setup-java@v4
+        with: { java-version: "21", distribution: temurin }
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3.2.2
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+          key: android-arm64
+      - name: Install Android SDK components
+        run: |
+          sdkmanager --install "platforms;android-36" "ndk;$ANDROID_NDK_VERSION" "build-tools;$ANDROID_BUILD_TOOLS"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION" >> "$GITHUB_ENV"
+      - name: Apply private branding
+        shell: bash
+        env:
+          WEB_ENV: ${{ secrets.WEB_ENV }}
+          TAURI_BRAND: ${{ secrets.TAURI_BRAND }}
+        run: node scripts/apply-brand.mjs
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web build
+      - run: pnpm --filter desktop tauri android init --ci --skip-targets-install
+      - name: Apply Android system-bar insets
+        run: |
+          activity="$(find apps/desktop/src-tauri/gen/android/app/src/main -name MainActivity.kt -print)"
+          test -f "$activity"
+          app_id="$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').identifier")"
+          grep -Fx "package $app_id" "$activity"
+          sed "1s/.*/package $app_id/" apps/desktop/src-tauri/android/MainActivity.kt > "$activity"
+          echo "APP_ID=$app_id" >> "$GITHUB_ENV"
+          echo "APK=$(grep -m1 '^VITE_DOWNLOAD_PREFIX=' apps/web/.env.production | cut -d= -f2-).apk" >> "$GITHUB_ENV"
+      - run: pnpm --filter desktop tauri icon app-icon.png
+      - run: pnpm --filter desktop tauri android build --ci --target aarch64 --apk
+      - name: Sign and verify the APK
+        env:
+          ANDROID_KEYSTORE: ${{ secrets[format('{0}_ANDROID_KEYSTORE', vars.SECRET_PREFIX)] }}
+          ANDROID_STORE_PASSWORD: ${{ secrets[format('{0}_ANDROID_STORE_PASSWORD', vars.SECRET_PREFIX)] }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_KEYSTORE"
+          test -n "$ANDROID_STORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          umask 077
+          keystore="$RUNNER_TEMP/android.p12"
+          trap 'unlink "$keystore"' EXIT
+          printf %s "$ANDROID_KEYSTORE" | base64 --decode > "$keystore"
+          mapfile -t apks < <(find apps/desktop/src-tauri/gen/android/app/build/outputs/apk -name '*.apk')
+          test "${#apks[@]}" = 1
+          sdk_tools="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS"
+          mkdir -p android-release
+          "$sdk_tools/zipalign" -P 16 -f 4 "${apks[0]}" "$RUNNER_TEMP/aligned.apk"
+          "$sdk_tools/apksigner" sign --ks "$keystore" --ks-type PKCS12 --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_STORE_PASSWORD --out "android-release/$APK" "$RUNNER_TEMP/aligned.apk"
+          "$sdk_tools/apksigner" verify --verbose --print-certs "android-release/$APK"
+          "$sdk_tools/aapt" dump badging "android-release/$APK" | tee "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='$APP_ID'" "$RUNNER_TEMP/badging.txt"
+          grep -F "native-code: 'arm64-v8a'" "$RUNNER_TEMP/badging.txt"
+          (cd android-release && sha256sum "$APK" > "$APK.sha256")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-arm64
+          path: android-release/
+          if-no-files-found: error

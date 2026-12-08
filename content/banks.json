@@ -1,0 +1,17 @@
+[
+  {
+    "id": "step1-sample",
+    "name": "Step 1 Sample Bank",
+    "exam": "step1",
+    "description": "57 original sample questions for development and testing.",
+    "features": ["flashcards", "notebook", "planner", "labValues"]
+  },
+  {
+    "id": "step2ck-sample",
+    "name": "Step 2 CK Sample Bank",
+    "exam": "step2ck",
+    "description": "Two original sample questions for development.",
+    "features": ["flashcards", "labValues"],
+    "access": "restricted"
+  }
+]
