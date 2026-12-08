@@ -945,7 +945,9 @@ function ContentsDrawer({
   const subject = subjects.find(s => s.node.id === subjectId);
   const read = readSet(book);
   const active = useRef<HTMLButtonElement>(null);
-  useEffect(() => active.current?.scrollIntoView({ block: 'center' }), []);
+  useEffect(() => {
+    active.current?.scrollIntoView({ block: 'center' });
+  }, []);
   const row = (n: TocNode) => cn('w-full rounded text-left hover:bg-[#f1f3f5]', current === n.id && 'bg-[#fdecec] text-primary');
 
   return (

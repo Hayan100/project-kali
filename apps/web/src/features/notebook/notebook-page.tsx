@@ -223,7 +223,9 @@ function Editor({ page, onDone }: { page: Page; onDone(): void }) {
 
 function Tags({ page }: { page: Page }) {
   const [text, setText] = useState(page.tags.join(', '));
-  useEffect(() => setText(page.tags.join(', ')), [page.tags]);
+  useEffect(() => {
+    setText(page.tags.join(', '));
+  }, [page.tags]);
   const save = () => {
     const tags = [
       ...new Set(
