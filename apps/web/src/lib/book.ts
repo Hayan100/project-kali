@@ -123,7 +123,10 @@ const libraryBookPath = (book: LibraryBook) => `/library/books/${book.id}/${book
 async function fetchBookTopics(book: LibraryBook) {
   const response = await api(`${libraryBookPath(book)}/catalog.json`, { cache: 'no-store' });
   if (!response.ok) throw new Error('This book’s topic catalog is unavailable.');
-  const catalog = await response.json();
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (book.catalogRevision && (await sha256Hex(bytes)) !== book.catalogRevision)
+    throw new Error('This book’s topic catalog failed verification.');
+  const catalog: unknown = JSON.parse(new TextDecoder().decode(bytes));
   const toc = fromCatalog(catalog, { id: book.sourceSha256, pages: book.pages });
   if (!toc.length) throw new Error('This book’s topic catalog is empty.');
   return { toc, excludedPages: excludedPages(catalog, book.pages), catalogVersion: book.catalogRevision ?? book.sha256 };

@@ -177,7 +177,11 @@ export function PlayerPage() {
       <div className="relative flex min-h-0 flex-1">
         <Watermark />
         {nbme && !compact && <NbmeStatusColumn test={test} />}
-        <main className="player-content min-w-0 flex-1 overflow-y-auto overflow-x-clip leading-[1.6]" style={{ fontSize }}>
+        <main
+          ref={questionScroll}
+          className="player-content min-w-0 flex-1 overflow-y-auto overflow-x-clip leading-[1.6]"
+          style={{ fontSize }}
+        >
           {question ? (
             <QuestionView
               key={item.qid}
