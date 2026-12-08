@@ -32,7 +32,24 @@ export function usePerformance() {
 export function Sheet({ title, children }: { title?: ReactNode; children: ReactNode }) {
   const bank = useBank();
   if (useCompactLayout())
-    return <div className="-m-3 min-h-[calc(100%+1.5rem)] bg-white px-4 py-4 text-sm text-[#212529]">{children}</div>;
+    return (
+      <div className="-m-3 min-h-[calc(100%+1.5rem)] bg-white px-4 py-4 text-sm text-[#212529]">
+        <div className="mb-4 hidden items-end justify-between border-b-2 border-[#1b1c20] pb-2 print:flex">
+          <img src="/logo.webp" alt={APP_NAME} className="h-8 w-auto" />
+          <div className="text-right text-xs">
+            <div className="font-semibold uppercase">{bank.name}</div>
+            <div>Printed {new Date().toLocaleDateString(undefined, { dateStyle: 'medium' })}</div>
+          </div>
+        </div>
+        <div className="-mx-4 -mt-4 mb-4 flex items-end border-b pr-3 print:hidden">
+          <div className="min-w-0 flex-1 overflow-x-auto px-2 pt-2 text-[15px]">{title}</div>
+          <button type="button" onClick={printPage} className="flex min-h-11 shrink-0 items-center gap-1.5 text-primary">
+            <Printer className="size-5" /> Print
+          </button>
+        </div>
+        {children}
+      </div>
+    );
   return (
     <div className="mx-auto max-w-6xl rounded border border-[#e7eaec] bg-white px-10 py-8 text-sm text-[#212529] print:max-w-none print:border-0 print:p-0">
       <div className="mb-6 hidden items-end justify-between border-b-2 border-[#1b1c20] pb-3 print:flex">
