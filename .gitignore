@@ -16,3 +16,6 @@ apps/desktop/src-tauri/tauri.brand.json
 apps/web/public/privacy.html
 docs/
 AGENTS.md
+
+# Landing screenshots show the brand and logo; kept with the private files.
+apps/web/public/landing/
