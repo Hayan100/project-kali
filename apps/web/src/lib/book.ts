@@ -11,19 +11,19 @@ export type Pdf = pdfjs.PDFDocumentProxy;
 
 // The student's own PDF stays on their device (IndexedDB). Only their highlights and clips back up.
 
-/** Opens a PDF blob; `destroy()` on the returned task closes it and frees its worker. */
+/**
+ * Opens a PDF blob; `destroy()` on the returned task closes it and frees its worker. pdf.js asks for byte ranges as it
+ * needs them, read straight from the blob, so a big book shows its first pages without loading the whole file.
+ */
 export function openPdf(blob: Blob) {
-  const url = URL.createObjectURL(blob);
-  const task = pdfjs.getDocument({ url });
-  const destroy = task.destroy.bind(task);
-  task.destroy = async () => {
-    try {
-      await destroy();
-    } finally {
-      URL.revokeObjectURL(url);
-    }
+  const range = new pdfjs.PDFDataRangeTransport(blob.size, null);
+  range.requestDataRange = (begin: number, end: number) => {
+    blob
+      .slice(begin, end)
+      .arrayBuffer()
+      .then(buf => range.onDataRange(begin, new Uint8Array(buf)));
   };
-  return task;
+  return pdfjs.getDocument({ range, disableAutoFetch: true, rangeChunkSize: 1 << 20 });
 }
 
 type Vp = { convertToViewportPoint(x: number, y: number): number[] };

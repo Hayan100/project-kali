@@ -115,6 +115,8 @@ export interface Plan {
   minPerQ?: number; // study pace, default 3
   cardsPerMin?: number; // default 2
   catchUp?: number; // every Nth day from the start is a catch-up day (no new work); 0 = none
+  banks?: string[]; // QBanks the daily question targets cover; default: just this bank
+  exams?: string[]; // NBME forms to schedule as exam days (form names)
   tasks?: Task[];
   updatedAt: number;
   deleted?: boolean;
@@ -123,7 +125,7 @@ export interface Plan {
 export interface Task {
   id: string;
   date: string; // YYYY-MM-DD
-  type: 'questions' | 'flashcards' | 'reading' | 'other';
+  type: 'questions' | 'exam' | 'flashcards' | 'reading' | 'other';
   title: string;
   amount?: number; // questions, cards or minutes
   done?: boolean;

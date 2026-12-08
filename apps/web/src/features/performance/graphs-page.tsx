@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PageSkeleton } from '@/components/skeleton';
 import { COLORS } from '@/components/stats';
 import { cn } from '@/lib/utils';
 import { byDate } from './performance';
@@ -22,7 +23,7 @@ export function GraphsPage() {
   const data = usePerformance();
   const [tab, setTab] = useState<'date' | 'test'>('date');
   const [days, setDays] = useState(0);
-  if (!data) return null;
+  if (!data) return <PageSkeleton stats={false} />;
   const from = days ? Date.now() - days * day : 0;
   const tests = data.p.byTest.filter(t => t.at >= from);
   const dates = byDate(data.p.byTest, from);

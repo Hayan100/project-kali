@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight, Ellipsis, Plus, Search, SquarePen, Tag, Tras
 import { useEffect, useState } from 'react';
 import { useBank } from '@/app/bank-shell';
 import { RichEditor, textOf } from '@/components/rich-text';
+import { PageSkeleton } from '@/components/skeleton';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,7 +31,7 @@ export function NotebookPage() {
   const [query, setQuery] = useState('');
   const [deleting, setDeleting] = useState<Page>();
 
-  if (!pages) return null;
+  if (!pages) return <PageSkeleton stats={false} />;
   const page = pages.find(p => p.id === openId) ?? pages.find(p => !p.parent);
   const create = async (parent?: string) => {
     const p = await addPage(bank.id, 'Untitled', '', parent);

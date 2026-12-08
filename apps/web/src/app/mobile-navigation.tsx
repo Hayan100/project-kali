@@ -12,19 +12,29 @@ const subscribe = (notify: () => void) => {
 
 export const useCompactLayout = () => useSyncExternalStore(subscribe, () => phone || narrow.matches);
 
-export function MobileHeader({ title, children, home = true }: { title?: string; children?: ReactNode; home?: boolean }) {
-  const logo = <img src="/logo.webp" alt="Aorta Med" width={1047} height={454} className="h-8 w-auto shrink-0" />;
+export function MobileHeader({
+  title,
+  children,
+  home = true,
+  start,
+}: {
+  title?: string;
+  children?: ReactNode;
+  home?: boolean;
+  start?: ReactNode; // replaces the logo, e.g. a menu button
+}) {
+  const logo = start ?? <img src="/logo.webp" alt="Aorta Med" width={1047} height={454} className="h-8 w-auto shrink-0" />;
   return (
     <header className="mobile-app-header shrink-0 border-b bg-white px-3">
-      <div className="flex min-h-14 min-w-0 items-center gap-2">
-        {home ? (
+      <div className="flex min-h-16 min-w-0 items-center gap-2 py-1.5">
+        {home && !start ? (
           <Link to="/" aria-label="Aorta Med home" className="flex min-h-11 shrink-0 items-center">
             {logo}
           </Link>
         ) : (
           logo
         )}
-        {title && <h1 className="min-w-0 flex-1 break-words text-sm font-semibold">{title}</h1>}
+        {title && <h1 className="min-w-0 flex-1 truncate text-lg font-semibold text-[#2b3440]">{title}</h1>}
         <div className="ml-auto flex min-w-0 items-center gap-1">{children}</div>
       </div>
     </header>
@@ -79,5 +89,47 @@ export function MobileNavButton({
       <Icon className="size-5" aria-hidden="true" />
       {label}
     </button>
+  );
+}
+
+/** The bank's floating bottom bar: four pages and a raised Create Test button in the middle. */
+export function FloatingNav({
+  label,
+  items,
+}: {
+  label: string;
+  items: { label: string; to: string; icon: (p: { className?: string }) => ReactNode; main?: boolean; end?: boolean }[];
+}) {
+  return (
+    <nav
+      aria-label={label}
+      className="floating-nav fixed inset-x-3 z-40 mx-auto max-w-md rounded-[28px] border border-black/5 bg-white/90 px-1.5 shadow-[0_12px_40px_-12px_rgba(27,28,32,0.45)] backdrop-blur-xl"
+    >
+      <ul className="grid grid-cols-5 items-end">
+        {items.map(({ label, to, icon: Icon, main, end }) => (
+          <li key={label} className="flex min-w-0 justify-center">
+            <NavLink
+              to={to}
+              end={end}
+              className={({ isActive }) =>
+                cn(
+                  'flex min-h-16 w-full min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 text-[10.5px] font-semibold text-[#8a93a0] transition-colors',
+                  isActive && 'text-primary',
+                )
+              }
+            >
+              {main ? (
+                <span className="-mt-7 grid size-14 place-items-center rounded-full bg-gradient-to-br from-[#ff5a63] to-[#d22f3a] text-white shadow-lg shadow-primary/40 ring-4 ring-white">
+                  <Icon className="size-7" />
+                </span>
+              ) : (
+                <Icon className="size-6" />
+              )}
+              <span className="truncate">{label}</span>
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }

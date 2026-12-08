@@ -14,6 +14,7 @@ import {
 import { useState } from 'react';
 import { useBank } from '@/app/bank-shell';
 import { textOf } from '@/components/rich-text';
+import { PageSkeleton } from '@/components/skeleton';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -48,7 +49,7 @@ export function FlashcardsPage() {
   const [deleting, setDeleting] = useState<Deck>();
   const [studying, setStudying] = useState<Deck>();
 
-  if (!decks || !cards) return null;
+  if (!decks || !cards) return <PageSkeleton stats={false} />;
   const inDeck = (d: Deck) => cards.filter(c => c.deck === d.id);
   const deckMenu = (d: Deck) => (
     <DropdownMenu>

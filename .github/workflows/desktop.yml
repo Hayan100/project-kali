@@ -10,9 +10,9 @@ jobs:
       matrix:
         include:
           - os: ubuntu-22.04
-            args: ''
+            args: ""
           - os: windows-latest
-            args: ''
+            args: ""
           - os: macos-15-intel
             args: --target universal-apple-darwin
     runs-on: ${{ matrix.os }}

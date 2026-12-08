@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ChartNoAxesColumn, FilePlus2, ListChecks } from 'lucide-react';
 import { useBank } from '@/app/bank-shell';
+import { PageSkeleton } from '@/components/skeleton';
 import { PlannerWidget } from '@/features/planner/planner-page';
 import { useIndex } from '@/lib/content';
 import { db } from '@/lib/db';
@@ -12,7 +13,7 @@ export function DashboardPage() {
   const questions = useIndex(bank.id);
   const tests = useLiveQuery(() => db.tests.where('bankId').equals(bank.id).toArray(), [bank.id]);
 
-  if (!questions || !tests) return null;
+  if (!questions || !tests) return <PageSkeleton />;
   const s = bankStats(tests, questions);
 
   return (
@@ -63,7 +64,7 @@ function Stat({ label, value, note, icon: Icon }: { label: string; value: string
     <Panel>
       <div className="flex items-center justify-between">
         <div>
-          <div className="text-sm font-semibold">{label}</div>
+          <div className="text-sm font-semibold text-[#596375]">{label}</div>
           <div>
             <span className="text-xl font-bold">{value}</span> <span className="text-sm">{note}</span>
           </div>

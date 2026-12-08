@@ -228,3 +228,16 @@ _Update (2026-12-07): landing page and installed app._ aortamed.pk is now a land
 - Not done: donate or support button (the owner set it aside for later; the plan is to link to a charity's own donation page).
 - Known limits: the app is no longer usable in an ordinary browser tab. In Safari's Dock app, Google sign-in opens in Safari and doesn't carry back, so Safari users should sign in with email. A real installer (.exe or .dmg, Tauri) was not built; it would need paid code signing.
 8. Load test (10,000 simulated students), then launch.
+
+_Status (app polish, 2026-12-08, branch `claude/app-polish`, worktree `../aortamed-polish`; not deployed or committed):_
+
+- **Sync bug (root cause of the planner and progress resetting):** every backup save on the live site returned 412. Cloudflare weakens ETags on compressed responses (`W/"…"`) and R2's `etagMatches` never matched, so no progress had ever synced. Fixed in `apps/api` (`bareEtag`); needs `pnpm deploy:api`. The app also waits for the first backup read before offering a new plan, and Sign out sends unsaved changes first.
+- **Android:** taller top bar with a menu button, and a floating bottom bar (Dashboard, Planner, raised Create Test, Library, Performance) with custom icons. App icons regenerated from the logo mark; the Android CI job now runs `tauri icon app-icon.png`.
+- **Planner:** blank fields by default; asks which QBanks to finish and which NBME forms to take, and places exams on study days (first about a third of the way in, last a few days before the exam date). The dashboard widget looks the same with or without a plan.
+- **NBME section** in each bank's sidebar (Exams, Performance); asks the student to download the NBME bank first.
+- **Other:** visible watermark removed (owner's request; the hidden copy mark stays); skeleton loaders and a test loading screen; UWorld-style topics under each system in Create Test with a 40-question block cap; Lab Values only in the player; sidebar sized like UWorld; clicking a group opens its first page; PDF books read by byte range instead of loading the whole file; question keys and chunks load in parallel; premium login and QBanks pages.
+- **Third-party logos in the question views:** not added (trademark risk). The launcher's existing `/qbank-logos` carry the same risk.
+- **Security check:** every private endpoint returns 401 without a valid sign-in; the only key in the web bundle is the Supabase publishable key; content chunks are ciphertext. Added site-wide security headers (`apps/web/public/_headers`).
+- **Load test (local worker, 1,000 simulated students):** all check-in, key, backup and answer calls succeeded. A scripted account (fast, even answers, back-to-back blocks) was flagged at once: limit halved, each block slowed 3.6–4 s.
+- **Rate limit change:** the per-IP limit (60 requests / 10 s) now skips content served from the edge cache. Before this, one UWorld download (73 chunks, 4,395 images) took at least 12 minutes and students on one campus IP shared that budget. Cache misses, such as made-up file names, are still limited.
+- **Local dev:** wrangler's SQLite fails on the external drive (`SQLITE_IOERR_SHMMAP`); run it with `--persist-to` a folder on the internal disk.

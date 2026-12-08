@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useCompactLayout } from '@/app/mobile-navigation';
+import { LoadingScreen } from '@/components/skeleton';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { CardDialog } from '@/features/flashcards/card-dialogs';
 import { ClipDialog } from '@/features/notebook/clip-dialog';
@@ -127,7 +128,7 @@ export function PlayerPage() {
         </div>
       </div>
     );
-  if (state === 'loading' || !test || test.id !== testId) return null;
+  if (state === 'loading' || !test || test.id !== testId) return <LoadingScreen />;
 
   const tool = (kind: 'flashcard' | 'notebook') => (html: string) => {
     setSelection(html);

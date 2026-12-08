@@ -1,8 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Check as CheckIcon } from 'lucide-react';
+import { Check as CheckIcon, ChevronDown, ChevronRight } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useBank } from '@/app/bank-shell';
+import { PageSkeleton } from '@/components/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { createTest } from '@/features/player/test-model';
 import { type QuestionMeta, useQuestionIndex } from '@/lib/content';
@@ -102,7 +103,8 @@ function QuestionBankTests() {
   const [pools, setPools] = useState<Pool[]>(['unused']);
   const [subjects, setSubjects] = useState<string[]>([]);
   const [systems, setSystems] = useState<string[]>([]);
-  const [topic, setTopic] = useState('');
+  const [topics, setTopics] = useState<string[]>([]); // `${system}\u0000${topic}`
+  const [openSystems, setOpenSystems] = useState<string[]>([]);
   const [count, setCount] = useState('');
   const [ids, setIds] = useState('');
   const [generating, setGenerating] = useState(false);
@@ -116,13 +118,22 @@ function QuestionBankTests() {
   const inSubjects = subjects.length ? inPool.filter(q => subjectsOf(q).some(subject => subjects.includes(subject))) : inPool;
   const bySystem = countBy(inSubjects, 'system');
   const inSystems = systems.length ? inSubjects.filter(q => systems.includes(q.system)) : inSubjects;
-  const byTopic = countBy(inSystems, 'topic');
-  const selectedTopic = byTopic[topic] ? topic : '';
-  const chosen = selectedTopic ? inSystems.filter(q => q.topic === selectedTopic) : inSystems;
+  // Topics sit under their system, as in UWorld. A system with topics ticked contributes only those topics.
+  const topicKey = (q: QuestionMeta) => `${q.system}\u0000${q.topic}`;
+  const topicsBySystem = new Map<string, Map<string, number>>();
+  for (const q of inSubjects) {
+    if (!q.topic) continue;
+    const m = topicsBySystem.get(q.system) ?? new Map<string, number>();
+    m.set(q.topic, (m.get(q.topic) ?? 0) + 1);
+    topicsBySystem.set(q.system, m);
+  }
+  const narrowed = new Set(topics.map(k => k.split('\u0000')[0]));
+  const chosen = inSystems.filter(q => !narrowed.has(q.system) || topics.includes(topicKey(q)));
   const parsed = parseIds(ids, questions);
   const available = custom ? parsed.found.length : chosen.length;
+  const limit = custom ? available : Math.min(available, MAX_PER_BLOCK);
   const countValue = Number(count);
-  const validCount = Number.isSafeInteger(countValue) && countValue > 0 && countValue <= available;
+  const validCount = Number.isSafeInteger(countValue) && countValue > 0 && countValue <= limit;
   const n = custom ? available : validCount ? countValue : 0;
 
   const allSubjects = [...new Set(questions.flatMap(subjectsOf))].sort();
@@ -231,36 +242,56 @@ function QuestionBankTests() {
           <Section title="Systems" checkAll={[allSystems, systems, setSystems, bySystem]}>
             <Grid>
               {allSystems.map(s => (
-                <Check
-                  key={s}
-                  label={s}
-                  count={bySystem[s] ?? 0}
-                  checked={systems.includes(s)}
-                  onChange={on => setSystems(on ? [...systems, s] : systems.filter(x => x !== s))}
-                />
+                <div key={s} className="min-w-0">
+                  <div className="flex items-center gap-1">
+                    <Check
+                      label={s}
+                      count={bySystem[s] ?? 0}
+                      checked={systems.includes(s)}
+                      onChange={on => {
+                        setSystems(on ? [...systems, s] : systems.filter(x => x !== s));
+                        if (!on) setTopics(topics.filter(k => !k.startsWith(`${s}\u0000`)));
+                      }}
+                    />
+                    {topicsBySystem.has(s) && (
+                      <button
+                        type="button"
+                        aria-label={`${openSystems.includes(s) ? 'Hide' : 'Show'} ${s} topics`}
+                        aria-expanded={openSystems.includes(s)}
+                        onClick={() =>
+                          setOpenSystems(openSystems.includes(s) ? openSystems.filter(x => x !== s) : [...openSystems, s])
+                        }
+                        className="ml-auto grid size-7 shrink-0 place-items-center rounded text-[#8d99a6] hover:bg-[#f3f3f4]"
+                      >
+                        {openSystems.includes(s) ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
+                      </button>
+                    )}
+                  </div>
+                  {openSystems.includes(s) && (
+                    <div className="mt-1.5 mb-2 space-y-1.5 border-l-2 border-[#e7eaec] pl-5">
+                      {[...(topicsBySystem.get(s) ?? [])]
+                        .sort(([a], [b]) => a.localeCompare(b))
+                        .map(([t, n]) => {
+                          const k = `${s}\u0000${t}`;
+                          return (
+                            <Check
+                              key={k}
+                              label={t}
+                              count={n}
+                              checked={topics.includes(k)}
+                              onChange={on => {
+                                setTopics(on ? [...topics, k] : topics.filter(x => x !== k));
+                                if (on && !systems.includes(s)) setSystems([...systems, s]);
+                              }}
+                            />
+                          );
+                        })}
+                    </div>
+                  )}
+                </div>
               ))}
             </Grid>
           </Section>
-
-          {Object.keys(byTopic).length > 0 && (
-            <Section title="Topic">
-              <select
-                aria-label="Topic"
-                value={selectedTopic}
-                onChange={e => setTopic(e.target.value)}
-                className="max-w-full rounded border px-3 py-2"
-              >
-                <option value="">All topics</option>
-                {Object.keys(byTopic)
-                  .sort()
-                  .map(name => (
-                    <option key={name} value={name}>
-                      {name} ({byTopic[name]})
-                    </option>
-                  ))}
-              </select>
-            </Section>
-          )}
 
           <Section title="No. of Questions">
             <div className="flex items-center gap-3">
@@ -268,7 +299,7 @@ function QuestionBankTests() {
                 type="number"
                 aria-label="Number of questions"
                 min={1}
-                max={available}
+                max={limit}
                 value={count}
                 aria-invalid={count !== '' && !validCount}
                 onChange={e => setCount(e.target.value)}
@@ -276,7 +307,7 @@ function QuestionBankTests() {
                 className="w-24 rounded border border-[#e5e6e7] bg-[#f3f3f4] px-2 py-1 text-center"
               />
               <span id="question-limit">
-                Available to select <Badge>{available}</Badge>
+                Max allowed per block <Badge>{limit}</Badge>
               </span>
             </div>
           </Section>
@@ -292,7 +323,7 @@ function QuestionBankTests() {
         {!custom && !n && (
           <p className="mb-2 text-muted-foreground">
             {available
-              ? `Enter a question count from 1 to ${available}.`
+              ? `Enter a question count from 1 to ${limit}.`
               : 'No questions match. Change the question mode or filters.'}
           </p>
         )}
@@ -317,15 +348,16 @@ function TestIndexStatus({ error, retry }: ReturnType<typeof useQuestionIndex>) 
       </button>
     </div>
   ) : (
-    <p role="status" className="p-5 text-muted-foreground">
-      Loading test setup…
-    </p>
+    <PageSkeleton stats={false} />
   );
 }
 
 const Badge = ({ children }: { children: ReactNode }) => (
   <span className="ml-1 rounded-full border border-primary px-1.5 text-[11px] text-primary not-italic">{children}</span>
 );
+
+/** UWorld's block limit. */
+const MAX_PER_BLOCK = 40;
 
 const Grid = ({ children }: { children: ReactNode }) => (
   <div className="grid gap-x-10 gap-y-2 pl-4 sm:grid-cols-2">{children}</div>

@@ -4,6 +4,8 @@ import './index.css';
 import './lib/install';
 
 const desktop = '__TAURI_INTERNALS__' in window;
+// The Android app gets a little extra room under its status bar (see index.css).
+if (desktop && /Android/i.test(navigator.userAgent)) document.documentElement.classList.add('android-app');
 if (desktop) import('./lib/desktop');
 else if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
 

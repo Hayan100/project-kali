@@ -3,6 +3,7 @@ import { Search, SquarePen, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useBank } from '@/app/bank-shell';
 import { Pager } from '@/components/pager';
+import { PageSkeleton } from '@/components/skeleton';
 import { Button } from '@/components/ui/button';
 import { saveNote } from '@/features/player/tool-dialogs';
 import { useIndex } from '@/lib/content';
@@ -20,7 +21,7 @@ export function NotesPage() {
   const [perPage, setPerPage] = useState(10);
   const [editing, setEditing] = useState<{ qid: string; text: string }>();
 
-  if (!questions || !notes) return null;
+  if (!questions || !notes) return <PageSkeleton stats={false} />;
   const byId = new Map(questions.map(q => [q.id, q]));
   const q = query.trim().toLowerCase();
   const rows = notes

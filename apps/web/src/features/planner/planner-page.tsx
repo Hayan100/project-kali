@@ -14,9 +14,10 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { type DragEvent, type ReactNode, useState } from 'react';
+import { type DragEvent, type ReactNode, useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { useBank } from '@/app/bank-shell';
+import { nbmeBank, useBank } from '@/app/bank-shell';
+import { PageSkeleton, Skeleton } from '@/components/skeleton';
 import { Donut } from '@/components/stats';
 import {
   AlertDialog,
@@ -41,9 +42,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { useIndex } from '@/lib/content';
+import { useAccount } from '@/lib/account';
+import { banks, loadIndex } from '@/lib/content';
 import { db, type Plan, type Task } from '@/lib/db';
-import { addDays, dayOf, days, hoursFrom, isCatchUp, MIN_PER_Q, plannedQuestions, progress } from '@/lib/planner';
+import { addDays, dayOf, days, examDates, hoursFrom, isCatchUp, MIN_PER_Q, plannedQuestions, progress } from '@/lib/planner';
+import { useBackupReady } from '@/lib/sync';
 import { cn } from '@/lib/utils';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -51,11 +54,12 @@ type Kind = Task['type'];
 /** Each task type: its tag colours, the unit of its amount and the page that starts it. */
 const TYPES: Record<Kind, { label: string; color: string; bg: string; unit: string; page?: string }> = {
   questions: { label: 'Practice Questions', color: '#e4609f', bg: '#fbd5e7', unit: 'Qs', page: 'create' },
+  exam: { label: 'NBME Exam', color: '#7a5af5', bg: '#e5ddff', unit: 'Qs', page: 'nbme' },
   flashcards: { label: 'Review Flashcards', color: '#ee9b2f', bg: '#fde2bd', unit: 'Cards', page: 'flashcards' },
   reading: { label: 'Medical Library', color: '#3a95dd', bg: '#d2e8f9', unit: 'mins', page: 'library' },
   other: { label: 'Other', color: '#6fbb5d', bg: '#d8efd2', unit: 'mins' },
 };
-const ORDER: Kind[] = ['questions', 'flashcards', 'reading', 'other'];
+const ORDER: Kind[] = ['exam', 'questions', 'flashcards', 'reading', 'other'];
 type Draft = Omit<Plan, 'id' | 'bankId' | 'updatedAt'>;
 type View = 'day' | 'week' | 'month';
 type Status = 'all' | 'complete' | 'incomplete' | 'overdue';
@@ -70,7 +74,72 @@ export const duration = (mins: number, short = false) => {
   return [h && `${h} hr${h > 1 ? 's' : ''}`, (m || !h) && `${String(m).padStart(2, '0')} mins`].filter(Boolean).join(', ');
 };
 const minutes = (plan: Plan, type: Kind, amount = 0) =>
-  type === 'questions' ? amount * (plan.minPerQ ?? MIN_PER_Q) : type === 'flashcards' ? amount / (plan.cardsPerMin || 2) : amount;
+  type === 'questions'
+    ? amount * (plan.minPerQ ?? MIN_PER_Q)
+    : type === 'exam'
+      ? amount * 1.5 + 60 // about 90 s a question, plus breaks between blocks
+      : type === 'flashcards'
+        ? amount / (plan.cardsPerMin || 2)
+        : amount;
+
+/** Banks a plan's question targets can cover: every question bank the student can open (not the NBME forms). */
+const studyBanks = (access: ReturnType<typeof useAccount.getState>['access']) =>
+  banks.filter(b => b.testMode !== 'forms' && access[b.id]?.state !== 'locked');
+
+/** Questions in the given banks and the tests taken in them. */
+function useCoverage(ids: string[]) {
+  const key = ids.join(',');
+  const [total, setTotal] = useState<{ key: string; n: number }>();
+  useEffect(() => {
+    Promise.allSettled(
+      key
+        .split(',')
+        .filter(Boolean)
+        .map(id => loadIndex(id)),
+    ).then(r => setTotal({ key, n: r.reduce((n, x) => n + (x.status === 'fulfilled' ? x.value.length : 0), 0) }));
+  }, [key]);
+  const tests = useLiveQuery(() => db.tests.where('bankId').anyOf(key.split(',')).toArray(), [key]);
+  return total?.key === key && tests ? { total: total.n, tests } : undefined;
+}
+
+/** NBME forms (name → number of questions), in form order; empty when there is no NBME bank. */
+function useForms() {
+  const id = nbmeBank()?.id;
+  const [forms, setForms] = useState<Map<string, number>>();
+  useEffect(() => {
+    if (!id) return setForms(new Map());
+    loadIndex(id).then(
+      qs => {
+        const m = new Map<string, number>();
+        for (const q of qs) m.set(q.subject, (m.get(q.subject) ?? 0) + 1);
+        setForms(new Map([...m].sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))));
+      },
+      () => setForms(new Map()),
+    );
+  }, [id]);
+  return forms;
+}
+
+/** Replaces the plan's open exam tasks with the chosen forms spread over the plan; finished exams stay put. */
+function scheduleExams(d: Draft, forms: Map<string, number>): Draft {
+  const keep = (d.tasks ?? []).filter(t => t.type !== 'exam' || t.done);
+  const taken = new Set(keep.filter(t => t.type === 'exam').map(t => t.title));
+  const todo = (d.exams ?? []).filter(f => !taken.has(f) && forms.has(f));
+  const dates = examDates({ ...d, tasks: keep }, todo.length);
+  return {
+    ...d,
+    tasks: [
+      ...keep,
+      ...dates.map((date, i) => ({
+        id: crypto.randomUUID(),
+        date,
+        type: 'exam' as const,
+        title: todo[i] as string,
+        amount: forms.get(todo[i] as string),
+      })),
+    ],
+  };
+}
 
 /** One row in the planner: a task the student made, or the flexible plan's question target for a day. */
 type Item = {
@@ -87,15 +156,16 @@ type Item = {
 
 /** Everything the planner page and the dashboard widget need. */
 export function usePlanToday(bankId: string) {
-  const questions = useIndex(bankId);
-  const tests = useLiveQuery(() => db.tests.where('bankId').equals(bankId).toArray(), [bankId]);
+  // On a new device, wait for the saved plan to arrive before offering to make one.
+  const ready = useBackupReady(bankId);
   const plan = useLiveQuery(async () => (await db.plans.get(bankId)) ?? null, [bankId]);
-  if (!questions || !tests || plan === undefined) return undefined;
-  const today = dayOf(Date.now());
-  const { done, left } = progress(tests, questions.length, today);
   const live = plan && !plan.deleted ? plan : null;
+  const coverage = useCoverage(live?.banks?.length ? live.banks : [bankId]);
+  if (!ready || !coverage || plan === undefined) return undefined;
+  const today = dayOf(Date.now());
+  const { done, left } = progress(coverage.tests, coverage.total, today);
   const target = live ? plannedQuestions(live, done, left, today) : new Map<string, number>();
-  const base = { plan: live, today, done, left, total: questions.length, target };
+  const base = { plan: live, today, done, left, total: coverage.total, target };
   return { ...base, itemsOn: (d: string) => itemsOn(base, d) };
 }
 type Base = Omit<NonNullable<ReturnType<typeof usePlanToday>>, 'itemsOn'>;
@@ -182,7 +252,7 @@ export function PlannerPage() {
   const [overdueOpen, setOverdueOpen] = useState(false);
   const [moving, setMoving] = useState<string>();
   const [closed, setClosed] = useState<string[]>([]);
-  if (!t) return null;
+  if (!t) return <PageSkeleton stats={false} />;
   const { plan, today } = t;
 
   if (draft || !plan) {
@@ -194,15 +264,18 @@ export function PlannerPage() {
           onKind={setKind}
           onStart={() =>
             kind &&
+            // Starts blank, as in UWorld: the student fills in every choice.
             setDraft({
               kind,
-              start: today,
-              end: addDays(today, 42),
-              hours: [0, 4, 4, 4, 4, 4, 2],
+              start: '',
+              end: '',
+              hours: [0, 0, 0, 0, 0, 0, 0],
               off: [],
               minPerQ: MIN_PER_Q,
               cardsPerMin: 2,
               catchUp: 0,
+              banks: [],
+              exams: [],
               tasks: [],
             })
           }
@@ -215,10 +288,11 @@ export function PlannerPage() {
         today={today}
         onChange={setDraft}
         onCancel={() => setDraft(undefined)}
-        onSave={() => {
-          db.plans.put({ ...plan, ...draft, id: bank.id, bankId: bank.id, deleted: false, updatedAt: Date.now() });
+        onSave={(final: Draft) => {
+          db.plans.put({ ...plan, ...final, id: bank.id, bankId: bank.id, deleted: false, updatedAt: Date.now() });
           setDraft(undefined);
         }}
+        bankId={bank.id}
         editing={!!plan}
       />
     );
@@ -722,31 +796,58 @@ function MoveDialog({ from, onClose, onMove }: { from?: string; onClose(): void;
 export function PlannerWidget({ bankId }: { bankId: string }) {
   const t = usePlanToday(bankId);
   const [tab, setTab] = useState<'upcoming' | 'overdue'>('upcoming');
-  if (!t) return null;
+  const card = 'rounded-[10px] border border-[#e7eaec] bg-white p-5';
+  if (!t)
+    return (
+      <div className="grid gap-5 md:grid-cols-3" role="status" aria-label="Loading study plan">
+        <div className={cn(card, 'space-y-4 md:col-span-2')}>
+          <Skeleton className="h-5 w-40" />
+          <Skeleton className="h-8" />
+          <Skeleton className="h-24" />
+        </div>
+        <div className={cn(card, 'space-y-4')}>
+          <Skeleton className="h-5 w-36" />
+          <Skeleton className="mx-auto size-36 rounded-full" />
+        </div>
+      </div>
+    );
   const { plan, today } = t;
   const head = (
-    <div className="flex items-center justify-between">
-      <h2 className="font-semibold">Study Planner</h2>
-      <span className="text-sm">Today, {date(today, { month: 'long', day: 'numeric', year: 'numeric' })}</span>
+    <div className="flex items-center justify-between gap-2">
+      <h2 className="text-lg font-semibold text-[#596375]">Study Planner</h2>
+      <span className="text-right text-sm">Today, {date(today, { month: 'long', day: 'numeric', year: 'numeric' })}</span>
     </div>
   );
+  // No plan yet: the same two cards as a running plan, so the dashboard keeps its shape.
   if (!plan)
     return (
-      <section className="rounded-xl border border-[#e7eaec] bg-white p-5 text-[#3c4a57]">
-        {head}
-        <div className="flex flex-col items-center gap-3 py-8 text-center">
-          <span className="grid size-20 place-items-center rounded-2xl bg-[#e8f2fd] text-[#1e88e5]">
-            <CalendarCheck2 className="size-10" />
-          </span>
-          <p className="text-xl">Stay on Track for Exam Day</p>
-          <p className="max-w-md text-sm">
-            Pick your dates and study hours and we lay out your daily work, or build your own calendar from scratch.
+      <div className="grid gap-5 text-[#3c4a57] md:grid-cols-3">
+        <section className={cn(card, 'md:col-span-2')}>
+          {head}
+          <div className="flex flex-col items-center gap-3 py-8 text-center">
+            <span className="grid size-20 place-items-center rounded-2xl bg-[#e8f2fd] text-[#1e88e5]">
+              <CalendarCheck2 className="size-10" />
+            </span>
+            <p className="text-2xl">Stay on Track for Exam Day</p>
+            <p className="max-w-md text-sm">
+              Pick the QBanks to finish, your exam date and study hours, and we lay out your daily work and NBME exams.
+            </p>
+            <Button asChild>
+              <Link to={`/bank/${bankId}/planner`}>Set Up Your Study Plan</Link>
+            </Button>
+          </div>
+        </section>
+        <section className={card}>
+          <h2 className="text-sm font-semibold text-[#596375]">Study Plan Progress</h2>
+          <p className="mt-1">
+            <b className="text-lg">0 / 0</b> <span className="text-sm">days remaining</span>
           </p>
-          <Button asChild>
-            <Link to={`/bank/${bankId}/planner`}>Set Up Your Study Plan</Link>
-          </Button>
-        </div>
-      </section>
+          <div className="mt-3 flex justify-center">
+            <Donut parts={[{ label: 'No plan', value: 1, color: '#e9ecef' }]} />
+          </div>
+          <p className="mt-3 text-center text-xs text-[#8d99a6]">Your progress shows here once you have a plan.</p>
+        </section>
+      </div>
     );
 
   const overdue = overdueOf(t);
@@ -767,7 +868,7 @@ export function PlannerWidget({ bankId }: { bankId: string }) {
 
   return (
     <div className="grid gap-5 text-[#3c4a57] md:grid-cols-3">
-      <section className="rounded-xl border border-[#e7eaec] bg-white p-5 md:col-span-2">
+      <section className={cn(card, 'md:col-span-2')}>
         {head}
         <div className="mt-2 flex items-center border-b text-sm">
           {(['upcoming', 'overdue'] as const).map(k => (
@@ -797,14 +898,18 @@ export function PlannerWidget({ bankId }: { bankId: string }) {
             <TaskRow key={x.id} item={x} plan={plan} bankId={bankId} />
           ))}
           {!rows.length && (
-            <li className="py-8 text-center text-sm text-[#8d99a6]">
-              {tab === 'upcoming' ? 'Nothing planned for today.' : 'No overdue tasks.'}
+            <li className="flex flex-col items-center gap-2 py-8 text-center">
+              <CircleCheck className="size-12 text-correct" />
+              <span className="text-2xl text-[#212529]">You're all caught up!</span>
+              <span className="text-sm text-[#8d99a6]">
+                {tab === 'upcoming' ? 'Nothing else is planned for today.' : 'No overdue tasks.'}
+              </span>
             </li>
           )}
         </ul>
       </section>
-      <section className="rounded-xl border border-[#e7eaec] bg-white p-5">
-        <h2 className="font-semibold">Study Plan Progress</h2>
+      <section className={card}>
+        <h2 className="text-sm font-semibold text-[#596375]">Study Plan Progress</h2>
         <p className="mt-1">
           <b className="text-lg">
             {dayNo} / {planDays.length}
@@ -1037,9 +1142,9 @@ function Section({ title, note, children }: { title: string; note?: string; chil
 
 function Setup({
   draft,
-  left,
   today,
   editing,
+  bankId,
   onChange,
   onSave,
   onCancel,
@@ -1048,15 +1153,28 @@ function Setup({
   left: number;
   today: string;
   editing: boolean;
+  bankId: string;
   onChange(d: Draft): void;
-  onSave(): void;
+  onSave(d: Draft): void;
   onCancel(): void;
 }) {
   const [off, setOff] = useState('');
+  const access = useAccount(s => s.access);
+  const forms = useForms();
   const flexible = draft.kind !== 'custom';
+  // Plans saved before bank choice existed cover just this bank.
+  const chosen = draft.banks ?? [bankId];
+  const coverage = useCoverage(chosen);
+  const left = coverage ? progress(coverage.tests, coverage.total, today).left : 0;
   const needed = Math.ceil((left * (draft.minPerQ ?? MIN_PER_Q)) / 60);
   const allocated = hoursFrom(draft, today).reduce((s, d) => s + d.hours, 0);
-  const valid = draft.start && draft.end >= draft.start && draft.end >= today && (!flexible || allocated > 0);
+  const valid =
+    !!draft.start &&
+    !!draft.end &&
+    draft.end >= draft.start &&
+    draft.end >= today &&
+    (!flexible || (allocated > 0 && chosen.length > 0));
+  const toggle = (list: string[], x: string) => (list.includes(x) ? list.filter(y => y !== x) : [...list, x]);
   const setHours = (i: number, h: number) =>
     onChange({ ...draft, hours: draft.hours.map((x, j) => (j === i ? Math.max(0, Math.min(16, h || 0)) : x)) });
   const num = (key: 'minPerQ' | 'cardsPerMin', label: string, max: number) => (
@@ -1095,7 +1213,36 @@ function Setup({
 
       <h2 className="pt-2 text-xl">{editing ? 'Manage Plan Settings' : 'Getting Started'}</h2>
 
-      <Section title="Choose your start and end dates." note="Work is spread evenly across the days of your plan.">
+      {flexible && (
+        <Section title="Which QBanks do you want to complete?" note="Your daily question targets cover every bank you pick.">
+          <div className="grid gap-2 sm:grid-cols-2">
+            {studyBanks(access).map(b => (
+              <label
+                key={b.id}
+                className={cn(
+                  'flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5',
+                  chosen.includes(b.id) && 'border-[#1e88e5] bg-[#f2f8fe]',
+                )}
+              >
+                <input
+                  type="checkbox"
+                  className="size-4 accent-[#1e88e5]"
+                  checked={chosen.includes(b.id)}
+                  onChange={() => onChange({ ...draft, banks: toggle(chosen, b.id) })}
+                />
+                <span className="font-medium">{b.name}</span>
+              </label>
+            ))}
+          </div>
+          {chosen.length > 0 && (
+            <p className="mt-2 text-xs text-[#8d99a6]">
+              {coverage ? `${left.toLocaleString()} unused questions to finish` : 'Counting questions…'}
+            </p>
+          )}
+        </Section>
+      )}
+
+      <Section title="Choose your start date and exam date." note="Work is spread evenly across the days of your plan.">
         <div className="inline-flex items-center gap-2 rounded border px-3 py-1.5">
           <input
             type="date"
@@ -1113,6 +1260,36 @@ function Setup({
           />
         </div>
       </Section>
+
+      {forms && forms.size > 0 && (
+        <Section
+          title="Schedule your NBME self-assessments"
+          note="Pick the forms you want to take. The first is placed about a third of the way in as a baseline, the rest spread out, and the last a few days before your exam. No new questions are planned on exam days."
+        >
+          <div className="mb-2 flex gap-3 text-xs">
+            <button type="button" className="text-[#1e88e5]" onClick={() => onChange({ ...draft, exams: [...forms.keys()] })}>
+              Select all
+            </button>
+            <button type="button" className="text-[#1e88e5]" onClick={() => onChange({ ...draft, exams: [] })}>
+              Clear
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {[...forms].map(([name, n]) => (
+              <label key={name} className="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-[#7a5af5]"
+                  checked={draft.exams?.includes(name) ?? false}
+                  onChange={() => onChange({ ...draft, exams: toggle(draft.exams ?? [], name) })}
+                />
+                <span className="min-w-0 truncate">{name}</span>
+                <span className="ml-auto text-xs text-[#8d99a6]">{n} Qs</span>
+              </label>
+            ))}
+          </div>
+        </Section>
+      )}
 
       <Section title="Set your study pace">
         <div className="space-y-2">
@@ -1232,7 +1409,7 @@ function Setup({
         <Button variant="link" onClick={onCancel}>
           Cancel
         </Button>
-        <Button disabled={!valid} onClick={onSave}>
+        <Button disabled={!valid || !forms} onClick={() => forms && onSave(scheduleExams(draft, forms))}>
           {editing ? 'Apply Changes' : 'Create Plan'}
         </Button>
       </div>

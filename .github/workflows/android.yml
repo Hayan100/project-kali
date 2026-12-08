@@ -9,15 +9,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      ANDROID_NDK_VERSION: '28.2.13676358'
-      ANDROID_BUILD_TOOLS: '36.0.0'
+      ANDROID_NDK_VERSION: "28.2.13676358"
+      ANDROID_BUILD_TOOLS: "36.0.0"
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - uses: actions/setup-java@v4
-        with: { java-version: '21', distribution: temurin }
+        with: { java-version: "21", distribution: temurin }
       - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3.2.2
         with:
           packages: platform-tools
@@ -42,7 +42,7 @@ jobs:
           test -f "$activity"
           grep -Fx 'package pk.aortamed.app' "$activity"
           cp apps/desktop/src-tauri/android/MainActivity.kt "$activity"
-      - run: pnpm --filter desktop tauri icon ../web/public/icon.png
+      - run: pnpm --filter desktop tauri icon app-icon.png
       - run: pnpm --filter desktop tauri android build --ci --target aarch64 --apk
       - name: Sign and verify the APK
         env:

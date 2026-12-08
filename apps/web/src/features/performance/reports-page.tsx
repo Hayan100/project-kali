@@ -2,6 +2,7 @@ import { FilePlus2, Search } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useBank } from '@/app/bank-shell';
+import { PageSkeleton } from '@/components/skeleton';
 import { rank } from '@/lib/stats';
 import { cn } from '@/lib/utils';
 import { BarControls, type Bars, Breakdown, DEFAULT_BARS } from './breakdown';
@@ -23,7 +24,7 @@ export function ReportsPage() {
   const [tab, setTab] = useState<Tab>('subject');
   const [query, setQuery] = useState('');
   const [bars, setBars] = useState<Bars>(DEFAULT_BARS);
-  if (!data) return null;
+  if (!data) return <PageSkeleton stats={false} />;
   const { p, hist } = data;
 
   const tabs = (

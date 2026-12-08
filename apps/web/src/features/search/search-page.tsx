@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { useBank } from '@/app/bank-shell';
 import { Pager } from '@/components/pager';
+import { PageSkeleton } from '@/components/skeleton';
 import { Button } from '@/components/ui/button';
 import { useIndex } from '@/lib/content';
 import { db } from '@/lib/db';
@@ -31,7 +32,7 @@ export function SearchPage() {
   const [page, setPage] = useState(0);
   const [perPage, setPerPage] = useState(10);
 
-  if (!questions || !tests || !words || !notes) return null;
+  if (!questions || !tests || !words || !notes) return <PageSkeleton stats={false} />;
 
   // The test to open each used question in: the newest finished one, else the newest.
   const opensIn = new Map<string, string>();

@@ -197,9 +197,43 @@
   padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
 }
 
+.android-app .mobile-app-header {
+  /* The Android app already sits below the status bar (MainActivity.kt); this only moves the top bar's buttons down
+     out of the hard-to-reach edge. */
+  padding-top: 0.625rem;
+}
+
+.floating-nav {
+  bottom: max(env(safe-area-inset-bottom, 0px), 20px);
+}
+
+.floating-nav {
+  bottom: max(env(safe-area-inset-bottom, 0px), 12px);
+}
+
 .mobile-app-nav,
 .mobile-app-sheet {
   padding-bottom: max(0.375rem, env(safe-area-inset-bottom, 0px));
   padding-left: max(0.375rem, env(safe-area-inset-left, 0px));
   padding-right: max(0.375rem, env(safe-area-inset-right, 0px));
+}
+
+/* Skeleton loaders: a soft sweep so loading never looks frozen. */
+.skeleton {
+  background: linear-gradient(90deg, #eceef1 25%, #f6f7f9 37%, #eceef1 63%);
+  background-size: 400% 100%;
+  animation: skeleton-sweep 1.4s ease infinite;
+}
+@keyframes skeleton-sweep {
+  from {
+    background-position: 100% 50%;
+  }
+  to {
+    background-position: 0 50%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
 }

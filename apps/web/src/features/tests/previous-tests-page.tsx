@@ -3,6 +3,7 @@ import { ChartNoAxesColumn, ChevronLeft, ChevronRight, CirclePlay, ListChecks, M
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useBank } from '@/app/bank-shell';
+import { PageSkeleton } from '@/components/skeleton';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,7 +35,7 @@ export function PreviousTestsPage() {
   const [renaming, setRenaming] = useState<TestRecord>();
   const [deleting, setDeleting] = useState<TestRecord>();
 
-  if (!questions || !tests) return null;
+  if (!questions || !tests) return <PageSkeleton stats={false} />;
 
   const byId = new Map(questions.map(q => [q.id, q]));
   const rows = tests.filter(t => (t.name ?? '').toLowerCase().includes(query.trim().toLowerCase()));
