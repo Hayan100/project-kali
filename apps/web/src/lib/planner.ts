@@ -1,6 +1,6 @@
 import type { Plan, TestRecord } from './db';
 
-type Shape = Pick<Plan, 'start' | 'end' | 'hours' | 'off' | 'catchUp'>;
+type Shape = Pick<Plan, 'start' | 'end' | 'hours' | 'off' | 'catchUp' | 'tasks'>;
 
 /** Minutes per question by default: about 1.5 to answer and 1.5 to read the explanation. */
 export const MIN_PER_Q = 3;
@@ -24,11 +24,14 @@ export function days(from: string, to: string) {
 export const isCatchUp = (plan: Shape, date: string) =>
   !!plan.catchUp && date >= plan.start && days(plan.start, date).length % plan.catchUp === 0;
 
+/** An exam day: the self-assessment is the day's work, so no new questions are planned on it. */
+const examOn = (plan: Shape, date: string) => !!plan.tasks?.some(t => t.type === 'exam' && t.date === date);
+
 /** Study hours on each day of the plan from `from` on; 0 on days off and catch-up days. */
 export const hoursFrom = (plan: Shape, from: string) =>
   days(from > plan.start ? from : plan.start, plan.end).map(d => ({
     date: d.date,
-    hours: plan.off.includes(d.date) || isCatchUp(plan, d.date) ? 0 : (plan.hours[d.dow] ?? 0),
+    hours: plan.off.includes(d.date) || isCatchUp(plan, d.date) || examOn(plan, d.date) ? 0 : (plan.hours[d.dow] ?? 0),
   }));
 
 /**
@@ -54,7 +57,10 @@ export function targets(plan: Shape, left: number, today: string) {
 export function progress(tests: TestRecord[], total: number, today: string) {
   const firstUsed = new Map<string, string>();
   for (const t of [...tests].sort((a, b) => a.createdAt - b.createdAt))
-    for (const it of t.items) if (!firstUsed.has(it.qid)) firstUsed.set(it.qid, dayOf(t.createdAt));
+    for (const it of t.items) {
+      const key = `${t.bankId}/${it.qid}`; // a plan can cover several banks; ids repeat across them
+      if (!firstUsed.has(key)) firstUsed.set(key, dayOf(t.createdAt));
+    }
   const done = new Map<string, number>();
   for (const d of firstUsed.values()) done.set(d, (done.get(d) ?? 0) + 1);
   return { done, left: total - [...firstUsed.values()].filter(d => d < today).length };
@@ -66,4 +72,26 @@ export function plannedQuestions(plan: Plan, done: Map<string, number>, left: nu
   const todayTarget = targets(plan, left, today).get(today) ?? 0;
   const ahead = Math.max(0, left - Math.max(done.get(today) ?? 0, todayTarget));
   return targets(plan, ahead, addDays(today, 1)).set(today, todayTarget);
+}
+
+/**
+ * Spreads NBME self-assessments over a plan: the first about a third of the way in (a baseline), the rest evenly
+ * after it, the last a few days before the exam. Only study days are used. One date per form, in order; fewer if
+ * the plan has fewer study days than forms.
+ */
+export function examDates(plan: Shape, count: number) {
+  const study = hoursFrom({ ...plan, tasks: [] }, plan.start)
+    .filter(d => d.hours > 0)
+    .map(d => d.date);
+  if (!count || !study.length) return [];
+  const last = study.length - 1 - Math.min(3, Math.floor(study.length / 10));
+  const first = count === 1 ? last : Math.floor(last / 3);
+  const picks: number[] = [];
+  for (let i = 0; i < count; i++) {
+    let at = count === 1 ? last : Math.round(first + ((last - first) * i) / (count - 1));
+    const prev = picks.at(-1);
+    if (prev !== undefined && at <= prev) at = prev + 1;
+    if (at < study.length) picks.push(at);
+  }
+  return picks.map(i => study[i] as string);
 }

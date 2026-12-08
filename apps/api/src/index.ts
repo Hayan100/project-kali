@@ -81,10 +81,14 @@ app.use('*', (c, next) =>
 );
 
 // Per-IP flood guard (Workers Rate Limiting, free): 60 requests per 10 s, counted per Cloudflare location.
-app.use('*', async (c, next) => {
+const flood = async (c: { env: Env; req: { header(n: string): string | undefined } }) => {
   const ip = c.req.header('CF-Connecting-IP');
   if (ip && c.env.LIMITER && !(await c.env.LIMITER.limit({ key: ip })).success)
     throw new HTTPException(429, { message: 'Too many requests. Wait a few seconds and try again.' });
+};
+// Content is checked in its route, on cache misses only: edge hits cost nothing, and a bank download is ~4,000 files.
+app.use('*', async (c, next) => {
+  if (!(c.req.method === 'GET' && c.req.path.startsWith('/content/'))) await flood(c);
   return next();
 });
 
@@ -556,6 +560,7 @@ app.get('/content/:bankId/:path{.+}', async c => {
   const cacheKey = new Request(new URL(c.req.url).toString());
   const hit = await caches.default.match(cacheKey);
   if (hit) return new Response(hit.body, hit);
+  await flood(c);
   const obj = await c.env.CONTENT_FILES.get(`${bankId}/${path}`);
   if (!obj) return c.body(null, 404);
   const res = new Response(obj.body, {
@@ -570,6 +575,7 @@ app.get('/content/:bankId/:path{.+}', async c => {
 });
 
 /** Progress backup per (user, bank). ETag + If-Match stop two devices from overwriting each other. */
+const bareEtag = (etag: string) => etag.replace(/^W\//, '').replaceAll('"', '');
 const backupKey = (user: string, bankId: string) => `backups/${user}/${BankId.parse(bankId)}.json`;
 
 // shortcut: one global counter object handles ~1,000 backups a second; shard it by user if traffic gets there.
@@ -594,7 +600,8 @@ app.put('/backup/:bankId', async c => {
   const ifMatch = c.req.header('If-Match');
   const obj = await c.env.BACKUPS.put(backupKey(c.get('user'), c.req.param('bankId')), text, {
     // No If-Match means "create only": a device that never synced must read the backup first.
-    onlyIf: ifMatch ? { etagMatches: ifMatch.replaceAll('"', '') } : new Headers({ 'If-None-Match': '*' }),
+    // Cloudflare weakens ETags on compressed responses (W/"…"); R2 compares the bare value.
+    onlyIf: ifMatch ? { etagMatches: bareEtag(ifMatch) } : new Headers({ 'If-None-Match': '*' }),
   });
   if (!obj) return c.body(null, 412);
   return c.body(null, 204, { ETag: obj.httpEtag });

@@ -26,6 +26,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useBank } from '@/app/bank-shell';
 import { useCompactLayout } from '@/app/mobile-navigation';
+import { PageSkeleton } from '@/components/skeleton';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { CardDialog } from '@/features/flashcards/card-dialogs';
@@ -51,7 +52,7 @@ export function LibraryPage() {
   const reading = ['topic', 'page', 'q', 'mark'].some(key => params.has(key));
   const book = bookId ? books?.find(book => book.id === bookId) : reading ? books?.[0] : undefined;
   const subjects = useMemo(() => (book ? contentOf(book.toc) : []), [book]);
-  if (!books) return null;
+  if (!books) return <PageSkeleton stats={false} />;
   if (!book) return <LibraryShelf books={books} onOpen={selected => setParams({ book: selected.id })} />;
   if (reading) return <Reader key={book.id} book={book} subjects={subjects} />;
   return (

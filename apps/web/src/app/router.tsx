@@ -14,9 +14,8 @@ import { SearchPage } from '@/features/search/search-page';
 import { CreateTestPage } from '@/features/tests/create-test-page';
 import { PreviousTestsPage } from '@/features/tests/previous-tests-page';
 import { ResultsPage } from '@/features/tests/results-page';
-import { LabValues } from '@/features/tools/lab-values';
 import { AuthGate } from './auth-gate';
-import { BankShell } from './bank-shell';
+import { BankShell, NbmeOutlet } from './bank-shell';
 
 const workspace = () => import('@/features/launcher/workspace-pages');
 const admin = () => import('@/features/admin/admin-page'); // admin pages load only for admins
@@ -52,7 +51,14 @@ export const router = createBrowserRouter([
           },
           { path: 'planner', element: <PlannerPage />, handle: { title: 'Study Planner' } },
           { path: 'reset', element: <ResetPage />, handle: { title: 'Reset Options' } },
-          { path: 'lab-values', element: <LabValues className="h-[calc(100vh-8rem)] p-6" />, handle: { title: 'Lab Values' } },
+          {
+            path: 'nbme',
+            element: <NbmeOutlet />,
+            children: [
+              { index: true, element: <CreateTestPage />, handle: { title: 'NBME Exams' } },
+              { path: 'performance', element: <PerformancePage />, handle: { title: 'NBME Performance' } },
+            ],
+          },
         ],
       },
       { path: 'bank/:bankId/test/:testId', element: <PlayerPage /> },

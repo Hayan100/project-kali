@@ -167,55 +167,58 @@ export async function loadQuestions(bankId: string, ids: string[]): Promise<Ques
 
   for (let i = 0; i < missing.length; i += 60) {
     const part = missing.slice(i, i + 60);
+    // The key request and the (local) chunk reads run at the same time; then every question decrypts in parallel.
+    const chunksRead = Promise.all(
+      [...new Set(part.map(q => q.chunk))].map(
+        async c =>
+          [c, (await (await contentFile(bankId, `chunks/${m.chunks[c].file}`)).json()) as Record<string, string>] as const,
+      ),
+    );
+    chunksRead.catch(() => {}); // a failed key request below must not leave this rejection unhandled
     const res = await api('/keys', {
       method: 'POST',
       body: JSON.stringify({ bankId, questions: part.map(q => ({ id: q.id, version: q.version })) }),
     });
     const { keys, expiresAt } = (await res.json()) as { keys: Record<string, string>; expiresAt: number };
-    const byChunk = new Map(
-      await Promise.all(
-        [...new Set(part.map(q => q.chunk))].map(
-          async c =>
-            [c, (await (await contentFile(bankId, `chunks/${m.chunks[c].file}`)).json()) as Record<string, string>] as const,
-        ),
-      ),
+    const byChunk = new Map(await chunksRead);
+    await Promise.all(
+      part.map(async meta => {
+        const key = fromB64(keys[meta.id]);
+        const data = await decryptJson<Omit<Question, keyof QuestionMeta | 'status' | 'images'> & { images?: ReleasedImage[] }>(
+          key,
+          fromB64(byChunk.get(meta.chunk)?.[meta.id] ?? ''),
+        );
+        const assetKeys = new Map<string, Uint8Array<ArrayBuffer>>();
+        const { images: releasedImages, ...questionData } = data;
+        const images = await Promise.all(
+          (releasedImages ?? []).map(async ({ assetKey, ...img }) => {
+            img.credit = studentFigureCredit(img.credit);
+            const mediaKey = assetKey ? fromB64(assetKey) : key;
+            if (img.mediaType) {
+              if (assetKey) assetKeys.set(img.file, mediaKey);
+              return img;
+            }
+            return { ...img, file: URL.createObjectURL(await decryptAsset(bankId, img.file, mediaKey)) };
+          }),
+        );
+        if (generation !== unlockGeneration) {
+          for (const img of images) if (!img.mediaType) URL.revokeObjectURL(img.file);
+          assertSession();
+        }
+        const { chunk: _, ...rest } = meta;
+        const q: Question = { ...questionData, ...rest, status: 'ready', ...(images.length && { images }) };
+        const cacheId = `${bankId}/${meta.id}`;
+        forgetQuestion(cacheId);
+        unlocked.set(cacheId, {
+          q,
+          until: expiresAt,
+          key,
+          assetKeys,
+          mediaUrls: new Set(),
+        });
+        mediaAccess.set(q, { bankId, cacheId });
+      }),
     );
-    for (const meta of part) {
-      const key = fromB64(keys[meta.id]);
-      const data = await decryptJson<Omit<Question, keyof QuestionMeta | 'status' | 'images'> & { images?: ReleasedImage[] }>(
-        key,
-        fromB64(byChunk.get(meta.chunk)?.[meta.id] ?? ''),
-      );
-      const assetKeys = new Map<string, Uint8Array<ArrayBuffer>>();
-      const { images: releasedImages, ...questionData } = data;
-      const images = await Promise.all(
-        (releasedImages ?? []).map(async ({ assetKey, ...img }) => {
-          img.credit = studentFigureCredit(img.credit);
-          const mediaKey = assetKey ? fromB64(assetKey) : key;
-          if (img.mediaType) {
-            if (assetKey) assetKeys.set(img.file, mediaKey);
-            return img;
-          }
-          return { ...img, file: URL.createObjectURL(await decryptAsset(bankId, img.file, mediaKey)) };
-        }),
-      );
-      if (generation !== unlockGeneration) {
-        for (const img of images) if (!img.mediaType) URL.revokeObjectURL(img.file);
-        assertSession();
-      }
-      const { chunk: _, ...rest } = meta;
-      const q: Question = { ...questionData, ...rest, status: 'ready', ...(images.length && { images }) };
-      const cacheId = `${bankId}/${meta.id}`;
-      forgetQuestion(cacheId);
-      unlocked.set(cacheId, {
-        q,
-        until: expiresAt,
-        key,
-        assetKeys,
-        mediaUrls: new Set(),
-      });
-      mediaAccess.set(q, { bankId, cacheId });
-    }
   }
   assertSession();
   return wanted.flatMap(q => unlocked.get(`${bankId}/${q.id}`)?.q ?? []);

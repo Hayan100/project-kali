@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import { api, remote } from './api';
 import { changed, db, SYNCED, type TestRecord } from './db';
 
@@ -10,6 +11,23 @@ type Backup = { tests: TestRecord[]; deleted: string[] } & Partial<Record<(typeo
 const items = (bankId: string) => SYNCED.map(name => db.table<Item>(name).where('bankId').equals(bankId).toArray());
 const etags = new Map<string, string | undefined>(); // last known server version per bank
 const busy = new Map<string, Promise<void>>();
+// Banks whose server backup was read this session. Until then a new device must not offer to start over (e.g. a new
+// study plan), or the fresh copy would win the merge and replace the student's saved one.
+const pulled = new Set<string>();
+const pulledEvent = new EventTarget();
+const markPulled = (bankId: string) => {
+  pulled.add(bankId);
+  pulledEvent.dispatchEvent(new Event('change'));
+};
+export const useBackupReady = (bankId: string) =>
+  useSyncExternalStore(
+    l => {
+      pulledEvent.addEventListener('change', l);
+      return () => pulledEvent.removeEventListener('change', l);
+    },
+    () => !remote || pulled.has(bankId),
+  );
+const pending = new Set<string>(); // banks with local changes not yet sent
 
 /** Pure merge, exported for tests: what to write locally from a backup. */
 export function mergeBackup(local: TestRecord[], localDeleted: string[], backup: Backup) {
@@ -32,7 +50,11 @@ export const newer = <T extends { id: string; updatedAt: number }>(local: T[], i
 
 async function pull(bankId: string) {
   const res = await api(`/backup/${bankId}`);
-  if (res.status === 404) return etags.set(bankId, undefined);
+  if (res.status === 404) {
+    etags.set(bankId, undefined);
+    return markPulled(bankId);
+  }
+  if (!res.ok) throw new Error(`Backup read failed (${res.status})`);
   const backup = (await res.json()) as Backup;
   const [local, deleted, ...mine] = await Promise.all([
     db.tests.where('bankId').equals(bankId).toArray(),
@@ -48,6 +70,7 @@ async function pull(bankId: string) {
     for (const [i, name] of SYNCED.entries()) await db.table(name).bulkPut(newer(mine[i] as Item[], backup[name]));
   });
   etags.set(bankId, res.headers.get('ETag') ?? undefined);
+  markPulled(bankId);
 }
 
 async function push(bankId: string) {
@@ -76,10 +99,16 @@ export function syncBank(bankId: string) {
   const run = (async () => {
     for (let i = 0; i < 3; i++) {
       await pull(bankId);
-      if (await push(bankId)) return;
+      if (await push(bankId)) {
+        pending.delete(bankId);
+        return;
+      }
     }
   })()
-    .catch(e => console.warn('Backup sync failed; will retry on the next change.', e))
+    .catch(e => {
+      console.warn('Backup sync failed; will retry on the next change.', e);
+      markPulled(bankId); // offline: let the student work; their local copy still merges later
+    })
     .finally(() => busy.delete(bankId));
   busy.set(bankId, run);
   return run;
@@ -95,7 +124,9 @@ export function startSync(bankId: string) {
     syncBank(bankId);
   };
   const onChange = (e: Event) => {
-    if ((e as CustomEvent).detail === bankId) timer ??= setTimeout(flush, 5 * 60_000);
+    if ((e as CustomEvent).detail !== bankId) return;
+    pending.add(bankId);
+    timer ??= setTimeout(flush, 5 * 60_000);
   };
   const onHide = () => document.visibilityState === 'hidden' && timer && flush();
   changed.addEventListener('change', onChange);
@@ -107,3 +138,6 @@ export function startSync(bankId: string) {
     if (timer) flush();
   };
 }
+
+/** Sends every bank's unsaved changes now; used before sign-out so nothing made on this device is lost. */
+export const flushAll = () => Promise.all([...pending].map(syncBank));

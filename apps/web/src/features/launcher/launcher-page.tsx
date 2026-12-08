@@ -57,15 +57,31 @@ export function LauncherPage() {
   return (
     <WorkspaceFrame>
       <div className="space-y-10">
-        <section className="flex flex-wrap items-end justify-between gap-5 rounded-2xl bg-[#292737] p-6 text-white sm:p-8">
+        <section className="relative isolate flex flex-wrap items-end justify-between gap-5 overflow-hidden rounded-3xl bg-[#141519] p-6 text-white shadow-[0_24px_60px_-30px_rgba(20,21,25,0.6)] sm:p-9">
+          <div aria-hidden className="absolute -top-24 -left-16 -z-10 size-80 rounded-full bg-primary/30 blur-[90px]" />
+          <div aria-hidden className="absolute -right-24 -bottom-32 -z-10 size-80 rounded-full bg-[#7a5af5]/20 blur-[90px]" />
+          <div
+            aria-hidden
+            className="absolute inset-0 -z-10 bg-[radial-gradient(rgba(255,255,255,0.08)_1px,transparent_1px)] bg-[length:22px_22px] [mask-image:linear-gradient(to_right,black,transparent)]"
+          />
           <div className="min-w-0">
-            <p className="mb-1 text-sm font-medium text-[#f3b9c4]">
-              {name ? `Welcome, ${String(name).slice(0, 80)}` : 'Welcome to Aorta Med'}
+            <p className="mb-1.5 text-xs font-semibold tracking-[0.18em] text-[#ff8a93] uppercase">
+              {name ? `Welcome back, ${String(name).slice(0, 80)}` : 'Welcome to Aorta Med'}
             </p>
-            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">My QBanks</h1>
+            <h1 className="text-3xl font-bold tracking-tight sm:text-[40px]">My QBanks</h1>
+            <p className="mt-1.5 text-sm text-white/60">
+              {installed.length
+                ? `${installed.length} downloaded · pick up where you left off`
+                : 'Download a QBank to start studying'}
+            </p>
           </div>
           {remote && (
-            <Button variant="outline" className="text-[#292737]" onClick={() => void refresh()} disabled={refreshing}>
+            <Button
+              variant="outline"
+              className="border-white/15 bg-white/10 text-white backdrop-blur hover:bg-white/20 hover:text-white"
+              onClick={() => void refresh()}
+              disabled={refreshing}
+            >
               <RefreshCw className={refreshing ? 'animate-spin' : undefined} /> {refreshing ? 'Refreshing…' : 'Refresh QBanks'}
             </Button>
           )}

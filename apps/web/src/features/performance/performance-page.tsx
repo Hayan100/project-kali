@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Printer } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useBank } from '@/app/bank-shell';
+import { PageSkeleton } from '@/components/skeleton';
 import { COLORS, Donut, Dot, StatList } from '@/components/stats';
 import { useIndex } from '@/lib/content';
 import { db } from '@/lib/db';
@@ -46,7 +47,7 @@ const secs = (ms: number | null) => (ms === null ? '-' : Math.round(ms / 1000));
 
 export function PerformancePage() {
   const data = usePerformance();
-  if (!data) return null;
+  if (!data) return <PageSkeleton />;
   const { p, hist, peers } = data;
   const o = p.overall;
   const mine = rank(hist.all, o.score);

@@ -9,7 +9,7 @@ import {
   ChevronRight,
   ClipboardCheck,
   ClipboardList,
-  FlaskConical,
+  FileCheck2,
   History,
   House,
   LayoutDashboard,
@@ -23,13 +23,17 @@ import {
   Zap,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link, Navigate, NavLink, Outlet, useLocation, useMatches, useOutletContext, useParams } from 'react-router';
+import { Link, Navigate, NavLink, Outlet, useLocation, useMatches, useNavigate, useOutletContext, useParams } from 'react-router';
+import { BookIcon, HomeIcon, PlannerIcon, PlusIcon, PulseIcon } from '@/components/nav-icons';
+import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { useAccount } from '@/lib/account';
+import { remote } from '@/lib/api';
 import { banks } from '@/lib/content';
+import { useDownloads } from '@/lib/downloads';
 import { startSync } from '@/lib/sync';
 import { cn } from '@/lib/utils';
-import { MobileHeader, MobileNav, MobileNavButton, MobileNavLink, useCompactLayout } from './mobile-navigation';
+import { FloatingNav, MobileHeader, useCompactLayout } from './mobile-navigation';
 import { UserMenu } from './user-menu';
 
 type NavItem = {
@@ -61,13 +65,23 @@ const NAV: NavItem[] = [
       { label: 'Notes', icon: StickyNote, to: 'notes' },
     ],
   },
+  {
+    label: 'NBME Exams',
+    icon: FileCheck2,
+    children: [
+      { label: 'Exams', icon: FileCheck2, to: 'nbme' },
+      { label: 'Performance', icon: BarChart3, to: 'nbme/performance' },
+    ],
+  },
   { label: 'Flashcards', icon: Zap, to: 'flashcards', feature: 'flashcards' },
   { label: 'My Notebook', icon: NotebookText, to: 'notebook', feature: 'notebook' },
-  { label: 'Lab Values', icon: FlaskConical, to: 'lab-values', feature: 'labValues' },
   { label: 'Help & Feedback', icon: MessageSquare, to: '/feedback' },
 ];
 
-const itemClass = 'flex w-full items-center min-h-11 gap-3 px-5 py-2.5 text-[13px] text-[#b4b7bf] hover:text-white';
+// Sized like UWorld's sidebar (measured 2026-12-08): 16px labels on 48px rows.
+const itemClass = 'flex min-h-12 w-full items-center gap-3 px-5 py-2 text-left text-base text-[#a7b1c2] hover:text-white';
+/** The combined NBME bank (fixed forms). Other banks show it under "NBME Exams". */
+export const nbmeBank = () => banks.find(b => b.testMode === 'forms');
 
 /** Layout for everything inside one bank. Pages read the bank with useBank() and set their title with route `handle.title`. */
 export function BankShell() {
@@ -83,7 +97,9 @@ export function BankShell() {
   const locked = useAccount(s => s.access[bankId ?? '']?.state === 'locked');
   if (!bank || locked) return <Navigate to="/" replace />;
 
-  const visible = (items: NavItem[]) => items.filter(n => !n.feature || bank.features.includes(n.feature));
+  const nbme = bank.testMode !== 'forms' && nbmeBank();
+  const visible = (items: NavItem[]) =>
+    items.filter(n => (!n.feature || bank.features.includes(n.feature)) && (n.label !== 'NBME Exams' || nbme));
 
   const base = `/bank/${bank.id}`;
   const navigation = (
@@ -101,10 +117,10 @@ export function BankShell() {
   return (
     <div className="flex h-dvh min-w-0">
       {!compact && desktopSidebar && (
-        <aside id="bank-navigation" className="flex w-[225px] shrink-0 flex-col overflow-y-auto bg-[#1b1c20]">
+        <aside id="bank-navigation" className="flex w-[250px] shrink-0 flex-col overflow-y-auto bg-[#1b1c20]">
           <div className="flex flex-col items-center gap-1 bg-[#26272c] px-4 py-6 text-white">
-            <img src="/logo-dark.webp" alt="Aorta Med" width={1047} height={454} className="mb-2 w-full" />
-            <span className="text-xs font-semibold uppercase">{bank.name}</span>
+            <img src="/logo-dark.webp" alt="Aorta Med" width={1047} height={454} className="mb-1 w-40" />
+            <span className="text-center text-sm font-semibold tracking-wide text-white/90 uppercase">{bank.name}</span>
           </div>
           {navigation}
           <Link to="/" className={cn(itemClass, 'mt-auto border-t border-white/10 py-4')}>
@@ -115,11 +131,24 @@ export function BankShell() {
 
       <div className="flex min-w-0 flex-1 flex-col bg-[#f3f3f4]">
         {compact ? (
-          <MobileHeader title={title}>
+          <MobileHeader
+            title={title}
+            start={
+              <button
+                type="button"
+                aria-label="Open bank menu"
+                aria-expanded={mobileSidebar}
+                onClick={() => setMobileMenuAt(pathname)}
+                className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-white shadow-sm active:scale-95"
+              >
+                <Menu className="size-5" />
+              </button>
+            }
+          >
             <UserMenu compact />
           </MobileHeader>
         ) : (
-          <header className="flex min-h-[60px] shrink-0 items-center gap-4 bg-white px-4">
+          <header className="flex min-h-16 shrink-0 items-center gap-4 bg-white px-4">
             <button
               type="button"
               aria-label="Toggle bank navigation"
@@ -130,25 +159,28 @@ export function BankShell() {
             >
               <Menu className="size-4" />
             </button>
-            <h1 className="min-w-0 text-lg font-light text-[#3c4a57] sm:text-[28px]">{title}</h1>
+            <h1 className="min-w-0 truncate text-[30px] font-light text-[#65656a]">{title}</h1>
             <Link to="/" className="ml-auto flex items-center gap-1 text-sm text-[#8d99a6] hover:text-[#3c4a57]">
               <House className="size-4 shrink-0" /> <span className="sr-only sm:not-sr-only">Home</span>
             </Link>
             <UserMenu />
           </header>
         )}
-        <main className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip', compact ? 'p-3' : 'p-6 lg:px-12')}>
+        <main className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip', compact ? 'p-3 pb-32' : 'p-6 lg:px-12')}>
           <Outlet context={bank} />
         </main>
         {compact && (
           <>
-            <MobileNav label="Bank shortcuts">
-              <MobileNavLink label="QBanks" icon={House} to="/" />
-              <MobileNavLink label="Dashboard" icon={LayoutDashboard} to={base} />
-              <MobileNavLink label="Tests" icon={ClipboardList} to={`${base}/create`} />
-              <MobileNavLink label="Library" icon={Library} to={`${base}/library`} />
-              <MobileNavButton label="Menu" icon={Menu} expanded={mobileSidebar} onClick={() => setMobileMenuAt(pathname)} />
-            </MobileNav>
+            <FloatingNav
+              label="Bank shortcuts"
+              items={[
+                { label: 'Dashboard', to: base, icon: HomeIcon, end: true },
+                { label: 'Planner', to: `${base}/planner`, icon: PlannerIcon },
+                { label: 'Create Test', to: `${base}/create`, icon: PlusIcon, main: true },
+                { label: 'Library', to: `${base}/library`, icon: BookIcon },
+                { label: 'Performance', to: `${base}/performance`, icon: PulseIcon },
+              ]}
+            />
             <Sheet open={mobileSidebar} onOpenChange={open => setMobileMenuAt(open ? pathname : undefined)}>
               <SheetContent
                 side="bottom"
@@ -157,6 +189,9 @@ export function BankShell() {
                 <SheetTitle className="px-3 text-white">Bank menu</SheetTitle>
                 <SheetDescription className="px-3 text-[#b4b7bf]">{bank.name}</SheetDescription>
                 {navigation}
+                <Link to="/" className={cn(itemClass, 'border-t border-white/10')}>
+                  <ArrowLeftRight className="size-4" /> Switch QBank
+                </Link>
               </SheetContent>
             </Sheet>
           </>
@@ -182,9 +217,11 @@ function Item({ item, depth = 0 }: { item: NavItem & { to: string }; depth?: num
 
 function Group({ item, items, depth = 0 }: { item: NavItem; items: NavItem[]; depth?: number }) {
   const { pathname } = useLocation();
-  // Opens itself when one of its pages is showing.
+  const navigate = useNavigate();
+  // Opens itself when one of its pages is showing. Opening it also shows its first page, as UWorld does.
   const leaves = items.flatMap(c => c.children ?? [c]);
   const active = leaves.some(c => c.to && pathname.endsWith(`/${c.to}`));
+  const first = leaves.find(c => c.to)?.to;
   const [expanded, setExpanded] = useState<{ at: string; open: boolean }>();
   const open = expanded?.at === pathname ? expanded.open : active;
   const Icon = item.icon;
@@ -193,7 +230,10 @@ function Group({ item, items, depth = 0 }: { item: NavItem; items: NavItem[]; de
       <button
         type="button"
         aria-expanded={open}
-        onClick={() => setExpanded({ at: pathname, open: !open })}
+        onClick={() => {
+          if (!open && !active && first) navigate(first);
+          setExpanded({ at: pathname, open: !open });
+        }}
         className={cn(itemClass, depth && 'pl-10', open && 'text-white')}
       >
         <Icon className="size-4" /> {item.label}
@@ -212,3 +252,33 @@ function Group({ item, items, depth = 0 }: { item: NavItem; items: NavItem[]; de
 }
 
 export const useBank = () => useOutletContext<Bank>();
+
+/** "NBME Exams" inside another bank: the NBME bank's pages, with that bank as their context. */
+export function NbmeOutlet() {
+  const nbme = nbmeBank();
+  const { state } = useDownloads();
+  const locked = useAccount(s => s.access[nbme?.id ?? '']?.state === 'locked');
+  const ready = !!nbme && !locked && (!remote || state[nbme.id] !== undefined);
+  useEffect(() => (ready && nbme ? startSync(nbme.id) : undefined), [ready, nbme]);
+  if (!nbme) return <Navigate to=".." replace />;
+  if (!ready)
+    return (
+      <div className="mx-auto mt-10 max-w-md rounded-2xl border border-[#e7eaec] bg-white p-8 text-center text-[#3c4a57]">
+        <span className="mx-auto grid size-16 place-items-center rounded-2xl bg-accent text-primary">
+          <FileCheck2 className="size-8" />
+        </span>
+        <h2 className="mt-4 text-xl font-semibold">{locked ? 'NBME exams are locked' : 'Download the NBME exams first'}</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {locked
+            ? 'Your account does not have access to the NBME exams yet.'
+            : `${nbme.name} is a separate download. Get it from My QBanks, then your exams and their performance show up here.`}
+        </p>
+        {!locked && (
+          <Button asChild className="mt-5">
+            <Link to="/">Go to My QBanks</Link>
+          </Button>
+        )}
+      </div>
+    );
+  return <Outlet context={nbme} />;
+}

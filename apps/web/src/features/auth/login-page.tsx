@@ -22,30 +22,88 @@ const TEXT: Record<Mode, { title: string; sub: string; cta: string }> = {
   reset: { title: 'Reset your password', sub: 'Remembered it?', cta: 'Send reset link' },
 };
 
+const POINTS = [
+  ['Exam-style tests', 'Tutor or timed blocks with full explanations.'],
+  ['Know your weak spots', 'Performance by subject, system and topic.'],
+  ['A plan that adapts', 'Daily targets and NBME exams scheduled for you.'],
+];
+
 function Shell({ title, sub, children }: { title: string; sub?: ReactNode; children: ReactNode }) {
   return (
-    <main className="relative grid min-h-screen place-items-center overflow-hidden bg-[radial-gradient(ellipse_at_top_left,#fde8ea,transparent_55%),radial-gradient(#dbe2ea_1px,transparent_1px)] bg-white bg-[length:auto,22px_22px] px-4 py-10">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -top-40 -right-40 size-[28rem] rounded-full border-[56px] border-primary/5"
-      />
-      <div className="relative w-full max-w-md">
-        <img src="/logo.webp" alt="Aorta Med" width={1047} height={454} className="mx-auto mb-6 h-16 w-auto" />
-        <div className="rounded-2xl border bg-card p-8 shadow-xl shadow-black/5 sm:p-10">
-          <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
-          {sub && <p className="mt-2 text-sm text-muted-foreground">{sub}</p>}
-          <div className="mt-7 space-y-5">{children}</div>
+    <main className="grid min-h-dvh grid-cols-1 bg-white lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+      {/* Brand panel: wide screens only. */}
+      <section className="relative hidden overflow-hidden bg-[#141519] p-12 text-white lg:flex lg:flex-col">
+        <div aria-hidden className="absolute -top-32 -left-24 size-[34rem] rounded-full bg-primary/25 blur-[120px]" />
+        <div aria-hidden className="absolute -right-40 -bottom-40 size-[30rem] rounded-full bg-[#7a5af5]/15 blur-[120px]" />
+        <div
+          aria-hidden
+          className="absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.07)_1px,transparent_1px)] bg-[length:24px_24px] [mask-image:linear-gradient(to_bottom,black,transparent)]"
+        />
+        <img src="/logo-dark.webp" alt="Aorta Med" width={1047} height={454} className="relative h-14 w-auto self-start" />
+        <div className="relative my-auto max-w-md">
+          <p className="text-sm font-semibold tracking-[0.2em] text-[#ff8a93] uppercase">Free USMLE preparation</p>
+          <h2 className="mt-4 text-4xl leading-tight font-bold tracking-tight">
+            Study with focus.
+            <br />
+            Walk in ready.
+          </h2>
+          <ul className="mt-10 space-y-6">
+            {POINTS.map(([head, text]) => (
+              <li key={head} className="flex gap-4">
+                <span className="mt-1 grid size-8 shrink-0 place-items-center rounded-full bg-white/10 ring-1 ring-white/15">
+                  <span className="size-2 rounded-full bg-[#ff5a63]" />
+                </span>
+                <span>
+                  <span className="block font-semibold">{head}</span>
+                  <span className="text-sm text-white/60">{text}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
-        <p className="mt-6 text-center text-xs text-muted-foreground">
-          Free question banks for Step 1, Step 2 CK and Step 3 ·{' '}
-          <a href="/privacy.html" className="hover:underline">
-            Privacy
-          </a>
-        </p>
-      </div>
+        <p className="relative text-xs text-white/40">Step 1 · Step 2 CK · Step 3</p>
+      </section>
+
+      <section className="relative grid min-w-0 place-items-center overflow-hidden bg-[radial-gradient(ellipse_at_top,#fdeef0,transparent_60%)] px-4 py-10 lg:bg-none">
+        <div className="relative w-full max-w-md">
+          <img src="/logo.webp" alt="Aorta Med" width={1047} height={454} className="mx-auto mb-8 h-16 w-auto lg:hidden" />
+          <div className="rounded-3xl border border-black/5 bg-white p-7 shadow-[0_24px_60px_-24px_rgba(20,21,25,0.25)] sm:p-10 lg:border-0 lg:shadow-none">
+            <h1 className="text-3xl font-bold tracking-tight text-[#141519]">{title}</h1>
+            {sub && <p className="mt-2 text-sm text-muted-foreground">{sub}</p>}
+            <div className="mt-8 space-y-5">{children}</div>
+          </div>
+          <p className="mt-6 text-center text-xs text-muted-foreground">
+            Your progress syncs across your devices ·{' '}
+            <a href="/privacy.html" className="hover:underline">
+              Privacy
+            </a>
+          </p>
+        </div>
+      </section>
     </main>
   );
 }
+
+const GoogleMark = () => (
+  <svg viewBox="0 0 48 48" className="size-5" aria-hidden>
+    <path
+      fill="#FFC107"
+      d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"
+    />
+    <path
+      fill="#FF3D00"
+      d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"
+    />
+    <path
+      fill="#4CAF50"
+      d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"
+    />
+    <path
+      fill="#1976D2"
+      d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"
+    />
+  </svg>
+);
 
 function Field({
   label,
@@ -61,7 +119,7 @@ function Field({
         {label}
         {aside}
       </span>
-      <span className="flex h-12 items-center gap-2.5 rounded-lg border bg-background/40 px-3.5 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
+      <span className="flex h-12 items-center gap-2.5 rounded-xl border bg-[#f8f9fb] px-3.5 transition-colors focus-within:bg-white focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
         <Icon className="size-4 shrink-0 text-muted-foreground" />
         <input
           {...input}
@@ -91,7 +149,11 @@ const Alert = ({ text }: { text: string }) =>
   ) : null;
 
 const Submit = ({ busy, children }: { busy: boolean; children: ReactNode }) => (
-  <Button type="submit" className="h-12 w-full rounded-lg text-base font-semibold" disabled={busy}>
+  <Button
+    type="submit"
+    className="h-12 w-full rounded-xl bg-gradient-to-b from-[#ef525a] to-[#d8343d] text-base font-semibold shadow-lg shadow-primary/25 hover:brightness-105"
+    disabled={busy}
+  >
     {children}
   </Button>
 );
@@ -99,18 +161,24 @@ const Submit = ({ busy, children }: { busy: boolean; children: ReactNode }) => (
 function GoogleButton() {
   const ref = useRef<HTMLDivElement>(null);
   const [error, setError] = useState('');
+  const [fallback, setFallback] = useState(false);
   useEffect(() => {
-    if (ref.current) renderGoogleButton(ref.current, setError).catch(e => setError(String(e.message ?? e)));
+    const el = ref.current;
+    if (!el) return;
+    renderGoogleButton(el, setError).catch(() => setFallback(true));
+    // Google draws nothing for an origin it doesn't know (e.g. the pages.dev address): use the redirect button then.
+    const check = setTimeout(() => !el.querySelector('iframe') && setFallback(true), 3000);
+    return () => clearTimeout(check);
   }, []);
-  if (!googleClientId || desktop)
+  if (!googleClientId || desktop || fallback)
     return (
       <>
         <Button
-          className="h-12 w-full rounded-lg text-base"
+          className="h-12 w-full gap-3 rounded-xl text-base font-semibold"
           variant="outline"
           onClick={() => signInWithGoogle().catch(e => setError(String(e.message ?? e)))}
         >
-          Continue with Google
+          <GoogleMark /> Continue with Google
         </Button>
         <Alert text={error} />
       </>

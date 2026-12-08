@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useAccount } from '@/lib/account';
 import { signOut, supabase, useSession } from '@/lib/supabase';
+import { flushAll } from '@/lib/sync';
 
 export function UserMenu({ compact = false }: { compact?: boolean }) {
   const { email } = useSession();
@@ -48,7 +49,7 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
             </Link>
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem onSelect={signOut} disabled={!supabase}>
+        <DropdownMenuItem onSelect={() => flushAll().finally(signOut)} disabled={!supabase}>
           <LogOut /> Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>

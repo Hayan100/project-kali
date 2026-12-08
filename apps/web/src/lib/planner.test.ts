@@ -35,3 +35,20 @@ describe('catch-up days', () => {
     expect([...t.values()].reduce((a, b) => a + b, 0)).toBe(50);
   });
 });
+
+describe('NBME exam days', () => {
+  it('starts about a third in, ends a few days before the exam, in order, and skips days off', async () => {
+    const { examDates, targets } = await import('./planner');
+    const plan = { start: '2027-01-01', end: '2027-02-27', hours: [4, 4, 4, 4, 4, 4, 4], off: ['2027-02-24'] };
+    const dates = examDates(plan, 4);
+    expect(dates).toHaveLength(4);
+    expect([...dates].sort()).toEqual(dates);
+    expect(dates[0] && dates[0] > '2027-01-15').toBe(true);
+    expect(dates.at(-1) && dates.at(-1)! < '2027-02-27').toBe(true);
+    expect(dates).not.toContain('2027-02-24');
+    // No new questions are planned on an exam day.
+    const tasks = dates.map((date, i) => ({ id: `${i}`, date, type: 'exam' as const, title: 'Form' }));
+    expect(targets({ ...plan, tasks }, 1000, plan.start).get(dates[0] as string)).toBe(0);
+    expect(examDates({ ...plan, end: '2027-01-02' }, 5)).toHaveLength(2);
+  });
+});

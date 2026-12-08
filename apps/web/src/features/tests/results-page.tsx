@@ -3,6 +3,7 @@ import { ArrowLeft, Bookmark, Check, ChevronRight, ChevronUp, CircleMinus, X } f
 import { type ReactNode, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useBank } from '@/app/bank-shell';
+import { PageSkeleton } from '@/components/skeleton';
 import { COLORS, Donut, StatList } from '@/components/stats';
 import { BarControls, type Bars, Breakdown, DEFAULT_BARS } from '@/features/performance/breakdown';
 import { changes, type Row } from '@/features/performance/performance';
@@ -33,7 +34,7 @@ export function ResultsPage() {
   const tests = useLiveQuery(() => db.tests.where('bankId').equals(bank.id).toArray(), [bank.id]);
   const test = tests?.find(t => t.id === testId);
 
-  if (!questions || !tests) return null;
+  if (!questions || !tests) return <PageSkeleton stats={false} />;
   if (!test) return <Navigate to={`/bank/${bank.id}/tests`} replace />;
   if (test.status !== 'completed') return <Navigate to={`/bank/${bank.id}/test/${test.id}`} replace />;
 
