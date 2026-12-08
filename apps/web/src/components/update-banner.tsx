@@ -10,6 +10,8 @@ import { flushAll } from '@/lib/sync';
 
 const SITE = SITE_URL;
 const android = /Android/i.test(navigator.userAgent);
+// The .deb and .rpm installs can't update themselves, so Linux gets a link to the downloads instead.
+const linux = !android && /Linux/i.test(navigator.userAgent);
 const newer = (a: string, b: string) => {
   const [x, y] = [a, b].map(v => v.split('.').map(Number));
   for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0);
@@ -25,6 +27,12 @@ async function findUpdate(): Promise<Found | undefined> {
     const release = res.ok ? await res.json() : undefined;
     if (!release?.version || !newer(release.version, await getVersion())) return;
     return { version: release.version, install: () => openUrl(`${SITE}/downloads/${release.file}`) };
+  }
+  if (linux) {
+    const res = await fetch(`${SITE}/downloads/latest.json`, { cache: 'no-store' });
+    const release = res.ok ? await res.json() : undefined;
+    if (!release?.version || !newer(release.version, await getVersion())) return;
+    return { version: release.version, install: () => openUrl(`${SITE}/#downloads`) };
   }
   const update: Update | null = await check();
   if (!update) return;
@@ -79,7 +87,7 @@ export function UpdateBanner() {
               disabled={busy}
               className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
             >
-              {busy ? 'Updating…' : android ? 'Download update' : 'Update now'}
+              {busy ? 'Updating…' : android || linux ? 'Download update' : 'Update now'}
             </button>
             <button
               type="button"

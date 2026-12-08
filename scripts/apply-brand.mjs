@@ -27,6 +27,8 @@ const site = WEB_ENV.match(/^VITE_SITE_URL=(.+)$/m)?.[1].trim();
 if (site) {
   const capFile = 'apps/desktop/src-tauri/capabilities/default.json';
   const cap = JSON.parse(readFileSync(capFile, 'utf8'));
-  cap.permissions.find(p => p.identifier === 'opener:allow-open-url').allow.push({ url: `${site}/downloads/*` });
+  cap.permissions
+    .find(p => p.identifier === 'opener:allow-open-url')
+    .allow.push({ url: `${site}/downloads/*` }, { url: `${site}/#downloads` });
   writeFileSync(capFile, JSON.stringify(cap, null, 2));
 }
