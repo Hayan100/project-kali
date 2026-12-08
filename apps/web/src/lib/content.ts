@@ -16,11 +16,13 @@ export const setBanks = (list: Bank[]) => banks.splice(0, banks.length, ...list)
 /** What Create Test, the dashboard and results need. Not secret: no stem, choices or answer. */
 export type QuestionMeta = Pick<Question, 'id' | 'version' | 'subject' | 'subjects' | 'system' | 'topic' | 'form_position'>;
 type FileRef = { file: string; size: number };
+export type PracticePack = FileRef & { members: string[] };
 export type Manifest = {
   release: number;
   size: number;
   chunks: FileRef[];
   images: FileRef[];
+  practicePacks?: PracticePack[];
   questions: (QuestionMeta & { chunk: number })[];
 };
 

@@ -10,7 +10,7 @@ import { useAccount } from '@/lib/account';
 import { remote } from '@/lib/api';
 import { banks, type Manifest, manifest } from '@/lib/content';
 import { db } from '@/lib/db';
-import { downloadBank, removeDownload, useDownloads } from '@/lib/downloads';
+import { bankMediaSize, downloadBank, pauseBankDownload, removeDownload, splitsMedia, useDownloads } from '@/lib/downloads';
 import { useSession } from '@/lib/supabase';
 import { WorkspaceFrame } from './workspace-frame';
 
@@ -135,7 +135,7 @@ const mb = (bytes: number) => `${mbFormat.format(bytes / 1_000_000)} MB`;
 
 function BankCard({ bank, revision }: { bank: Bank; revision: number }) {
   const access = useAccount(s => s.access[bank.id]);
-  const { state: downloads, partials, progress } = useDownloads();
+  const { state: downloads, partials, media, mediaPartials, progress } = useDownloads();
   const [m, setM] = useState<Manifest>();
   const [error, setError] = useState<string>();
   const locked = remote && access?.state === 'locked';
@@ -171,6 +171,10 @@ function BankCard({ bank, revision }: { bank: Bank; revision: number }) {
   const last = Math.max(0, ...(tests ?? []).map(t => t.updatedAt ?? t.createdAt));
   const downloaded = downloads[bank.id];
   const transfer = progress.get(bank.id);
+  const split = m && splitsMedia(bank.id, m);
+  const mediaBytes = split && m ? bankMediaSize(m) : 0;
+  const mediaRelease = media[bank.id] ?? downloaded;
+  const practiceLabel = split ? 'Download questions and figures' : 'Download';
   const percent = transfer?.total ? Math.min(100, Math.floor((transfer.bytes / transfer.total) * 100)) : 0;
   const downloadText = transfer?.total ? `${mb(transfer.bytes)} of ${mb(transfer.total)}` : 'Preparing download…';
   const ready = !remote || downloaded !== undefined;
@@ -201,7 +205,7 @@ function BankCard({ bank, revision }: { bank: Bank; revision: number }) {
         role="progressbar"
         aria-valuenow={transfer.total ? percent : undefined}
         aria-valuetext={transfer.retrying ? `Retrying · ${downloadText}` : downloadText}
-        aria-label={`Downloading ${bank.name}`}
+        aria-label={`Downloading ${bank.name}${transfer.kind === 'media' ? ' audio and video' : ''}`}
       >
         <div className="h-2 overflow-hidden rounded bg-muted">
           <div className="h-full bg-primary transition-all" style={{ width: `${percent}%` }} />
@@ -216,7 +220,7 @@ function BankCard({ bank, revision }: { bank: Bank; revision: number }) {
   else if (!ready)
     action = m ? (
       <Button onClick={() => run(() => downloadBank(bank.id))}>
-        {partials[bank.id] === m.release ? 'Resume download' : `Download (${mb(m.size)})`}
+        {partials[bank.id] === m.release ? 'Resume download' : `${practiceLabel} (${mb(m.size - mediaBytes)})`}
       </Button>
     ) : (
       <Button disabled>{error ? 'Download unavailable' : 'Checking download…'}</Button>
@@ -255,6 +259,29 @@ function BankCard({ bank, revision }: { bank: Bank; revision: number }) {
             </Button>
           )}
           {action}
+          {!locked && transfer && (
+            <Button variant="outline" onClick={() => pauseBankDownload(bank.id)}>
+              Pause download
+            </Button>
+          )}
+          {!locked && split && m && ready && downloaded === m.release && transfer?.kind === 'media' && (
+            <Button asChild>
+              <Link to={`/bank/${bank.id}`}>Launch</Link>
+            </Button>
+          )}
+          {!locked &&
+            split &&
+            m &&
+            ready &&
+            downloaded === m.release &&
+            !transfer &&
+            (mediaRelease === m.release ? (
+              <span className="text-sm text-muted-foreground">Audio and video downloaded</span>
+            ) : (
+              <Button variant="outline" onClick={() => run(() => downloadBank(bank.id, 'media'))}>
+                {mediaPartials[bank.id] === m.release ? 'Resume audio and video' : `Download audio and video (${mb(mediaBytes)})`}
+              </Button>
+            ))}
           {remote && downloaded !== undefined && !transfer && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

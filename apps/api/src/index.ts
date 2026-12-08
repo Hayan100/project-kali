@@ -551,7 +551,8 @@ app.get('/library/books/:id/:version/:file', async c => {
 app.get('/content/:bankId/:path{.+}', async c => {
   const bankId = BankId.parse(c.req.param('bankId'));
   const path = c.req.param('path');
-  if (path !== 'manifest.json' && !/^(chunks|images)\/[0-9a-f]{32}\.\w+$/.test(path)) return c.body(null, 404);
+  if (path !== 'manifest.json' && !/^(?:(?:chunks|images)\/[0-9a-f]{32}\.\w+|packs\/[0-9a-f]{32}\.bin)$/.test(path))
+    return c.body(null, 404);
   const cacheKey = new Request(new URL(c.req.url).toString());
   const hit = await caches.default.match(cacheKey);
   if (hit) return new Response(hit.body, hit);
