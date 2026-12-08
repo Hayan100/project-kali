@@ -3,14 +3,16 @@ import { type ReactNode, useSyncExternalStore } from 'react';
 import { Link, NavLink } from 'react-router';
 import { APP_NAME } from '@/lib/brand';
 
-const narrow = window.matchMedia('(max-width: 767px)');
+// Phones only: the installed desktop app never switches, and a browser only when it is phone-narrow.
+const narrow = window.matchMedia('(max-width: 639px)');
 const phone = /Android|iPhone|iPod/i.test(navigator.userAgent);
+const desktopApp = '__TAURI_INTERNALS__' in window && !phone;
 const subscribe = (notify: () => void) => {
   narrow.addEventListener('change', notify);
   return () => narrow.removeEventListener('change', notify);
 };
 
-export const useCompactLayout = () => useSyncExternalStore(subscribe, () => phone || narrow.matches);
+export const useCompactLayout = () => useSyncExternalStore(subscribe, () => phone || (!desktopApp && narrow.matches));
 
 /** The phone top bar, as in UWorld's app: a coloured bar with the menu button, the page title and a few icons. */
 export function MobileHeader({ title, children, start }: { title?: string; children?: ReactNode; start?: ReactNode }) {
