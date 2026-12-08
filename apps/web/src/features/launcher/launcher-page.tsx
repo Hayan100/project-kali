@@ -219,7 +219,7 @@ function BankCard({ bank, revision }: { bank: Bank; revision: number }) {
     );
   else if (!ready)
     action = m ? (
-      <Button onClick={() => run(() => downloadBank(bank.id))}>
+      <Button className="h-auto min-h-9 max-w-full whitespace-normal" onClick={() => run(() => downloadBank(bank.id))}>
         {partials[bank.id] === m.release ? 'Resume download' : `${practiceLabel} (${mb(m.size - mediaBytes)})`}
       </Button>
     ) : (
@@ -227,7 +227,7 @@ function BankCard({ bank, revision }: { bank: Bank; revision: number }) {
     );
 
   return (
-    <Card className="rounded-xl border-[#e9e0e5] bg-white py-5 shadow-none">
+    <Card className="min-w-0 rounded-xl border-[#e9e0e5] bg-white py-5 shadow-none">
       <CardContent className="flex flex-wrap items-start gap-4 px-5">
         <div className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#f6e6ec] text-[#9b2541]">
           {bankLogos[bank.id] ? (
@@ -252,7 +252,7 @@ function BankCard({ bank, revision }: { bank: Bank; revision: number }) {
           )}
           {error && <div className="mt-1 text-xs text-destructive">{error}</div>}
         </div>
-        <div className="flex w-full flex-wrap items-center gap-2 pl-16 sm:w-auto sm:max-w-full sm:pl-0">
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:max-w-full">
           {ready && m && downloaded !== undefined && m.release > downloaded && !transfer && !locked && (
             <Button variant="outline" onClick={() => run(() => downloadBank(bank.id))}>
               {partials[bank.id] === m.release ? 'Resume update' : 'Update'}
@@ -278,7 +278,11 @@ function BankCard({ bank, revision }: { bank: Bank; revision: number }) {
             (mediaRelease === m.release ? (
               <span className="text-sm text-muted-foreground">Audio and video downloaded</span>
             ) : (
-              <Button variant="outline" onClick={() => run(() => downloadBank(bank.id, 'media'))}>
+              <Button
+                variant="outline"
+                className="h-auto min-h-9 max-w-full whitespace-normal"
+                onClick={() => run(() => downloadBank(bank.id, 'media'))}
+              >
                 {mediaPartials[bank.id] === m.release ? 'Resume audio and video' : `Download audio and video (${mb(mediaBytes)})`}
               </Button>
             ))}
