@@ -1,15 +1,20 @@
 import { MonitorSmartphone } from 'lucide-react';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { Outlet } from 'react-router';
+import { AnnouncementBanner } from '@/components/announcement-banner';
 import { Button } from '@/components/ui/button';
+import { UpdateBanner } from '@/components/update-banner';
+import { profileOf } from '@/features/setup/profile';
+import { SetupPage } from '@/features/setup/setup-page';
 import { startCheckins, useAccount } from '@/lib/account';
-import { signOut } from '@/lib/supabase';
+import { signOut, supabase, useSession } from '@/lib/supabase';
 
 const SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined;
 
 /** Behind sign-in, when there is a server: one active sign-in and the bot check. */
 export function AccountGate() {
   const { status, message, needsHuman, checkin } = useAccount();
+  const { session } = useSession();
   useEffect(startCheckins, []);
 
   if (status === 'loading') return null;
@@ -33,8 +38,14 @@ export function AccountGate() {
         <Button onClick={() => void signOut()}>Return to sign-in</Button>
       </Screen>
     );
+  // First sign-in: "Let's set up your account" before anything else.
+  if (supabase && session && !profileOf(session)) return <SetupPage />;
   return (
     <>
+      <UpdateBanner />
+      <div className="fixed inset-x-0 top-0 z-50">
+        <AnnouncementBanner />
+      </div>
       {needsHuman && SITE_KEY && <Turnstile siteKey={SITE_KEY} onToken={t => checkin({ turnstile: t })} />}
       <Outlet />
     </>

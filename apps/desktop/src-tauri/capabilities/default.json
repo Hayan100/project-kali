@@ -9,7 +9,8 @@
       "identifier": "opener:allow-open-url",
       "allow": [
         { "url": "https://uxuhpcacdkjvlwqpwprh.supabase.co/auth/v1/authorize[?]*" },
-        { "url": "https://usmle-prep-api.mhayankhan100.workers.dev/support/donate" }
+        { "url": "https://usmle-prep-api.mhayankhan100.workers.dev/support/donate" },
+        { "url": "https://usmle-prep-9r8.pages.dev/downloads/*" }
       ]
     },
     "deep-link:default",

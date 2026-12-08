@@ -1,12 +1,13 @@
-import { BookOpen, Menu, UserRound } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { HeartHandshake, MessageSquareText, UserRound } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router';
-import { MobileHeader, MobileNav, MobileNavButton, MobileNavLink, useCompactLayout } from '@/app/mobile-navigation';
+import { FloatingNav, MobileHeader, useCompactLayout } from '@/app/mobile-navigation';
 import { UserMenu } from '@/app/user-menu';
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
+import { BookIcon, PlusIcon } from '@/components/nav-icons';
 
 const links = [
   ['/', 'My QBanks'],
+  ['/get', 'QBank Library'],
   ['/profile', 'Profile'],
   ['/support-education', 'Support education'],
   ['/feedback', 'Feedback'],
@@ -14,40 +15,28 @@ const links = [
 
 export function WorkspaceFrame({ children }: { children: ReactNode }) {
   const compact = useCompactLayout();
-  const [menu, setMenu] = useState(false);
   if (compact) {
     return (
-      <div className="flex h-dvh min-w-0 flex-col bg-[#f8f6f7] text-[#242437]">
+      <div className="flex h-dvh min-w-0 flex-col bg-[#f6f7f9] text-[#242437]">
         <MobileHeader>
           <UserMenu compact />
         </MobileHeader>
-        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip px-4 py-5">{children}</main>
-        <MobileNav label="Workspace">
-          <MobileNavLink label="My QBanks" icon={BookOpen} to="/" />
-          <MobileNavLink label="Profile" icon={UserRound} to="/profile" />
-          <MobileNavButton label="Menu" icon={Menu} expanded={menu} onClick={() => setMenu(true)} />
-        </MobileNav>
-        <Sheet open={menu} onOpenChange={setMenu}>
-          <SheetContent side="bottom" className="mobile-app-sheet max-h-[84dvh] gap-2 overflow-y-auto rounded-t-2xl p-4">
-            <SheetTitle>Workspace menu</SheetTitle>
-            <SheetDescription className="sr-only">More Aorta Med pages</SheetDescription>
-            {links.map(([to, label]) => (
-              <Link
-                key={to}
-                to={to}
-                onClick={() => setMenu(false)}
-                className="flex min-h-11 items-center rounded-md px-2 hover:bg-muted"
-              >
-                {label}
-              </Link>
-            ))}
-          </SheetContent>
-        </Sheet>
+        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip px-4 pt-5 pb-32">{children}</main>
+        <FloatingNav
+          label="Workspace"
+          items={[
+            { label: 'My QBanks', to: '/', icon: BookIcon, end: true },
+            { label: 'Profile', to: '/profile', icon: UserRound },
+            { label: 'Library', to: '/get', icon: PlusIcon, main: true },
+            { label: 'Support', to: '/support-education', icon: HeartHandshake },
+            { label: 'Feedback', to: '/feedback', icon: MessageSquareText },
+          ]}
+        />
       </div>
     );
   }
   return (
-    <div className="min-h-dvh bg-[#f8f6f7] text-[#242437]">
+    <div className="min-h-dvh bg-[#f6f7f9] text-[#242437]">
       <header className="border-b border-[#e9e0e5] bg-white">
         <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center justify-between gap-x-4 px-4 py-2.5 sm:px-8">
           <Link to="/" aria-label="Aorta Med home">

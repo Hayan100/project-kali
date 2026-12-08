@@ -26,6 +26,21 @@ export type StudentFeedback = {
   at: number;
   status: 'open' | 'done';
 };
+/** One group of identical crashes (same message and first stack line), counted instead of stored again. */
+export type Crash = {
+  key: string;
+  message: string;
+  stack: string;
+  where: string;
+  version: string;
+  platform: string;
+  count: number;
+  users: string[]; // up to 20 emails, to contact or check affected students
+  first: number;
+  last: number;
+  status: 'open' | 'fixed';
+};
+export type Announcement = { text: string; tone: 'info' | 'warning'; at: number };
 export type LogEntry = { at: number; who: string; action: string; target: string; detail?: string };
 
 const stamp = () => `${Date.now().toString(36).padStart(9, '0')}-${crypto.randomUUID().slice(0, 6)}`;
@@ -164,6 +179,47 @@ export class Content extends DurableObject {
     if (!r) return;
     await this.ctx.storage.put(key, { ...r, status });
     await this.log(who, `report ${status}`, `${r.bankId}/${r.qid}`);
+  }
+
+  async crash(c: Pick<Crash, 'message' | 'stack' | 'where' | 'version' | 'platform'>, email: string | undefined) {
+    const id = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${c.message}\n${c.stack.split('\n')[1] ?? ''}`));
+    const key = `crash:${[...new Uint8Array(id).slice(0, 10)].map(b => b.toString(16).padStart(2, '0')).join('')}`;
+    const now = Date.now();
+    const old = await this.ctx.storage.get<Crash>(key);
+    if (!old && (await this.ctx.storage.list({ prefix: 'crash:', limit: 1000 })).size >= 1000) return; // a flood of new kinds
+    const users = old?.users ?? [];
+    if (email && !users.includes(email) && users.length < 20) users.push(email);
+    await this.ctx.storage.put(key, {
+      ...c,
+      key,
+      count: (old?.count ?? 0) + 1,
+      users,
+      first: old?.first ?? now,
+      last: now,
+      status: 'open', // a crash that comes back after a fix is open again
+    } satisfies Crash);
+  }
+
+  async crashes() {
+    return [...(await this.ctx.storage.list<Crash>({ prefix: 'crash:' })).values()].sort((a, b) => b.last - a.last);
+  }
+
+  async setCrash(key: string, status: Crash['status'] | 'delete', who: string) {
+    const c = await this.ctx.storage.get<Crash>(key);
+    if (!c) return;
+    if (status === 'delete') await this.ctx.storage.delete(key);
+    else await this.ctx.storage.put(key, { ...c, status });
+    await this.log(who, `crash ${status}`, c.message.slice(0, 80));
+  }
+
+  async announcement() {
+    return (await this.ctx.storage.get<Announcement>('announcement')) ?? null;
+  }
+
+  async setAnnouncement(a: Omit<Announcement, 'at'> | null, who: string) {
+    if (a) await this.ctx.storage.put('announcement', { ...a, at: Date.now() } satisfies Announcement);
+    else await this.ctx.storage.delete('announcement');
+    await this.log(who, a ? 'announcement set' : 'announcement cleared', a?.text.slice(0, 80) ?? '');
   }
 
   async log(who: string, action: string, target: string, detail?: string) {

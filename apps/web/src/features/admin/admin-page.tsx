@@ -1,5 +1,17 @@
 import { BankFeature, EXAMS } from '@usmle/core';
-import { ArrowLeft, Plus } from 'lucide-react';
+import {
+  ArrowLeft,
+  Bug,
+  Flag as FlagIcon,
+  History,
+  Images,
+  LayoutDashboard,
+  Library,
+  MessageSquare,
+  Plus,
+  ShieldAlert,
+  Users,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router';
 import { UserMenu } from '@/app/user-menu';
@@ -9,15 +21,20 @@ import { useAccount } from '@/lib/account';
 import { remote } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { type AdminBank, getJson, type Report, send, useAdmin } from './admin-api';
+import type { Student } from './admin-more';
 
 // The admin portal: only accounts in the API's ADMIN_EMAILS see it, and the API checks every call again.
 
 const TABS = [
-  ['/admin', 'Banks'],
-  ['/admin/reports', 'Question reports'],
-  ['/admin/feedback', 'Student feedback'],
-  ['/admin/users', 'Users'],
-  ['/admin/log', 'Activity'],
+  ['/admin', 'Overview', LayoutDashboard],
+  ['/admin/students', 'Students', Users],
+  ['/admin/banks', 'QBanks', Library],
+  ['/admin/media', 'Media', Images],
+  ['/admin/reports', 'Question reports', FlagIcon],
+  ['/admin/feedback', 'Student feedback', MessageSquare],
+  ['/admin/users', 'Security', ShieldAlert],
+  ['/admin/crashes', 'Crashes', Bug],
+  ['/admin/log', 'Activity log', History],
 ] as const;
 
 export const input = 'h-9 w-full rounded-md border bg-white px-3 text-sm';
@@ -30,32 +47,49 @@ export function AdminLayout() {
   if (!remote || !admin)
     return <p className="p-10 text-center text-muted-foreground">The admin portal is only for admin accounts.</p>;
   return (
-    <div className="min-h-screen">
-      <header className="flex items-center gap-6 border-b border-t-4 border-t-primary bg-white px-6 py-2">
-        <img src="/logo.webp" alt="Aorta Med" width={1047} height={454} className="h-10 w-auto" />
-        <span className="font-semibold">Admin</span>
-        <nav className="flex gap-1">
-          {TABS.map(([to, label]) => (
+    <div className="flex min-h-dvh flex-col bg-[#f3f3f4] lg:flex-row">
+      <aside className="flex shrink-0 flex-col bg-[#1b1c20] lg:sticky lg:top-0 lg:h-dvh lg:w-[240px]">
+        <div className="flex items-center justify-between gap-3 bg-[#26272c] px-4 py-4 lg:flex-col lg:py-6">
+          <img src="/logo-dark.webp" alt="Aorta Med" width={1047} height={454} className="h-9 w-auto lg:h-auto lg:w-36" />
+          <span className="text-xs font-semibold tracking-[0.2em] text-white/70 uppercase">Admin portal</span>
+        </div>
+        <nav className="flex gap-1 overflow-x-auto px-2 py-2 lg:flex-col lg:overflow-visible lg:px-0">
+          {TABS.map(([to, label, Icon]) => (
             <NavLink
               key={to}
               to={to}
               end={to === '/admin'}
               className={({ isActive }) =>
-                `rounded-md px-3 py-1.5 text-sm ${isActive ? 'bg-accent font-medium text-accent-foreground' : 'hover:bg-muted'}`
+                cn(
+                  'flex shrink-0 items-center gap-3 rounded-md px-3 py-2 text-sm whitespace-nowrap lg:rounded-none lg:border-l-4 lg:px-5 lg:py-3',
+                  isActive
+                    ? 'bg-[#26272c] text-white lg:border-primary'
+                    : 'text-[#a7b1c2] hover:text-white lg:border-transparent',
+                )
               }
             >
-              {label}
+              <Icon className="size-4" /> {label}
             </NavLink>
           ))}
         </nav>
-        <Link to="/" className="ml-auto flex items-center gap-1 text-muted-foreground text-sm hover:text-foreground">
-          <ArrowLeft className="size-4" /> My QBanks
+        <Link
+          to="/"
+          className="mt-auto hidden items-center gap-2 border-t border-white/10 px-5 py-4 text-sm text-[#a7b1c2] hover:text-white lg:flex"
+        >
+          <ArrowLeft className="size-4" /> Back to My QBanks
         </Link>
-        <UserMenu />
-      </header>
-      <main className="mx-auto max-w-6xl p-6">
-        <Outlet />
-      </main>
+      </aside>
+      <div className="min-w-0 flex-1">
+        <header className="flex min-h-14 items-center justify-end gap-3 border-b bg-white px-6">
+          <Link to="/" className="text-sm text-muted-foreground hover:text-foreground lg:hidden">
+            My QBanks
+          </Link>
+          <UserMenu />
+        </header>
+        <main className="mx-auto max-w-6xl p-4 sm:p-6">
+          <Outlet />
+        </main>
+      </div>
     </div>
   );
 }
@@ -469,7 +503,17 @@ export function UsersPage() {
   );
 }
 
-function UserDialog({ user, email, onClose }: { user: string; email: string; onClose(): void }) {
+export function UserDialog({
+  user,
+  email,
+  student,
+  onClose,
+}: {
+  user: string;
+  email: string;
+  student?: Student;
+  onClose(): void;
+}) {
   const { data, reload } = useAdmin<Summary>(`/admin/users/${encodeURIComponent(user)}`);
   const [confirm, setConfirm] = useState(false);
   const toggle = async () => {
@@ -483,6 +527,29 @@ function UserDialog({ user, email, onClose }: { user: string; email: string; onC
         <DialogHeader>
           <DialogTitle>{email || user}</DialogTitle>
         </DialogHeader>
+        {student?.profile && (
+          <div className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg bg-[#f8f9fb] p-3 text-sm">
+            <span className="text-muted-foreground">Name</span>
+            <span>{student.profile.display_name}</span>
+            <span className="text-muted-foreground">WhatsApp</span>
+            <a
+              className="text-[#1f8a4c] hover:underline"
+              href={`https://wa.me/${student.profile.whatsapp.replace(/\D/g, '')}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {student.profile.whatsapp}
+            </a>
+            <span className="text-muted-foreground">College</span>
+            <span>{student.profile.college}</span>
+            <span className="text-muted-foreground">Country</span>
+            <span>{student.profile.country}</span>
+            <span className="text-muted-foreground">Preparing for</span>
+            <span>{student.profile.exam}</span>
+            <span className="text-muted-foreground">Joined</span>
+            <span>{when(student.joined)}</span>
+          </div>
+        )}
         {data && (
           <div className="grid gap-3 text-sm">
             <p>
@@ -506,7 +573,20 @@ function UserDialog({ user, email, onClose }: { user: string; email: string; onC
             <p className="text-muted-foreground text-xs">User id: {user}</p>
           </div>
         )}
-        <DialogFooter>
+        <DialogFooter className="flex-wrap gap-2">
+          {!confirm && (
+            <Button
+              variant="outline"
+              className="mr-auto"
+              disabled={!data?.devices.length}
+              onClick={async () => {
+                await send('/admin/devices/reset', 'POST', { user });
+                reload();
+              }}
+            >
+              Sign out all devices
+            </Button>
+          )}
           {confirm ? (
             <>
               <span className="mr-auto self-center text-sm">

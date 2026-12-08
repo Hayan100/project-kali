@@ -1,7 +1,7 @@
 import { createBrowserRouter } from 'react-router';
 import { DashboardPage } from '@/features/dashboard/dashboard-page';
 import { FlashcardsPage } from '@/features/flashcards/flashcards-page';
-import { LauncherPage } from '@/features/launcher/launcher-page';
+import { GetQBanksPage, LauncherPage } from '@/features/launcher/launcher-page';
 import { NotebookPage } from '@/features/notebook/notebook-page';
 import { NotesPage } from '@/features/notes/notes-page';
 import { GraphsPage } from '@/features/performance/graphs-page';
@@ -16,16 +16,20 @@ import { PreviousTestsPage } from '@/features/tests/previous-tests-page';
 import { ResultsPage } from '@/features/tests/results-page';
 import { AuthGate } from './auth-gate';
 import { BankShell, NbmeOutlet } from './bank-shell';
+import { RouteError } from './route-error';
 
 const workspace = () => import('@/features/launcher/workspace-pages');
 const admin = () => import('@/features/admin/admin-page'); // admin pages load only for admins
+const adminMore = () => import('@/features/admin/admin-more');
 
 // One line per page. New features add their route here.
 export const router = createBrowserRouter([
   {
     element: <AuthGate />,
+    errorElement: <RouteError />,
     children: [
       { index: true, element: <LauncherPage /> },
+      { path: 'get', element: <GetQBanksPage /> },
       { path: 'profile', lazy: async () => ({ Component: (await workspace()).ProfilePage }) },
       { path: 'support-education', lazy: async () => ({ Component: (await workspace()).SupportEducationPage }) },
       { path: 'feedback', lazy: async () => ({ Component: (await workspace()).FeedbackPage }) },
@@ -66,7 +70,11 @@ export const router = createBrowserRouter([
         path: 'admin',
         lazy: async () => ({ Component: (await admin()).AdminLayout }),
         children: [
-          { index: true, lazy: async () => ({ Component: (await admin()).BanksPage }) },
+          { index: true, lazy: async () => ({ Component: (await adminMore()).OverviewPage }) },
+          { path: 'banks', lazy: async () => ({ Component: (await admin()).BanksPage }) },
+          { path: 'students', lazy: async () => ({ Component: (await adminMore()).StudentsPage }) },
+          { path: 'media', lazy: async () => ({ Component: (await adminMore()).MediaPage }) },
+          { path: 'crashes', lazy: async () => ({ Component: (await adminMore()).CrashesPage }) },
           { path: 'reports', lazy: async () => ({ Component: (await admin()).ReportsPage }) },
           { path: 'feedback', lazy: async () => ({ Component: (await admin()).StudentFeedbackPage }) },
           { path: 'users', lazy: async () => ({ Component: (await admin()).UsersPage }) },

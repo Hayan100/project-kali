@@ -6,7 +6,7 @@
   "compatibility_date": "2026-11-01",
   "vars": {
     "SUPABASE_URL": "https://uxuhpcacdkjvlwqpwprh.supabase.co",
-    "ALLOWED_ORIGIN": "https://aortamed.pk,https://usmle-prep-9r8.pages.dev,tauri://localhost,http://tauri.localhost,https://tauri.localhost", // comma-separated; .dev.vars overrides it locally
+    "ALLOWED_ORIGIN": "tauri://localhost,http://tauri.localhost,https://tauri.localhost", // only the desktop and Android apps; .dev.vars overrides it locally
     "DAILY_KEY_LIMIT": "300",
     "ADMIN_EMAILS": "mhayankhan100@gmail.com" // accounts that may open the admin portal
   },

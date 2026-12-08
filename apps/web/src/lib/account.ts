@@ -1,11 +1,13 @@
 import type { Bank } from '@usmle/core';
 import { create } from 'zustand';
+import { profileOf } from '@/features/setup/profile';
 import { api, remote, SESSION_REPLACED } from './api';
 import { clearUnlockedQuestions, forgetBank, setBanks } from './content';
 import { signOut, supabase } from './supabase';
 
 // Check the active device on start, when the app regains focus, and while it is open.
 
+export type Announcement = { text: string; tone: 'info' | 'warning'; at: number };
 export type Device = { id: string; label: string; lastSeen: number };
 export type BankAccess = { state: 'open' | 'granted' | 'locked'; expiresAt?: number | null };
 type Status = 'loading' | 'ok' | 'elsewhere' | 'banned' | 'error';
@@ -20,6 +22,7 @@ interface AccountState {
   needsHuman: boolean;
   mark?: string; // this account's copy mark (see core/mark.ts)
   admin?: boolean; // may open the admin portal
+  announcement?: Announcement | null; // the admin's message to every student
   checkin(opts?: { turnstile?: string }): Promise<boolean>;
 }
 
@@ -27,7 +30,7 @@ const label = () => {
   const ua = navigator.userAgent;
   const browser = ua.match(/Edg|Firefox|Chrome|Safari/)?.[0].replace('Edg', 'Edge') ?? 'Browser';
   const os = ua.match(/Windows|Android|iPhone|iPad|Mac|Linux/)?.[0] ?? 'device';
-  return `${browser} on ${os}`;
+  return '__TAURI_INTERNALS__' in window ? `Aorta Med app on ${os}` : `${browser} on ${os}`;
 };
 
 export const useAccount = create<AccountState>((set, get) => ({
@@ -41,7 +44,13 @@ export const useAccount = create<AccountState>((set, get) => ({
     try {
       const res = await api('/checkin', {
         method: 'POST',
-        body: JSON.stringify({ label: label(), turnstile, sharedMedia: true }),
+        body: JSON.stringify({
+          label: label(),
+          turnstile,
+          sharedMedia: true,
+          profile: profileOf((await supabase?.auth.getSession())?.data.session),
+          version: import.meta.env.VITE_APP_VERSION ?? '',
+        }),
       });
       const data = (await res.json()) as {
         status: Exclude<Status, 'loading' | 'error'>;
@@ -51,6 +60,7 @@ export const useAccount = create<AccountState>((set, get) => ({
         mark?: string;
         admin?: boolean;
         banks: Bank[];
+        announcement: Announcement | null;
       };
       if (attempt !== generation) return false;
       if (data.status === 'elsewhere') {

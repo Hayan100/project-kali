@@ -204,11 +204,11 @@
 }
 
 .floating-nav {
-  bottom: max(env(safe-area-inset-bottom, 0px), 20px);
+  bottom: max(env(safe-area-inset-bottom, 0px), 12px);
 }
 
-.floating-nav {
-  bottom: max(env(safe-area-inset-bottom, 0px), 12px);
+.android-app .floating-nav {
+  bottom: 20px;
 }
 
 .mobile-app-nav,

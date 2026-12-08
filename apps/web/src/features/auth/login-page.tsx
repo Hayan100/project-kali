@@ -28,7 +28,7 @@ const POINTS = [
   ['A plan that adapts', 'Daily targets and NBME exams scheduled for you.'],
 ];
 
-function Shell({ title, sub, children }: { title: string; sub?: ReactNode; children: ReactNode }) {
+export function Shell({ title, sub, children }: { title: string; sub?: ReactNode; children: ReactNode }) {
   return (
     <main className="grid min-h-dvh grid-cols-1 bg-white lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
       {/* Brand panel: wide screens only. */}

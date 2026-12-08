@@ -85,7 +85,7 @@ export function QuestionsPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <div>
-          <Link to="/admin" className="text-muted-foreground text-sm hover:underline">
+          <Link to="/admin/banks" className="text-muted-foreground text-sm hover:underline">
             Banks
           </Link>
           <h1 className="font-semibold text-2xl">{bank?.name ?? bankId}</h1>

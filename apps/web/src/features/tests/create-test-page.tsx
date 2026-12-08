@@ -18,16 +18,17 @@ export function CreateTestPage() {
   return bank.testMode === 'forms' ? <FormTests key={bank.id} /> : <QuestionBankTests key={bank.id} />;
 }
 
+/** NBME self-assessments: one card per form with its status, score and Start, Resume or Review. */
 function FormTests() {
   const bank = useBank();
   const index = useQuestionIndex(bank.id);
   const { questions } = index;
   const navigate = useNavigate();
-  const [tutor, setTutor] = useState(true);
-  const [timed, setTimed] = useState(false);
+  const tests = useLiveQuery(() => db.tests.where('bankId').equals(bank.id).toArray(), [bank.id]);
+  const [exam, setExam] = useState(true);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string>();
-  if (!questions) return <TestIndexStatus {...index} />;
+  if (!questions || !tests) return questions ? <PageSkeleton /> : <TestIndexStatus {...index} />;
   const forms = new Map<string, QuestionMeta[]>();
   for (const question of questions) {
     const form = forms.get(question.subject);
@@ -39,7 +40,7 @@ function FormTests() {
     setError(undefined);
     try {
       const test = {
-        ...createTest({ bankId: bank.id, mode: tutor ? 'tutor' : 'timed', timed, questions: form }),
+        ...createTest({ bankId: bank.id, mode: exam ? 'timed' : 'tutor', timed: exam, questions: form }),
         name,
         pool: name,
       };
@@ -51,44 +52,129 @@ function FormTests() {
       setStarting(false);
     }
   };
+  const score = (t: (typeof tests)[number]) => Math.round((t.items.filter(i => i.correct).length / t.items.length) * 100);
+  const done = tests.filter(t => t.status === 'completed');
+  const names = [...forms.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const taken = new Set(done.map(t => t.pool));
+  const best = done.length ? Math.max(...done.map(score)) : undefined;
+  const average = done.length ? Math.round(done.map(score).reduce((a, b) => a + b, 0) / done.length) : undefined;
   return (
-    <div className="mx-auto max-w-6xl rounded-xl border border-[#e7eaec] bg-white text-sm text-[#3c4a57]">
-      <Section title="Test mode">
-        <div className="flex gap-10">
-          <Toggle label="Tutor" checked={tutor} onChange={setTutor} />
-          <Toggle label="Timed" checked={timed} onChange={setTimed} />
-        </div>
-      </Section>
-      <Section title="Choose a form">
-        {error && (
-          <p role="alert" className="mb-3 text-destructive">
-            {error}
+    <div className="mx-auto max-w-6xl space-y-5">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Stat label="Forms completed" value={`${taken.size} / ${names.length}`} />
+        <Stat label="Average score" value={average === undefined ? '—' : `${average}%`} />
+        <Stat label="Best score" value={best === undefined ? '—' : `${best}%`} />
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#e7eaec] bg-white p-4">
+        <div>
+          <h2 className="font-semibold text-[#596375]">How do you want to take it?</h2>
+          <p className="text-sm text-muted-foreground">
+            {exam
+              ? 'Timed like the real exam; answers and explanations at the end.'
+              : 'Untimed; see the answer after each question.'}
           </p>
-        )}
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {[...forms]
-            .sort(([a], [b]) => a.localeCompare(b))
-            .map(([name, items]) => {
-              const ordered = [...items].sort((a, b) => (a.form_position ?? 0) - (b.form_position ?? 0));
-              const complete = ordered.every((q, i) => q.form_position === i + 1);
-              return (
-                <button
-                  key={name}
-                  type="button"
-                  disabled={starting || !complete}
-                  onClick={() => void start(name, ordered)}
-                  className="flex justify-between gap-3 rounded border p-4 text-left hover:bg-muted disabled:opacity-50"
-                >
-                  <span className="font-semibold">{name}</span>
-                  <span>{complete ? `${items.length} questions` : 'Form unavailable'}</span>
-                </button>
-              );
-            })}
         </div>
-      </Section>
+        <fieldset className="m-0 flex min-w-0 rounded-lg border-0 bg-[#f1f2f4] p-1 text-sm font-medium" aria-label="Exam mode">
+          {[
+            [true, 'Exam mode'],
+            [false, 'Tutor mode'],
+          ].map(([value, label]) => (
+            <button
+              key={String(label)}
+              type="button"
+              aria-pressed={exam === value}
+              onClick={() => setExam(value as boolean)}
+              className={cn('rounded-md px-4 py-2', exam === value ? 'bg-white text-primary shadow-sm' : 'text-[#596375]')}
+            >
+              {label}
+            </button>
+          ))}
+        </fieldset>
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {names.map(name => {
+          const ordered = [...(forms.get(name) ?? [])].sort((a, b) => (a.form_position ?? 0) - (b.form_position ?? 0));
+          const complete = ordered.every((q, i) => q.form_position === i + 1);
+          const attempts = tests.filter(t => t.pool === name).sort((a, b) => b.createdAt - a.createdAt);
+          const open = attempts.find(t => t.status !== 'completed');
+          const last = attempts.find(t => t.status === 'completed');
+          const answered = open?.items.filter(i => i.selected).length ?? 0;
+          return (
+            <div key={name} className="flex flex-col rounded-[10px] border border-[#e7eaec] bg-white p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-semibold text-[#2d3540]">{name}</h3>
+                  <p className="text-sm text-muted-foreground">
+                    {ordered.length} questions · about {Math.round((ordered.length * 90) / 3600)} hours
+                  </p>
+                </div>
+                {last ? (
+                  <span className="rounded-full bg-[#e8f6ee] px-2.5 py-1 text-sm font-semibold text-[#1f8a4c]">
+                    {score(last)}%
+                  </span>
+                ) : open ? (
+                  <span className="rounded-full bg-[#fff4e0] px-2.5 py-1 text-xs font-semibold text-[#b26a00]">In progress</span>
+                ) : (
+                  <span className="rounded-full bg-[#f1f2f4] px-2.5 py-1 text-xs font-semibold text-[#596375]">Not started</span>
+                )}
+              </div>
+              <p className="mt-3 min-h-5 text-xs text-muted-foreground">
+                {open
+                  ? `${answered} of ${ordered.length} answered`
+                  : last
+                    ? `Taken ${new Date(last.updatedAt ?? last.createdAt).toLocaleDateString()}`
+                    : ''}
+              </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                {!complete ? (
+                  <span className="text-sm text-muted-foreground">Form unavailable</span>
+                ) : open ? (
+                  <button
+                    type="button"
+                    className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white"
+                    onClick={() => navigate(`/bank/${bank.id}/test/${open.id}`)}
+                  >
+                    Resume
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={starting}
+                    className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                    onClick={() => void start(name, ordered)}
+                  >
+                    {last ? 'Retake' : 'Start exam'}
+                  </button>
+                )}
+                {last && (
+                  <button
+                    type="button"
+                    className="rounded-lg border px-4 py-2 text-sm font-semibold text-[#2d3540]"
+                    onClick={() => navigate(`/bank/${bank.id}/tests/${last.id}`)}
+                  >
+                    Review
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
+
+const Stat = ({ label, value }: { label: string; value: string }) => (
+  <div className="rounded-[10px] border border-[#e7eaec] bg-white p-4">
+    <div className="text-sm font-semibold text-[#596375]">{label}</div>
+    <div className="mt-1 text-2xl font-light text-[#2d3540]">{value}</div>
+  </div>
+);
 
 function QuestionBankTests() {
   const bank = useBank();

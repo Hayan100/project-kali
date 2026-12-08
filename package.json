@@ -18,6 +18,7 @@
     "api": "pnpm --filter api dev",
     "grant": "tsx --env-file=.env.local scripts/grant.ts",
     "security": "tsx --env-file=.env.local scripts/security.ts",
+    "crashes": "tsx --env-file=.env.local scripts/crashes.ts",
     "upload-release": "tsx --env-file=.env.local scripts/upload-release.ts",
     "deploy:api": "pnpm --filter api exec wrangler deploy",
     "deploy:web": "scripts/deploy-web.sh"

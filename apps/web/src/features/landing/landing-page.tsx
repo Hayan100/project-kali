@@ -1,6 +1,5 @@
 import { Apple, BookOpen, ChartNoAxesColumnIncreasing, ClipboardList, Download, Laptop, Monitor, Smartphone } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { install, useInstall } from '@/lib/install';
 import './landing-page.css';
 
 const platforms = [
@@ -100,9 +99,7 @@ function StudyPreview() {
 }
 
 export function LandingPage() {
-  const { installed } = useInstall();
   const [androidApk, setAndroidApk] = useState(false);
-  const [installHelp, setInstallHelp] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -164,7 +161,7 @@ export function LandingPage() {
                   {id === 'android'
                     ? androidApk
                       ? 'For 64-bit Android phones and tablets. Open the APK after downloading and follow the installation prompt.'
-                      : 'Open this page in Chrome and install Aorta Med from the browser.'
+                      : 'The Android app is coming soon.'
                     : instructions}
                 </p>
                 <div>
@@ -178,26 +175,11 @@ export function LandingPage() {
                       <a className="am-button am-button-outline" href="/downloads/AortaMed.apk" download>
                         Download .apk
                       </a>
-                    ) : installed ? (
-                      <span className="am-installed">Installed</span>
-                    ) : (
-                      <button
-                        type="button"
-                        className="am-button am-button-outline"
-                        onClick={async () => setInstallHelp(!(await install()))}
-                      >
-                        Install from Chrome
-                      </button>
-                    ))}
+                    ) : null)}
                 </div>
               </article>
             ))}
           </div>
-          {installHelp && (
-            <p className="am-install-help" role="status">
-              On Android, open this page in Chrome. Open its menu, tap Add to Home screen, then tap Install.
-            </p>
-          )}
         </section>
 
         <section id="features" className="am-features" aria-labelledby="features-title">

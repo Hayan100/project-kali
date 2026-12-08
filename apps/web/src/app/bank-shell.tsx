@@ -183,13 +183,18 @@ export function BankShell() {
             />
             <Sheet open={mobileSidebar} onOpenChange={open => setMobileMenuAt(open ? pathname : undefined)}>
               <SheetContent
-                side="bottom"
-                className="mobile-app-sheet max-h-[84dvh] gap-1 overflow-y-auto rounded-t-2xl bg-[#1b1c20] px-2 pt-4 text-white"
+                side="left"
+                className="w-[280px] max-w-[85vw] gap-0 overflow-y-auto border-none bg-[#1b1c20] p-0 text-white"
               >
-                <SheetTitle className="px-3 text-white">Bank menu</SheetTitle>
-                <SheetDescription className="px-3 text-[#b4b7bf]">{bank.name}</SheetDescription>
+                <div className="flex flex-col items-center gap-1 bg-[#26272c] px-4 pt-8 pb-6">
+                  <img src="/logo-dark.webp" alt="Aorta Med" width={1047} height={454} className="mb-1 w-40" />
+                  <SheetTitle className="text-center text-sm font-semibold tracking-wide text-white/90 uppercase">
+                    {bank.name}
+                  </SheetTitle>
+                  <SheetDescription className="sr-only">Bank menu</SheetDescription>
+                </div>
                 {navigation}
-                <Link to="/" className={cn(itemClass, 'border-t border-white/10')}>
+                <Link to="/" className={cn(itemClass, 'mt-auto border-t border-white/10 py-4')}>
                   <ArrowLeftRight className="size-4" /> Switch QBank
                 </Link>
               </SheetContent>

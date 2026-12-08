@@ -1,11 +1,12 @@
 import { type Bank, EXAMS } from '@usmle/core';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { BookOpen, Lock, MoreVertical, RefreshCw } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { BookOpen, Lock, MoreVertical, RefreshCw, Search } from 'lucide-react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { profileOf, STUDY_EXAMS } from '@/features/setup/profile';
 import { useAccount } from '@/lib/account';
 import { remote } from '@/lib/api';
 import { banks, type Manifest, manifest } from '@/lib/content';
@@ -21,126 +22,176 @@ const bankLogos: Record<string, string> = {
   'nbme-step1': '/qbank-logos/nbme.jpg',
 };
 
-export function LauncherPage() {
-  const { session } = useSession();
-  const profile = session?.user.user_metadata;
-  const name = [profile?.display_name, profile?.full_name, profile?.name].find(
-    value => typeof value === 'string' && value.trim(),
-  );
+function useCatalog() {
   const access = useAccount(s => s.access);
-  const checkin = useAccount(s => s.checkin);
   const { state: downloads } = useDownloads();
-  const [refreshing, setRefreshing] = useState(false);
-  const [refreshError, setRefreshError] = useState(false);
-  const [revision, setRevision] = useState(0);
-  const [search, setSearch] = useState('');
+  const visible = banks.filter(b => !(remote && access[b.id]?.state === 'locked' && b.lockedCard === 'hide'));
+  return {
+    installed: visible.filter(bank => !remote || downloads[bank.id] !== undefined),
+    available: visible.filter(bank => remote && downloads[bank.id] === undefined),
+  };
+}
 
+function useRefresh() {
+  const checkin = useAccount(s => s.checkin);
+  const [refreshing, setRefreshing] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [revision, setRevision] = useState(0);
   const refresh = async () => {
     setRefreshing(true);
-    setRefreshError(false);
+    setFailed(false);
     try {
       const updated = await checkin();
-      setRefreshError(!updated);
+      setFailed(!updated);
       if (updated) setRevision(n => n + 1);
     } finally {
       setRefreshing(false);
     }
   };
-  const visible = banks.filter(b => !(remote && access[b.id]?.state === 'locked' && b.lockedCard === 'hide'));
-  const installed = visible.filter(bank => !remote || downloads[bank.id] !== undefined);
-  const available = visible.filter(bank => remote && downloads[bank.id] === undefined);
-  const matching = available.filter(b =>
-    [b.name, EXAMS[b.exam], b.description].join(' ').toLowerCase().includes(search.trim().toLowerCase()),
-  );
-  const groups = Object.entries(Object.groupBy(matching, b => b.exam));
+  return { refreshing, failed, revision, refresh };
+}
 
+function PageHeader({
+  title,
+  subtitle,
+  refresh,
+  action,
+}: {
+  title: string;
+  subtitle: string;
+  refresh: ReturnType<typeof useRefresh>;
+  action?: ReactNode;
+}) {
   return (
-    <WorkspaceFrame>
-      <div className="space-y-10">
-        <section className="relative isolate flex flex-wrap items-end justify-between gap-5 overflow-hidden rounded-3xl bg-[#141519] p-6 text-white shadow-[0_24px_60px_-30px_rgba(20,21,25,0.6)] sm:p-9">
-          <div aria-hidden className="absolute -top-24 -left-16 -z-10 size-80 rounded-full bg-primary/30 blur-[90px]" />
-          <div aria-hidden className="absolute -right-24 -bottom-32 -z-10 size-80 rounded-full bg-[#7a5af5]/20 blur-[90px]" />
-          <div
-            aria-hidden
-            className="absolute inset-0 -z-10 bg-[radial-gradient(rgba(255,255,255,0.08)_1px,transparent_1px)] bg-[length:22px_22px] [mask-image:linear-gradient(to_right,black,transparent)]"
-          />
-          <div className="min-w-0">
-            <p className="mb-1.5 text-xs font-semibold tracking-[0.18em] text-[#ff8a93] uppercase">
-              {name ? `Welcome back, ${String(name).slice(0, 80)}` : 'Welcome to Aorta Med'}
-            </p>
-            <h1 className="text-3xl font-bold tracking-tight sm:text-[40px]">My QBanks</h1>
-            <p className="mt-1.5 text-sm text-white/60">
-              {installed.length
-                ? `${installed.length} downloaded · pick up where you left off`
-                : 'Download a QBank to start studying'}
-            </p>
-          </div>
-          {remote && (
-            <Button
-              variant="outline"
-              className="border-white/15 bg-white/10 text-white backdrop-blur hover:bg-white/20 hover:text-white"
-              onClick={() => void refresh()}
-              disabled={refreshing}
-            >
-              <RefreshCw className={refreshing ? 'animate-spin' : undefined} /> {refreshing ? 'Refreshing…' : 'Refresh QBanks'}
-            </Button>
-          )}
-        </section>
-        {refreshError && (
-          <p role="status" className="text-sm text-destructive">
-            Could not refresh the catalog. Try again.
+    <header className="flex flex-wrap items-end justify-between gap-3 border-b border-[#e7eaec] pb-4">
+      <div>
+        <h1 className="text-[28px] font-light text-[#3c4450]">{title}</h1>
+        <p className="text-sm text-[#7a8494]">{subtitle}</p>
+        {refresh.failed && (
+          <p role="status" className="mt-1 text-sm text-destructive">
+            Could not refresh. Try again.
           </p>
         )}
-        <section aria-label="Downloaded question banks">
-          {installed.length ? (
-            <div className="grid gap-4 lg:grid-cols-2">
-              {installed.map(bank => (
-                <BankCard key={bank.id} bank={bank} revision={revision} />
-              ))}
-            </div>
-          ) : (
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-dashed border-[#ded2da] bg-white p-6">
-              <div>
-                <h2 className="font-semibold">No question banks downloaded</h2>
-                <p className="text-sm text-muted-foreground">Download a bank to start studying.</p>
-              </div>
-              <Button variant="outline" asChild>
-                <a href="#browse">Browse QBanks</a>
+      </div>
+      <div className="flex gap-2">
+        {remote && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => void refresh.refresh()}
+            disabled={refresh.refreshing}
+            aria-label="Refresh QBanks"
+          >
+            <RefreshCw className={refresh.refreshing ? 'animate-spin' : undefined} />
+          </Button>
+        )}
+        {action}
+      </div>
+    </header>
+  );
+}
+
+export function LauncherPage() {
+  const { installed } = useCatalog();
+  const refresh = useRefresh();
+  return (
+    <WorkspaceFrame>
+      <div className="mx-auto max-w-5xl space-y-6">
+        <PageHeader
+          title="My QBanks"
+          subtitle={installed.length ? 'Choose a QBank to continue studying.' : 'Your downloaded QBanks appear here.'}
+          refresh={refresh}
+          action={
+            remote &&
+            installed.length > 0 && (
+              <Button variant="outline" size="sm" asChild>
+                <Link to="/get">QBank Library</Link>
               </Button>
-            </div>
-          )}
-        </section>
-        <section id="browse" aria-labelledby="browse-title" className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="browse-title" className="text-2xl font-bold tracking-tight">
-              Browse more QBanks
-            </h2>
+            )
+          }
+        />
+        {installed.length ? (
+          <div className="grid gap-4 lg:grid-cols-2">
+            {installed.map(bank => (
+              <BankCard key={bank.id} bank={bank} revision={refresh.revision} />
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-[10px] border border-[#e7eaec] bg-white px-6 py-12 text-center">
+            <BookOpen className="mx-auto size-9 text-[#b9c0ca]" />
+            <h2 className="mt-3 text-lg font-semibold text-[#3c4450]">You don’t have any QBanks yet</h2>
+            <p className="mx-auto mt-1 max-w-sm text-sm text-[#7a8494]">
+              Browse the QBank Library and download the ones you want to study.
+            </p>
+            <Button className="mt-5" asChild>
+              <Link to="/get">Browse QBank Library</Link>
+            </Button>
+          </div>
+        )}
+      </div>
+    </WorkspaceFrame>
+  );
+}
+
+/** Every QBank the student can download, for their exam first. Downloaded ones move to My QBanks. */
+export function GetQBanksPage() {
+  const { session } = useSession();
+  const profile = profileOf(session);
+  const { available } = useCatalog();
+  const refresh = useRefresh();
+  const [exam, setExam] = useState<string>(profile?.exam ?? 'all');
+  const [search, setSearch] = useState('');
+  const shown = available.filter(
+    b =>
+      (exam === 'all' || b.exam === exam) &&
+      [b.name, EXAMS[b.exam], b.description].join(' ').toLowerCase().includes(search.trim().toLowerCase()),
+  );
+  const chips = [['all', 'All'], ...Object.entries(STUDY_EXAMS).map(([k, v]) => [k, v.replace('USMLE ', '')])];
+  return (
+    <WorkspaceFrame>
+      <div className="mx-auto max-w-5xl space-y-6">
+        <PageHeader
+          title="QBank Library"
+          subtitle="Download a QBank to study it, even offline. It then appears in My QBanks."
+          refresh={refresh}
+        />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <fieldset className="m-0 min-w-0 border-0 p-0 flex flex-wrap gap-2" aria-label="Exam">
+            {chips.map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={exam === value}
+                onClick={() => setExam(value)}
+                className={`rounded-full px-4 py-2 text-sm font-semibold transition ${exam === value ? 'bg-[#1f2530] text-white' : 'border border-[#e3e6ea] bg-white text-[#596375] hover:border-[#c9ced5]'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </fieldset>
+          <div className="relative w-full max-w-xs">
+            <Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-[#8a93a0]" />
             <input
-              className="h-10 w-full max-w-xs rounded-lg border bg-white px-3 text-sm"
+              className="h-11 w-full rounded-xl border border-[#e3e6ea] bg-white pr-3 pl-10 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
               type="search"
-              aria-label="Search available question banks"
-              placeholder="Search available QBanks"
+              aria-label="Search QBanks"
+              placeholder="Search QBanks"
               value={search}
               onChange={e => setSearch(e.target.value)}
             />
           </div>
-          {groups.length ? (
-            groups.map(([exam, list]) => (
-              <div key={exam} className="space-y-3">
-                <h3 className="font-semibold">{EXAMS[exam as keyof typeof EXAMS]}</h3>
-                <div className="grid gap-4 lg:grid-cols-2">
-                  {list?.map(bank => (
-                    <BankCard key={bank.id} bank={bank} revision={revision} />
-                  ))}
-                </div>
-              </div>
-            ))
-          ) : (
-            <p className="rounded-xl border bg-white p-5 text-muted-foreground">
-              {search ? 'No question banks match this search.' : 'You have downloaded all available question banks.'}
-            </p>
-          )}
-        </section>
+        </div>
+        {shown.length ? (
+          <div className="grid gap-4 lg:grid-cols-2">
+            {shown.map(bank => (
+              <BankCard key={bank.id} bank={bank} revision={refresh.revision} />
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-dashed border-[#e0d4da] bg-white p-8 text-center text-muted-foreground">
+            {search ? 'No QBanks match this search.' : 'You have downloaded every QBank here. Find them in My QBanks.'}
+          </div>
+        )}
       </div>
     </WorkspaceFrame>
   );
@@ -243,11 +294,11 @@ function BankCard({ bank, revision }: { bank: Bank; revision: number }) {
     );
 
   return (
-    <Card className="min-w-0 rounded-xl border-[#e9e0e5] bg-white py-5 shadow-none">
+    <Card className="min-w-0 rounded-[10px] border-[#e7eaec] bg-white py-5 shadow-none">
       <CardContent className="flex flex-wrap items-start gap-4 px-5">
-        <div className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#f6e6ec] text-[#9b2541]">
+        <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-[#eef0f2] bg-white text-[#9b2541]">
           {bankLogos[bank.id] ? (
-            <img className="size-10 rounded-md object-contain" src={bankLogos[bank.id]} alt="" width={40} height={40} />
+            <img className="size-12 object-contain" src={bankLogos[bank.id]} alt="" width={48} height={48} />
           ) : (
             <BookOpen className="size-5" aria-hidden="true" />
           )}

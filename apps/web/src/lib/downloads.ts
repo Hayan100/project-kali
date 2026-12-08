@@ -54,7 +54,24 @@ export const splitsMedia = (bankId: string, m: Manifest) =>
 
 export const bankMediaSize = (m: Manifest) => m.images.reduce((size, file) => size + (isMedia(file.file) ? file.size : 0), 0);
 
+// Downloads the student started and did not pause. They restart by themselves when the app comes back to the
+// foreground or the connection returns (Android may stop the app's network while it is in the background).
+const WANTED = 'wanted-downloads';
+const wanted = new Map<string, DownloadKind>(Object.entries(JSON.parse(localStorage.getItem(WANTED) ?? '{}')));
+const saveWanted = () => localStorage.setItem(WANTED, JSON.stringify(Object.fromEntries(wanted)));
+const resumeWanted = () => {
+  if (!navigator.onLine) return;
+  for (const [bankId, kind] of wanted) if (!progress.has(bankId)) downloadBank(bankId, kind).catch(() => {});
+};
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', resumeWanted);
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && resumeWanted());
+  setTimeout(resumeWanted, 3000); // after a restart, once sign-in has loaded
+}
+
 export function pauseBankDownload(bankId: string) {
+  wanted.delete(bankId);
+  saveWanted();
   controllers.get(bankId)?.abort();
 }
 
@@ -187,6 +204,8 @@ function downloadJobs(files: BankFile[], m: Manifest, kind: DownloadKind) {
 /** Verify encrypted files before marking a practice or media download complete. */
 export async function downloadBank(bankId: string, kind: DownloadKind = 'practice') {
   if (progress.has(bankId)) return;
+  wanted.set(bankId, kind);
+  saveWanted();
   const controller = new AbortController();
   controllers.set(bankId, controller);
   const { signal } = controller;
@@ -195,15 +214,17 @@ export async function downloadBank(bankId: string, kind: DownloadKind = 'practic
   try {
     const m = await manifest(bankId);
     const split = splitsMedia(bankId, m);
-    if (kind === 'media' && (!split || state[bankId] !== m.release)) return;
+    if (kind === 'media' && (!split || state[bankId] !== m.release)) {
+      wanted.delete(bankId);
+      saveWanted();
+      return;
+    }
     const allFiles: BankFile[] = [
       ...m.chunks.map(file => ({ ...file, kind: 'chunks' as const })),
       ...m.images.map(file => ({ ...file, kind: 'images' as const })),
     ];
     const files = split ? allFiles.filter(file => isMedia(file.file) === (kind === 'media')) : allFiles;
-    const total = files.reduce((size, file) => size + file.size, 0);
-    progress.set(bankId, { bytes: 0, total, kind });
-    emit();
+    let total = 0; // set once saved files are checked; until then the card says "Preparing download…"
     const cacheName = `bank-${bankId}`;
     const disk = await largeBankFiles(bankId, m.size);
     const cache = disk
@@ -247,16 +268,27 @@ export async function downloadBank(bankId: string, kind: DownloadKind = 'practic
       return true;
     }
     const jobs = downloadJobs(files, m, kind);
+    // Check what an earlier, paused download already saved, so progress counts only the megabytes still to fetch.
+    const saved = new Set<string>();
+    let queue = 0;
+    await Promise.all(
+      Array.from({ length: 8 }, async () => {
+        while (queue < files.length) {
+          const file = files[queue++] as BankFile;
+          signal.throwIfAborted();
+          if (await alreadySaved(file)) saved.add(pathOf(file));
+        }
+      }),
+    );
+    total = files.reduce((size, file) => size + (saved.has(pathOf(file)) ? 0 : file.size), 0);
+    report(true);
     async function processJob({ path, file, size, members }: (typeof jobs)[number]) {
       const missing = new Set<string>();
       let missingSize = 0;
       for (const member of members) {
-        signal.throwIfAborted();
-        if (await alreadySaved(member)) advance(member.size);
-        else {
-          missing.add(pathOf(member));
-          missingSize += member.size;
-        }
+        if (saved.has(pathOf(member))) continue;
+        missing.add(pathOf(member));
+        missingSize += member.size;
       }
       if (!missing.size) return;
       const response = await fetchFile(
@@ -281,7 +313,7 @@ export async function downloadBank(bankId: string, kind: DownloadKind = 'practic
         await put(path, response);
         pending -= received.get(path) ?? 0;
         received.delete(path);
-        advance(size);
+        advance(missingSize);
         return;
       }
       const pack = await response.blob();
@@ -326,6 +358,8 @@ export async function downloadBank(bankId: string, kind: DownloadKind = 'practic
       for (const req of await cache.keys()) if (!keepUrls.has(req.url)) await cache.delete(req);
     }
     rememberPartial(bankId, kind);
+    wanted.delete(bankId);
+    saveWanted();
     if (kind === 'media') {
       saveMedia({ ...media, [bankId]: m.release });
     } else {
@@ -345,6 +379,8 @@ export async function downloadBank(bankId: string, kind: DownloadKind = 'practic
 }
 
 export async function removeDownload(bankId: string) {
+  wanted.delete(bankId);
+  saveWanted();
   await caches.delete(`bank-${bankId}`);
   await removeLargeBankFiles(bankId);
   rememberPartial(bankId, 'practice');

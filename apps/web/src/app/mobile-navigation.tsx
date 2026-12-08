@@ -105,7 +105,7 @@ export function FloatingNav({
       aria-label={label}
       className="floating-nav fixed inset-x-3 z-40 mx-auto max-w-md rounded-[28px] border border-black/5 bg-white/90 px-1.5 shadow-[0_12px_40px_-12px_rgba(27,28,32,0.45)] backdrop-blur-xl"
     >
-      <ul className="grid grid-cols-5 items-end">
+      <ul className="grid items-end" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
         {items.map(({ label, to, icon: Icon, main, end }) => (
           <li key={label} className="flex min-w-0 justify-center">
             <NavLink

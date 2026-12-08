@@ -140,7 +140,7 @@ const isAdminToken = (env: Env, header: string | undefined) => {
 };
 
 app.use('*', async (c, next) => {
-  if (c.req.method === 'OPTIONS' || c.req.path.startsWith('/content/')) return next();
+  if (c.req.method === 'OPTIONS' || c.req.path.startsWith('/content/') || c.req.path === '/crash') return next();
   const auth = c.req.header('Authorization');
   const admin = c.req.path.startsWith('/admin/');
   if (admin && isAdminToken(c.env, auth)) {
@@ -204,13 +204,24 @@ async function isHuman(secret: string, token: string, ip: string | undefined) {
 }
 
 /** Returns bank access for the active sign-in. A new sign-in can replace it. */
+const Profile = z.object({
+  display_name: z.string().max(80),
+  whatsapp: z.string().max(20),
+  student_origin: z.enum(['pk', 'intl']),
+  country: z.string().max(80),
+  college: z.string().max(160),
+  exam: z.enum(['step1', 'step2ck', 'step3']),
+});
+
 app.post('/checkin', async c => {
-  const { label, turnstile, sharedMedia } = await body(
+  const { label, turnstile, sharedMedia, profile, version } = await body(
     c.req.raw,
     z.object({
       label: z.string().max(80).default(''),
       turnstile: z.string().max(4096).optional(),
       sharedMedia: z.boolean().default(false),
+      profile: Profile.optional().catch(undefined),
+      version: z.string().max(20).default(''),
     }),
   );
   const m = member(c);
@@ -228,7 +239,11 @@ app.post('/checkin', async c => {
   const banks = await liveBanks(c.env, sharedMedia);
   const mark = await markOf(c.env.CONTENT_MASTER_KEY, c.get('user'));
   if (await m.rememberMark(mark)) await marks(c.env).save(mark, c.get('user'), c.get('email'));
+  c.executionCtx.waitUntil(
+    marks(c.env).seen({ user: c.get('user'), email: c.get('email'), mark, profile, version, platform: label }),
+  );
   return c.json({
+    announcement: await content(c.env).announcement(),
     ...session,
     mark,
     needsHuman: !!c.env.TURNSTILE_SECRET && !session.human,
@@ -504,6 +519,45 @@ app.post('/feedback', async c => {
   return c.body(null, 201);
 });
 
+/** Crash reports from the app, signed in or not. Grouped and counted by the Content object; read in Admin → Crashes. */
+app.post('/crash', async c => {
+  const crash = await body(
+    c.req.raw,
+    z.object({
+      message: z.string().trim().min(1).max(500),
+      stack: z.string().max(4000).default(''),
+      where: z.string().max(200).default(''),
+      version: z.string().max(20).default(''),
+      platform: z.string().max(200).default(''),
+    }),
+  );
+  const me = await signedIn(c.env, c.req.header('Authorization'), {});
+  await content(c.env).crash(crash, me?.email);
+  return c.body(null, 204);
+});
+app.get('/admin/students', async c => c.json(await marks(c.env).students()));
+app.post('/admin/devices/reset', async c => {
+  const { user } = await body(c.req.raw, z.object({ user: UserId }));
+  await c.env.MEMBER.get(c.env.MEMBER.idFromName(user)).resetDevices();
+  await content(c.env).log(c.get('who'), 'reset devices', user);
+  return c.body(null, 204);
+});
+app.get('/admin/announcement', async c => c.json(await content(c.env).announcement()));
+app.put('/admin/announcement', async c => {
+  const a = await body(c.req.raw, z.object({ text: z.string().trim().max(300), tone: z.enum(['info', 'warning']) }));
+  await content(c.env).setAnnouncement(a.text ? a : null, c.get('who'));
+  return c.body(null, 204);
+});
+app.get('/admin/crashes', async c => c.json(await content(c.env).crashes()));
+app.post('/admin/crashes/status', async c => {
+  const { key, status } = await body(
+    c.req.raw,
+    z.object({ key: z.string().max(60), status: z.enum(['open', 'fixed', 'delete']) }),
+  );
+  await content(c.env).setCrash(key, status, c.get('who'));
+  return c.body(null, 204);
+});
+
 /** A student reports a problem with a question (the player's Feedback button). */
 app.post('/reports', async c => {
   const r = await body(
@@ -717,6 +771,11 @@ export class Member extends DurableObject {
     };
   }
 
+  /** Signs the account out everywhere: the next check-in from any device becomes the active one. */
+  async resetDevices() {
+    await this.ctx.storage.delete(['activeSession', 'active', 'devices', 'humanUntil']);
+  }
+
   async setBanned(banned: boolean) {
     await this.ctx.storage.put('banned', banned);
   }
@@ -906,4 +965,33 @@ export class Marks extends DurableObject {
   async flags() {
     return [...(await this.ctx.storage.list<Flag>({ prefix: 'f:' })).values()].sort((a, b) => b.at - a.at);
   }
+  /** The admin's student directory: one record per account, refreshed at most hourly from check-ins. */
+  async seen(student: Omit<Student, 'joined' | 'lastSeen'>) {
+    const key = `s:${student.user}`;
+    const old = await this.ctx.storage.get<Student>(key);
+    const now = Date.now();
+    if (old && now - old.lastSeen < 3600_000 && JSON.stringify(old.profile) === JSON.stringify(student.profile)) return;
+    await this.ctx.storage.put(key, {
+      ...old,
+      ...student,
+      profile: student.profile ?? old?.profile,
+      joined: old?.joined ?? now,
+      lastSeen: now,
+    });
+  }
+  // shortcut: returns every student at once, fine for tens of thousands; page it past that.
+  async students() {
+    return [...(await this.ctx.storage.list<Student>({ prefix: 's:' })).values()].sort((a, b) => b.lastSeen - a.lastSeen);
+  }
 }
+
+export type Student = {
+  user: string;
+  email: string;
+  mark: string;
+  platform: string;
+  version: string;
+  profile?: z.infer<typeof Profile>;
+  joined: number;
+  lastSeen: number;
+};
