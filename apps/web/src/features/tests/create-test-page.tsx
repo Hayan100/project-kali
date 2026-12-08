@@ -217,7 +217,7 @@ function QuestionBankTests() {
   const chosen = inSystems.filter(q => !narrowed.has(q.system) || topics.includes(topicKey(q)));
   const parsed = parseIds(ids, questions);
   const available = custom ? parsed.found.length : chosen.length;
-  const limit = custom ? available : Math.min(available, MAX_PER_BLOCK);
+  const limit = available;
   const countValue = Number(count);
   const validCount = Number.isSafeInteger(countValue) && countValue > 0 && countValue <= limit;
   const n = custom ? available : validCount ? countValue : 0;
@@ -393,7 +393,7 @@ function QuestionBankTests() {
                 className="w-24 rounded border border-[#e5e6e7] bg-[#f3f3f4] px-2 py-1 text-center"
               />
               <span id="question-limit">
-                Max allowed per block <Badge>{limit}</Badge>
+                Available <Badge>{limit}</Badge>
               </span>
             </div>
           </Section>
@@ -443,7 +443,6 @@ const Badge = ({ children }: { children: ReactNode }) => (
 );
 
 /** UWorld's block limit. */
-const MAX_PER_BLOCK = 40;
 
 const Grid = ({ children }: { children: ReactNode }) => (
   <div className="grid gap-x-10 gap-y-2 pl-4 sm:grid-cols-2">{children}</div>

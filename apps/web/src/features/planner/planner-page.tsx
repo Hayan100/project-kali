@@ -534,7 +534,7 @@ function DayBlock({ d, open, onToggle, ...p }: DayProps & { d: string; open: boo
         <button type="button" aria-label={open ? 'Collapse day' : 'Expand day'} onClick={onToggle} className="p-1">
           <ChevronDown className={cn('size-4 transition-transform', !open && '-rotate-90')} />
         </button>
-        <span className={cn('grid size-7 place-items-center rounded-full text-base', d === p.today && 'bg-[#1e88e5] text-white')}>
+        <span className={cn('grid size-7 place-items-center rounded-full text-base', d === p.today && 'bg-primary text-white')}>
           {Number(d.slice(8))}
         </span>
         <span className="font-semibold">{date(d, { weekday: 'long' })}</span>
@@ -618,7 +618,7 @@ function TaskRow({
       )}
       <Tag type={item.type} />
       <span className="hidden w-20 text-right text-[#8d99a6] sm:block">{amountOf(item.type, item.amount)}</span>
-      <span className="w-28 text-right text-[#8d99a6]">{duration(item.mins)}</span>
+      <span className="hidden w-28 text-right text-[#8d99a6] sm:block">{duration(item.mins)}</span>
     </li>
   );
 }
@@ -655,10 +655,7 @@ function MonthView({ cursor, ...p }: DayProps & { cursor: string }) {
               <div className="flex items-center gap-1">
                 <DayMenu plan={p.plan} d={d} items={items} onAdd={p.onAdd} onMove={p.onMove} />
                 <span
-                  className={cn(
-                    'grid size-6 place-items-center rounded-full text-sm',
-                    d === p.today && 'bg-[#1e88e5] text-white',
-                  )}
+                  className={cn('grid size-6 place-items-center rounded-full text-sm', d === p.today && 'bg-primary text-white')}
                 >
                   {Number(d.slice(8))}
                 </span>
@@ -825,7 +822,7 @@ export function PlannerWidget({ bankId }: { bankId: string }) {
         <section className={cn(card, 'md:col-span-2')}>
           {head}
           <div className="flex flex-col items-center gap-3 py-8 text-center">
-            <span className="grid size-20 place-items-center rounded-2xl bg-[#e8f2fd] text-[#1e88e5]">
+            <span className="grid size-20 place-items-center rounded-2xl bg-accent text-primary">
               <CalendarCheck2 className="size-10" />
             </span>
             <p className="text-2xl">Stay on Track for Exam Day</p>
@@ -881,8 +878,8 @@ export function PlannerWidget({ bankId }: { bankId: string }) {
               type="button"
               onClick={() => setTab(k)}
               className={cn(
-                '-mb-px flex items-center gap-1.5 border-b-2 border-transparent px-6 py-2 capitalize',
-                tab === k && 'border-[#1e88e5] text-[#1e88e5]',
+                '-mb-px flex items-center gap-1.5 border-b-2 border-transparent px-4 py-2 capitalize md:px-6',
+                tab === k && 'border-primary text-primary',
               )}
             >
               {k}
@@ -893,7 +890,7 @@ export function PlannerWidget({ bankId }: { bankId: string }) {
               )}
             </button>
           ))}
-          <Link to={`/bank/${bankId}/planner`} className="ml-auto text-[#1e88e5]">
+          <Link to={`/bank/${bankId}/planner`} className="ml-auto text-primary">
             View Plan
           </Link>
         </div>
@@ -915,7 +912,7 @@ export function PlannerWidget({ bankId }: { bankId: string }) {
       <Link
         to={`/bank/${bankId}/planner`}
         aria-label="Study Plan Progress: open the Study Planner"
-        className={cn(card, 'block transition-shadow hover:border-[#cfd6dd] hover:shadow-md')}
+        className={cn(card, 'order-first block transition-shadow hover:border-[#cfd6dd] hover:shadow-md md:order-none')}
       >
         <h2 className="text-sm font-semibold text-[#596375]">Study Plan Progress</h2>
         <p className="mt-1">
@@ -1082,17 +1079,17 @@ function ChoosePlan({
             onClick={() => onKind(c.kind)}
             className={cn(
               'flex flex-col gap-3 rounded-md border-2 border-transparent bg-white p-5 text-left text-sm shadow-sm',
-              kind === c.kind && 'border-[#1e88e5]',
+              kind === c.kind && 'border-primary',
             )}
           >
             <span className="flex items-start gap-2">
               <span
                 className={cn(
                   'mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border',
-                  kind === c.kind && 'border-[#1e88e5]',
+                  kind === c.kind && 'border-primary',
                 )}
               >
-                {kind === c.kind && <span className="size-2 rounded-full bg-[#1e88e5]" />}
+                {kind === c.kind && <span className="size-2 rounded-full bg-primary" />}
               </span>
               <span className="flex-1 text-base">{c.title}</span>
               {c.hrs !== undefined && (
@@ -1229,12 +1226,12 @@ function Setup({
                 key={b.id}
                 className={cn(
                   'flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5',
-                  chosen.includes(b.id) && 'border-[#1e88e5] bg-[#f2f8fe]',
+                  chosen.includes(b.id) && 'border-primary bg-[#f2f8fe]',
                 )}
               >
                 <input
                   type="checkbox"
-                  className="size-4 accent-[#1e88e5]"
+                  className="size-4 accent-primary"
                   checked={chosen.includes(b.id)}
                   onChange={() => onChange({ ...draft, banks: toggle(chosen, b.id) })}
                 />
@@ -1275,10 +1272,10 @@ function Setup({
           note="Pick the forms you want to take. The first is placed about a third of the way in as a baseline, the rest spread out, and the last a few days before your exam. No new questions are planned on exam days."
         >
           <div className="mb-2 flex gap-3 text-xs">
-            <button type="button" className="text-[#1e88e5]" onClick={() => onChange({ ...draft, exams: [...forms.keys()] })}>
+            <button type="button" className="text-primary" onClick={() => onChange({ ...draft, exams: [...forms.keys()] })}>
               Select all
             </button>
-            <button type="button" className="text-[#1e88e5]" onClick={() => onChange({ ...draft, exams: [] })}>
+            <button type="button" className="text-primary" onClick={() => onChange({ ...draft, exams: [] })}>
               Clear
             </button>
           </div>

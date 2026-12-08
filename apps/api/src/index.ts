@@ -9,7 +9,7 @@ import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { z } from 'zod';
 import { type AdminBank, Content } from './content';
 import { authenticatedAt, chooseDeviceSession, type DeviceSession } from './device-session';
-import { FLAG_AT, SLOW_AT, suspicion } from './suspicion';
+import { FLAG_AT, FLAGGED_BATCH, SLOW_AT, suspicion } from './suspicion';
 
 interface Env {
   CONTENT_MASTER_KEY: string;
@@ -268,13 +268,14 @@ app.post('/keys', async c => {
     Number(c.env.DAILY_KEY_LIMIT),
     !!c.env.TURNSTILE_SECRET,
   );
-  if (result === 'elsewhere') return c.json({ error: 'Sign in again to use the app on this device.', code: 'SESSION_REPLACED' }, 409);
+  if (result === 'elsewhere')
+    return c.json({ error: 'Sign in again to use the app on this device.', code: 'SESSION_REPLACED' }, 409);
   if (result === 'human') throw new HTTPException(428, { message: 'Please reload the page to finish the security check.' });
   if (result === 'banned') throw new HTTPException(403, { message: 'This account is suspended. Contact support.' });
   const { left, score, reasons, flagNow } = result;
   if (flagNow) await marks(c.env).flag(c.get('user'), c.get('email'), score, reasons);
-  // Suspicious use is slowed down: up to 4 s per block. Waiting costs no CPU time on Workers.
-  if (score >= SLOW_AT) await scheduler.wait(Math.min(score * 60, 4000));
+  // Suspicious use is slowed down: up to 8 s per request. Waiting costs no CPU time on Workers.
+  if (score >= SLOW_AT) await scheduler.wait(Math.min(score * 80, 8000));
   if (left < 0)
     throw new HTTPException(429, {
       message:
@@ -283,7 +284,9 @@ app.post('/keys', async c => {
           : 'Daily question limit reached. It resets at midnight UTC.',
     });
   const keys: Record<string, string> = {};
-  for (const q of questions) keys[q.id] = toB64(await questionKey(c.env.CONTENT_MASTER_KEY, bankId, q.id, q.version));
+  // Flagged: a few keys per slow request. The app asks again for the rest, so a real student only waits.
+  for (const q of score >= FLAG_AT ? questions.slice(0, FLAGGED_BATCH) : questions)
+    keys[q.id] = toB64(await questionKey(c.env.CONTENT_MASTER_KEY, bankId, q.id, q.version));
   return c.json({ keys, expiresAt: Date.now() + KEY_TTL_MS, left });
 });
 
@@ -767,7 +770,14 @@ export class Member extends DurableObject {
       banned: !!(await this.get<boolean>('banned')),
       devices: (await this.get<Device[]>('devices')) ?? [],
       today: distinct,
-      ...suspicion({ distinct, limit, calls, times: (await this.get<number[]>('times')) ?? [], now }),
+      ...suspicion({
+        distinct,
+        limit,
+        calls,
+        opened: (await this.get<number[]>('opened')) ?? [],
+        times: (await this.get<number[]>('times')) ?? [],
+        now,
+      }),
     };
   }
 
@@ -801,10 +811,15 @@ export class Member extends DurableObject {
     const seen = new Set(saved?.day === today ? saved.ids : []);
     const next = new Set([...seen, ...ids]);
     const calls = [...((await this.get<number[]>('calls')) ?? []).filter(t => now - t < 3_600_000), now].slice(-100);
+    const opened = [
+      ...((await this.get<number[]>('opened')) ?? []).filter(t => now - t < 3_600_000),
+      ...Array<number>(next.size - seen.size).fill(now),
+    ].slice(-1000);
     const { score, reasons } = suspicion({
       distinct: next.size,
       limit,
       calls,
+      opened,
       times: (await this.get<number[]>('times')) ?? [],
       now,
     });
@@ -812,9 +827,12 @@ export class Member extends DurableObject {
     const cap = score >= FLAG_AT ? Math.floor(limit / 2) : limit;
     await this.ctx.storage.put({
       calls,
+      opened,
       ...(flagNow && { flagged: today }),
       ...(next.size <= cap && next.size !== seen.size && { today: { day: today, ids: [...next] } }),
     });
+    // A flagged account must pass the human check again (where Turnstile is on): headless scrapers stop here.
+    if (flagNow) await this.ctx.storage.delete('humanUntil');
     return { left: next.size > cap ? -1 : cap - next.size, score, reasons, flagNow };
   }
 }

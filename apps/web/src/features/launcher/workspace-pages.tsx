@@ -1,13 +1,17 @@
 import { HeartHandshake } from 'lucide-react';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useMemo, useState } from 'react';
+import { Combobox } from '@/components/combobox';
 import { Button } from '@/components/ui/button';
+import { INTERNATIONAL_COLLEGES, PAKISTAN_COLLEGES } from '@/features/setup/colleges';
+import { type Exam, type Profile, STUDY_EXAMS, saveProfile } from '@/features/setup/profile';
+import { COUNTRIES, sorted } from '@/features/setup/setup-page';
 import { api, donationCheckout } from '@/lib/api';
 import { APP_NAME, SITE_URL } from '@/lib/brand';
 import { desktop, sendReset, setPassword, supabase, useSession } from '@/lib/supabase';
 import { WorkspaceFrame } from './workspace-frame';
 
 const field = 'mt-1.5 block w-full rounded-lg border border-input bg-white px-3 py-2.5 text-base';
-const panel = 'rounded-xl border border-[#e9e0e5] bg-white p-5 sm:p-6';
+const panel = 'rounded-[10px] border border-[#e7eaec] bg-white p-5 sm:p-6';
 
 type Status = { text: string; error?: boolean } | null;
 function Message({ status }: { status: Status }) {
@@ -25,162 +29,275 @@ function Message({ status }: { status: Status }) {
 
 export function ProfilePage() {
   const { session, email } = useSession();
-  const metadata = session?.user.user_metadata;
-  const savedName = typeof metadata?.display_name === 'string' ? metadata.display_name : '';
-  const savedStage = typeof metadata?.education_stage === 'string' ? metadata.education_stage : '';
-  const [name, setName] = useState(savedName);
-  const [stage, setStage] = useState(savedStage);
+  const saved = session?.user.user_metadata as Partial<Profile> | undefined;
+  const [name, setName] = useState('');
+  const [whatsapp, setWhatsapp] = useState('');
+  const [origin, setOrigin] = useState<Profile['student_origin']>('pk');
+  const [country, setCountry] = useState('');
+  const [college, setCollege] = useState('');
+  const [exam, setExam] = useState<Exam>('step1');
   const [nextEmail, setNextEmail] = useState('');
   const [password, setNewPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
-  const [status, setStatus] = useState<Status>(null);
+  const [status, setStatus] = useState<{ section: string } & NonNullable<Status>>();
   const [pending, setPending] = useState(false);
   useEffect(() => {
-    setName(savedName);
-    setStage(savedStage);
-  }, [savedName, savedStage]);
+    setName(saved?.display_name ?? '');
+    setWhatsapp(saved?.whatsapp ?? '');
+    setOrigin(saved?.student_origin ?? 'pk');
+    setCountry(saved?.country ?? '');
+    setCollege(saved?.college ?? '');
+    if (saved?.exam && saved.exam in STUDY_EXAMS) setExam(saved.exam);
+  }, [saved?.display_name, saved?.whatsapp, saved?.student_origin, saved?.country, saved?.college, saved?.exam]);
+  const colleges = useMemo(() => sorted(origin === 'pk' ? PAKISTAN_COLLEGES : INTERNATIONAL_COLLEGES), [origin]);
+  const phone = whatsapp.replace(/[\s-]/g, '');
+  const profileReady = name.trim() && /^\+?\d{9,15}$/.test(phone) && college && (origin === 'pk' || country);
 
-  const submit = (work: () => Promise<string>) => async (event: FormEvent) => {
+  const submit = (section: string, work: () => Promise<string>) => async (event: FormEvent) => {
     event.preventDefault();
-    setStatus(null);
+    setStatus(undefined);
     setPending(true);
     try {
-      setStatus({ text: await work() });
+      setStatus({ section, text: await work() });
     } catch (error) {
-      setStatus({ error: true, text: error instanceof Error ? error.message : 'Could not save your changes.' });
+      setStatus({ section, error: true, text: error instanceof Error ? error.message : 'Could not save your changes.' });
     } finally {
       setPending(false);
     }
   };
+  const note = (section: string) => status?.section === section && <Message status={status} />;
+  const initials =
+    (saved?.display_name || email || '?')
+      .split(/[\s@]+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map(w => w[0].toUpperCase())
+      .join('') || '?';
 
   return (
     <WorkspaceFrame>
-      <div className="mx-auto max-w-3xl space-y-5">
-        <h1 className="text-3xl font-bold tracking-tight">Profile</h1>
+      <div className="mx-auto max-w-4xl space-y-5 text-[#3c4a57]">
+        <section className="flex flex-wrap items-center gap-5 rounded-[10px] border border-[#e7eaec] bg-white p-6">
+          <span className="grid size-16 shrink-0 place-items-center rounded-full bg-primary text-xl font-semibold text-white">
+            {initials}
+          </span>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-2xl font-semibold text-[#1f2530]">{saved?.display_name || 'Your profile'}</h1>
+            <p className="truncate text-sm text-[#8d99a6]">{email}</p>
+            <div className="mt-2 flex flex-wrap gap-2 text-xs font-medium">
+              {saved?.exam && saved.exam in STUDY_EXAMS && (
+                <span className="rounded-full bg-[#fdf2f4] px-2.5 py-1 text-[#9a2232]">{STUDY_EXAMS[saved.exam]}</span>
+              )}
+              {saved?.college && <span className="rounded-full bg-[#f1f3f5] px-2.5 py-1">{saved.college}</span>}
+              {saved?.country && <span className="rounded-full bg-[#f1f3f5] px-2.5 py-1">{saved.country}</span>}
+            </div>
+          </div>
+        </section>
+
         <form
-          className={`${panel} space-y-4`}
-          onSubmit={submit(async () => {
-            if (!supabase) throw new Error('Sign in to edit your profile.');
-            const { error } = await supabase.auth.updateUser({ data: { display_name: name.trim(), education_stage: stage } });
-            if (error) throw error;
+          className={card}
+          onSubmit={submit('profile', async () => {
+            if (!profileReady) throw new Error('Fill in your name, a valid WhatsApp number, college and country.');
+            await saveProfile({
+              display_name: name.trim(),
+              whatsapp: phone,
+              student_origin: origin,
+              country: origin === 'pk' ? 'Pakistan' : country,
+              college,
+              exam,
+            });
             return 'Profile saved.';
           })}
         >
-          <h2 className="text-lg font-semibold">Personal information</h2>
-          <label className="block text-sm font-semibold">
-            Display name
-            <input className={field} value={name} maxLength={80} autoComplete="name" onChange={e => setName(e.target.value)} />
-          </label>
-          <label className="block text-sm font-semibold">
-            Education stage
-            <select className={field} value={stage} onChange={e => setStage(e.target.value)}>
-              <option value="">Choose an education stage</option>
-              <option value="medical student">Medical student</option>
-              <option value="medical graduate">Medical graduate</option>
-              <option value="resident">Resident</option>
-              <option value="other">Other</option>
-            </select>
-          </label>
-          <Button disabled={pending || !supabase}>Save profile</Button>
-        </form>
-        <form
-          className={`${panel} space-y-4`}
-          onSubmit={submit(async () => {
-            if (!supabase) throw new Error('Sign in to change your email.');
-            const { error } = await supabase.auth.updateUser(
-              { email: nextEmail.trim() },
-              {
-                emailRedirectTo: desktop ? SITE_URL : location.origin,
-              },
-            );
-            if (error) throw error;
-            setNextEmail('');
-            return 'Check your email for confirmation instructions.';
-          })}
-        >
-          <h2 className="text-lg font-semibold">Email address</h2>
-          <p className="break-all text-sm text-muted-foreground">{email}</p>
-          <label className="block text-sm font-semibold">
-            New email address
-            <input
-              className={field}
-              type="email"
-              required
-              value={nextEmail}
-              autoComplete="email"
-              onChange={e => setNextEmail(e.target.value)}
-            />
-          </label>
-          <Button disabled={pending || !supabase} variant="outline">
-            Change email
-          </Button>
-        </form>
-        <form
-          className={`${panel} space-y-4`}
-          onSubmit={submit(async () => {
-            if (password !== confirmation) throw new Error('The passwords must match.');
-            const { error } = await setPassword(password);
-            if (error) throw error;
-            setNewPassword('');
-            setConfirmation('');
-            return 'Password updated.';
-          })}
-        >
-          <h2 className="text-lg font-semibold">Password</h2>
-          <label className="block text-sm font-semibold">
-            New password
-            <input
-              className={field}
-              type="password"
-              autoComplete="new-password"
-              minLength={8}
-              required
-              value={password}
-              onChange={e => setNewPassword(e.target.value)}
-            />
-          </label>
-          <label className="block text-sm font-semibold">
-            Confirm new password
-            <input
-              className={field}
-              type="password"
-              autoComplete="new-password"
-              minLength={8}
-              required
-              value={confirmation}
-              onChange={e => setConfirmation(e.target.value)}
-            />
-          </label>
-          <div className="flex flex-wrap gap-2">
-            <Button disabled={pending || !supabase}>Change password</Button>
-            {email && supabase && (
-              <Button
-                variant="outline"
-                type="button"
-                disabled={pending}
-                onClick={async () => {
-                  setPending(true);
-                  try {
-                    const { error } = await sendReset(email);
-                    if (error) throw error;
-                    setStatus({ text: 'Check your email for a password reset link.' });
-                  } catch (error) {
-                    setStatus({ error: true, text: error instanceof Error ? error.message : 'Could not send the reset link.' });
-                  } finally {
-                    setPending(false);
-                  }
+          <CardTitle>Personal information</CardTitle>
+          <div className="grid gap-x-6 gap-y-4 p-6 sm:grid-cols-2">
+            <Field label="Full name">
+              <input className={field} value={name} maxLength={80} autoComplete="name" onChange={e => setName(e.target.value)} />
+            </Field>
+            <Field label="WhatsApp number">
+              <input
+                className={field}
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                value={whatsapp}
+                onChange={e => setWhatsapp(e.target.value.replace(/[^\d+\s-]/g, '').slice(0, 20))}
+              />
+            </Field>
+            <Field label="Where you study">
+              <select
+                className={field}
+                value={origin}
+                onChange={e => {
+                  setOrigin(e.target.value as Profile['student_origin']);
+                  setCollege('');
                 }}
               >
-                Send reset link
-              </Button>
+                <option value="pk">Pakistan</option>
+                <option value="intl">Outside Pakistan</option>
+              </select>
+            </Field>
+            {origin === 'intl' ? (
+              <Combobox
+                label="Country"
+                value={country}
+                options={COUNTRIES}
+                onChange={setCountry}
+                placeholder="Choose your country"
+              />
+            ) : (
+              <Field label="Country">
+                <input className={`${field} bg-[#f8f9fb]`} value="Pakistan" readOnly />
+              </Field>
             )}
+            <Combobox
+              label="Medical college"
+              value={college}
+              options={colleges}
+              onChange={setCollege}
+              placeholder="Search your college"
+              custom="Use"
+            />
+            <Field label="Preparing for">
+              <select className={field} value={exam} onChange={e => setExam(e.target.value as Exam)}>
+                {(Object.entries(STUDY_EXAMS) as [Exam, string][]).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </Field>
           </div>
+          <CardFooter>
+            {note('profile')}
+            <Button disabled={pending || !supabase}>Save changes</Button>
+          </CardFooter>
         </form>
-        <Message status={status} />
+
+        <div className="grid gap-5 md:grid-cols-2">
+          <form
+            className={card}
+            onSubmit={submit('email', async () => {
+              if (!supabase) throw new Error('Sign in to change your email.');
+              const { error } = await supabase.auth.updateUser(
+                { email: nextEmail.trim() },
+                { emailRedirectTo: desktop ? SITE_URL : location.origin },
+              );
+              if (error) throw error;
+              setNextEmail('');
+              return 'Check your email for confirmation instructions.';
+            })}
+          >
+            <CardTitle>Email address</CardTitle>
+            <div className="space-y-4 p-6">
+              <Field label="Current email">
+                <p className="mt-1.5 break-all py-2.5">{email}</p>
+              </Field>
+              <Field label="New email address">
+                <input
+                  className={field}
+                  type="email"
+                  required
+                  value={nextEmail}
+                  autoComplete="email"
+                  onChange={e => setNextEmail(e.target.value)}
+                />
+              </Field>
+            </div>
+            <CardFooter>
+              {note('email')}
+              <Button disabled={pending || !supabase} variant="outline">
+                Change email
+              </Button>
+            </CardFooter>
+          </form>
+
+          <form
+            className={card}
+            onSubmit={submit('password', async () => {
+              if (password !== confirmation) throw new Error('The passwords must match.');
+              const { error } = await setPassword(password);
+              if (error) throw error;
+              setNewPassword('');
+              setConfirmation('');
+              return 'Password updated.';
+            })}
+          >
+            <CardTitle>Password</CardTitle>
+            <div className="space-y-4 p-6">
+              <Field label="New password">
+                <input
+                  className={field}
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={8}
+                  required
+                  value={password}
+                  onChange={e => setNewPassword(e.target.value)}
+                />
+              </Field>
+              <Field label="Confirm new password">
+                <input
+                  className={field}
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={8}
+                  required
+                  value={confirmation}
+                  onChange={e => setConfirmation(e.target.value)}
+                />
+              </Field>
+            </div>
+            <CardFooter>
+              {note('password')}
+              {email && supabase && (
+                <Button
+                  variant="ghost"
+                  type="button"
+                  disabled={pending}
+                  onClick={async () => {
+                    setPending(true);
+                    try {
+                      const { error } = await sendReset(email);
+                      if (error) throw error;
+                      setStatus({ section: 'password', text: 'Check your email for a password reset link.' });
+                    } catch (error) {
+                      setStatus({
+                        section: 'password',
+                        error: true,
+                        text: error instanceof Error ? error.message : 'Could not send the reset link.',
+                      });
+                    } finally {
+                      setPending(false);
+                    }
+                  }}
+                >
+                  Email me a reset link
+                </Button>
+              )}
+              <Button disabled={pending || !supabase}>Change password</Button>
+            </CardFooter>
+          </form>
+        </div>
       </div>
     </WorkspaceFrame>
   );
 }
+
+// UWorld-style settings card: a title bar, the fields, and actions on a grey footer.
+const card = 'overflow-hidden rounded-[10px] border border-[#e7eaec] bg-white';
+const CardTitle = ({ children }: { children: ReactNode }) => (
+  <h2 className="border-b border-[#e7eaec] px-6 py-4 font-semibold text-[#3c4a57]">{children}</h2>
+);
+const CardFooter = ({ children }: { children: ReactNode }) => (
+  <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#e7eaec] bg-[#fafbfc] px-6 py-3">{children}</div>
+);
+const Field = ({ label, children }: { label: string; children: ReactNode }) => (
+  <div className="block text-sm">
+    <span className="font-semibold text-[#596375]">{label}</span>
+    {children}
+  </div>
+);
 
 export function FeedbackPage() {
   const [category, setCategory] = useState('bug');

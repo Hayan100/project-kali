@@ -154,6 +154,14 @@ export interface Book {
   toc: TocNode[];
   excludedPages?: number[]; // physical PDF pages omitted from study navigation
   catalogVersion?: string;
+  // Filled from `bookProgress` when the library reads books; never written to this table.
+  at?: BookProgress['at'];
+  read?: BookProgress['read'];
+}
+
+/** Where the student is in a book. Kept apart from the book so saving the place never rewrites the PDF. */
+export interface BookProgress {
+  id: string; // Book id
   at?: { page: number; topic?: string; y?: number }; // where the student left off
   read?: number[]; // pages the student has scrolled through, for progress
 }
@@ -210,6 +218,7 @@ export const db = new Dexie(DB_NAME) as Dexie & {
   pages: EntityTable<Page, 'id'>;
   plans: EntityTable<Plan, 'id'>;
   books: Table<Book, string>; // not EntityTable: its key-path typing recurses on the nested contents tree
+  bookProgress: EntityTable<BookProgress, 'id'>;
   marks: EntityTable<Mark, 'id'>;
   words: EntityTable<Words, 'id'>;
 };
@@ -223,6 +232,19 @@ db.version(4)
   .upgrade(tx => tx.table('cards').clear());
 db.version(5).stores({ plans: 'id, bankId' });
 db.version(6).stores({ books: 'id', marks: 'id, bankId, book' });
+// Reading position used to live on the book record, so every scroll rewrote the whole PDF. Move it out.
+db.version(7)
+  .stores({ bookProgress: 'id' })
+  .upgrade(async tx => {
+    const progress: BookProgress[] = [];
+    await tx
+      .table('books')
+      .toCollection()
+      .each((b: Book) => {
+        if (b.at || b.read) progress.push({ id: b.id, at: b.at, read: b.read });
+      });
+    await tx.table('bookProgress').bulkPut(progress);
+  });
 
 /** Tables that back up per bank and merge item by item: the newer `updatedAt` wins. */
 export const SYNCED = ['notes', 'cards', 'decks', 'reviews', 'pages', 'plans', 'marks'] as const;

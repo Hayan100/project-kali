@@ -27,7 +27,7 @@ function useCatalog() {
   const visible = banks.filter(b => !(remote && access[b.id]?.state === 'locked' && b.lockedCard === 'hide'));
   return {
     installed: visible.filter(bank => !remote || downloads[bank.id] !== undefined),
-    available: visible.filter(bank => remote && downloads[bank.id] === undefined),
+    all: visible,
   };
 }
 
@@ -90,7 +90,9 @@ function PageHeader({
   );
 }
 
-const pill = 'rounded-full bg-[#e1edfc] px-6 text-[15px] font-medium text-[#1d5fbf] shadow-none hover:bg-[#d2e3fa]';
+const cardPill =
+  'rounded-full bg-primary px-6 text-[15px] font-semibold text-white shadow-sm shadow-primary/30 hover:bg-primary/90';
+const pill = 'rounded-full bg-accent px-6 text-[15px] font-medium text-primary shadow-none hover:bg-[#fbdcdd]';
 
 /** One exam's QBanks under its own heading, as the account page groups subscriptions. */
 function ExamGroups({ list, revision }: { list: Bank[]; revision: number }) {
@@ -137,12 +139,12 @@ export function LauncherPage() {
         {installed.length ? (
           <div>
             <ExamGroups list={installed} revision={refresh.revision} />
-            <p className="mt-3 text-[13px] text-[#1d5fbf]">
+            <p className="mt-3 text-[13px] text-primary">
               Downloaded QBanks work offline. Removing a download keeps your progress.
             </p>
           </div>
         ) : (
-          <div className="rounded-2xl bg-[#f4f8fd] px-6 py-12 text-center">
+          <div className="rounded-[10px] border border-[#e7eaec] bg-white px-6 py-12 text-center">
             <BookOpen className="mx-auto size-9 text-[#b9c0ca]" />
             <h2 className="mt-3 text-lg font-semibold text-[#3c4450]">You don’t have any QBanks yet</h2>
             <p className="mx-auto mt-1 max-w-sm text-sm text-[#7a8494]">
@@ -158,15 +160,15 @@ export function LauncherPage() {
   );
 }
 
-/** Every QBank the student can download, for their exam first. Downloaded ones move to My QBanks. */
+/** Every QBank the student can see. Downloaded ones show Launch instead of Download. */
 export function GetQBanksPage() {
   const { session } = useSession();
   const profile = profileOf(session);
-  const { available } = useCatalog();
+  const { all } = useCatalog();
   const refresh = useRefresh();
   const [exam, setExam] = useState<string>(profile?.exam ?? 'all');
   const [search, setSearch] = useState('');
-  const shown = available.filter(
+  const shown = all.filter(
     b =>
       (exam === 'all' || b.exam === exam) &&
       [b.name, EXAMS[b.exam], b.description].join(' ').toLowerCase().includes(search.trim().toLowerCase()),
@@ -177,7 +179,7 @@ export function GetQBanksPage() {
       <div className="space-y-8">
         <PageHeader
           title="QBank Library"
-          subtitle="Download a QBank to study it, even offline. It then appears in My QBanks."
+          subtitle="Download a QBank to study it, even offline. Downloaded QBanks open from here or from My QBanks."
           refresh={refresh}
         />
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -188,7 +190,7 @@ export function GetQBanksPage() {
                 type="button"
                 aria-pressed={exam === value}
                 onClick={() => setExam(value)}
-                className={`rounded-full px-4 py-2 text-sm font-medium transition ${exam === value ? 'bg-[#e1edfc] text-[#1d5fbf]' : 'border border-[#e3e6ea] bg-white text-[#596375] hover:border-[#c9ced5]'}`}
+                className={`rounded-full px-4 py-2 text-sm font-medium transition ${exam === value ? 'bg-accent text-primary' : 'border border-[#e3e6ea] bg-white text-[#596375] hover:border-[#c9ced5]'}`}
               >
                 {label}
               </button>
@@ -209,8 +211,8 @@ export function GetQBanksPage() {
         {shown.length ? (
           <ExamGroups list={shown} revision={refresh.revision} />
         ) : (
-          <div className="rounded-2xl bg-[#f4f8fd] p-8 text-center text-[#6b7482]">
-            {search ? 'No QBanks match this search.' : 'You have downloaded every QBank here. Find them in My QBanks.'}
+          <div className="rounded-[10px] border border-[#e7eaec] bg-white p-8 text-center text-[#6b7482]">
+            {search ? 'No QBanks match this search.' : 'No QBanks for this exam yet.'}
           </div>
         )}
       </div>
@@ -256,7 +258,6 @@ function BankCard({ bank, revision }: { bank: Bank; revision: number }) {
   const coverage = [total && `${number.format(total)} questions`, forms && `${forms} forms`, systems && `${systems} systems`]
     .filter(Boolean)
     .join(' · ');
-  const last = Math.max(0, ...(tests ?? []).map(t => t.updatedAt ?? t.createdAt));
   const downloaded = downloads[bank.id];
   const transfer = progress.get(bank.id);
   const split = m && splitsMedia(bank.id, m);
@@ -276,7 +277,7 @@ function BankCard({ bank, revision }: { bank: Bank; revision: number }) {
   };
 
   let action = (
-    <Button className={pill} asChild>
+    <Button className={cardPill} asChild>
       <Link to={`/bank/${bank.id}`}>Launch</Link>
     </Button>
   );
@@ -307,37 +308,45 @@ function BankCard({ bank, revision }: { bank: Bank; revision: number }) {
     );
   else if (!ready)
     action = m ? (
-      <Button className={`h-auto min-h-10 max-w-full whitespace-normal ${pill}`} onClick={() => run(() => downloadBank(bank.id))}>
+      <Button
+        className={`h-auto min-h-10 max-w-full whitespace-normal ${cardPill}`}
+        onClick={() => run(() => downloadBank(bank.id))}
+      >
         {partials[bank.id] === m.release ? 'Resume download' : `${practiceLabel} (${mb(m.size - mediaBytes)})`}
       </Button>
     ) : (
-      <Button className={pill} disabled>
+      <Button className={cardPill} disabled>
         {error ? 'Download unavailable' : 'Checking download…'}
       </Button>
     );
 
   return (
-    <div className={`min-w-0 rounded-2xl p-5 ${locked ? 'bg-[#fdecee]' : 'bg-[#f4f8fd]'}`}>
-      <div className="flex flex-wrap items-center gap-4">
-        <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-[#eef0f2] bg-white text-[#9b2541]">
+    <div
+      className={`relative min-w-0 overflow-hidden rounded-[10px] border border-[#e7eaec] bg-white p-5 text-[#1f2530] shadow-[0_8px_24px_-16px_rgba(16,24,40,0.25)] transition-shadow hover:shadow-[0_14px_32px_-16px_rgba(16,24,40,0.32)] ${locked ? 'opacity-75' : ''}`}
+    >
+      <div className="relative flex flex-wrap items-center gap-4">
+        <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg border border-[#eef0f2] bg-white text-primary shadow-sm">
           {bankLogos[bank.id] ? (
-            <img className="size-12 object-contain" src={bankLogos[bank.id]} alt="" width={48} height={48} />
+            <img className="size-13 object-contain" src={bankLogos[bank.id]} alt="" width={52} height={52} />
           ) : (
-            <BookOpen className="size-5" aria-hidden="true" />
+            <BookOpen className="size-6" aria-hidden="true" />
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="text-xl font-medium text-[#1f2530]">{bank.name}</div>
-          <div className="text-sm text-muted-foreground">
-            {locked ? 'You do not have access to this bank. Ask your administrator to request access.' : bank.description}
-          </div>
-          {coverage && <p className="mt-1.5 text-sm font-medium text-[#3d4654]">{coverage}</p>}
-          {!locked && ready && (m || !remote) && (
-            <div className="mt-1 text-xs text-muted-foreground">
-              {number.format(used)} {total > 0 && `/ ${number.format(total)}`} studied
-              {total > 0 && ` · ${Math.min(100, Math.round((used / total) * 100))}%`}
-              {last > 0 && ` · last studied ${new Date(last).toLocaleDateString()}`}
-              {access?.expiresAt && ` · access until ${new Date(access.expiresAt).toLocaleDateString()}`}
+          <div className="text-xl font-semibold tracking-tight">{bank.name}</div>
+          <div className="text-sm text-[#6b7482]">{locked ? 'Locked. Ask your administrator for access.' : coverage}</div>
+          {!locked && ready && (m || !remote) && total > 0 && (
+            <div className="mt-2.5 max-w-64">
+              <div className="h-1.5 overflow-hidden rounded-full bg-[#eef0f2]">
+                <div
+                  className="h-full rounded-full bg-primary"
+                  style={{ width: `${Math.min(100, Math.round((used / total) * 100))}%` }}
+                />
+              </div>
+              <div className="mt-1 text-xs text-[#8d99a6] tabular-nums">
+                {number.format(used)} / {number.format(total)} studied
+                {access?.expiresAt && ` · until ${new Date(access.expiresAt).toLocaleDateString()}`}
+              </div>
             </div>
           )}
           {error && <div className="mt-1 text-xs text-destructive">{error}</div>}
@@ -355,7 +364,7 @@ function BankCard({ bank, revision }: { bank: Bank; revision: number }) {
             </Button>
           )}
           {!locked && split && m && ready && downloaded === m.release && transfer?.kind === 'media' && (
-            <Button className={pill} asChild>
+            <Button className={cardPill} asChild>
               <Link to={`/bank/${bank.id}`}>Launch</Link>
             </Button>
           )}

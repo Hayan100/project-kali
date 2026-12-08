@@ -7,10 +7,10 @@ import { cn } from '@/lib/utils';
 import { INTERNATIONAL_COLLEGES, PAKISTAN_COLLEGES } from './colleges';
 import { type Exam, type Profile, STUDY_EXAMS, saveProfile } from './profile';
 
-const sorted = (list: string[]) => [...list].sort((a, b) => a.localeCompare(b));
+export const sorted = (list: string[]) => [...list].sort((a, b) => a.localeCompare(b));
 const countryNames = new Intl.DisplayNames(['en'], { type: 'region' });
 // Two-letter region codes A–Z; DisplayNames drops the ones that are not countries.
-const COUNTRIES = sorted([
+export const COUNTRIES = sorted([
   ...new Set(
     Array.from({ length: 26 * 26 }, (_, i) => String.fromCharCode(65 + Math.floor(i / 26), 65 + (i % 26)))
       .map(code => countryNames.of(code))

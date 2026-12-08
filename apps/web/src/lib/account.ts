@@ -12,7 +12,6 @@ export type Announcement = { text: string; tone: 'info' | 'warning'; at: number 
 export type Device = { id: string; label: string; lastSeen: number };
 export type BankAccess = { state: 'open' | 'granted' | 'locked'; expiresAt?: number | null };
 type Status = 'loading' | 'ok' | 'elsewhere' | 'banned' | 'error';
-export const DEVICE_NOTICE = 'device-notice';
 let generation = 0;
 
 interface AccountState {
@@ -95,7 +94,6 @@ async function expireDevice(expectedToken?: string) {
   }
   resetAccount();
   useAccount.setState({ status: 'elsewhere' });
-  sessionStorage.setItem(DEVICE_NOTICE, `Sign in again to use ${APP_NAME} on this device.`);
   await signOut();
 }
 

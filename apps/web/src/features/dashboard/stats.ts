@@ -16,16 +16,6 @@ export function bankStats(tests: TestRecord[], questions: Question[]) {
   const correct = [...latest.values()].filter(Boolean).length;
   const completed = tests.filter(t => t.status === 'completed').length;
 
-  const bySubject = Object.entries(Object.groupBy(questions, q => q.subject)).map(([subject, qs = []]) => {
-    const graded = qs.filter(q => latest.has(q.id));
-    return {
-      subject,
-      total: qs.length,
-      used: qs.filter(q => used.has(q.id)).length,
-      score: graded.length ? pct(graded.filter(q => latest.get(q.id)).length, graded.length) : null,
-    };
-  });
-
   return {
     score: pct(correct, latest.size),
     used: used.size,
@@ -33,6 +23,5 @@ export function bankStats(tests: TestRecord[], questions: Question[]) {
     completed,
     tests: tests.length,
     testPct: pct(completed, tests.length),
-    bySubject,
   };
 }

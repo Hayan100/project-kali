@@ -165,11 +165,12 @@ export async function loadQuestions(bankId: string, ids: string[]): Promise<Ques
   const wanted = m.questions.filter(q => ids.includes(q.id));
   const missing = wanted.filter(q => (unlocked.get(`${bankId}/${q.id}`)?.until ?? 0) < Date.now());
 
-  for (let i = 0; i < missing.length; i += 60) {
-    const part = missing.slice(i, i + 60);
+  const queue = [...missing];
+  while (queue.length) {
+    const asked = queue.splice(0, 60);
     // The key request and the (local) chunk reads run at the same time; then every question decrypts in parallel.
     const chunksRead = Promise.all(
-      [...new Set(part.map(q => q.chunk))].map(
+      [...new Set(asked.map(q => q.chunk))].map(
         async c =>
           [c, (await (await contentFile(bankId, `chunks/${m.chunks[c].file}`)).json()) as Record<string, string>] as const,
       ),
@@ -177,9 +178,13 @@ export async function loadQuestions(bankId: string, ids: string[]): Promise<Ques
     chunksRead.catch(() => {}); // a failed key request below must not leave this rejection unhandled
     const res = await api('/keys', {
       method: 'POST',
-      body: JSON.stringify({ bankId, questions: part.map(q => ({ id: q.id, version: q.version })) }),
+      body: JSON.stringify({ bankId, questions: asked.map(q => ({ id: q.id, version: q.version })) }),
     });
     const { keys, expiresAt } = (await res.json()) as { keys: Record<string, string>; expiresAt: number };
+    // A slowed-down account gets a few keys per request: ask again for the rest.
+    const part = asked.filter(q => keys[q.id]);
+    if (!part.length) throw new Error('Could not unlock these questions. Try again.');
+    queue.unshift(...asked.filter(q => !keys[q.id]));
     const byChunk = new Map(await chunksRead);
     await Promise.all(
       part.map(async meta => {

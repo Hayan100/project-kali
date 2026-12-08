@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { saveNote } from '@/features/player/tool-dialogs';
 import { useIndex } from '@/lib/content';
 import { db, type Note } from '@/lib/db';
+import { printPage } from '@/lib/utils';
 
 const SORTS = { qid: 'Question ID', updated: 'Last Updated' } as const;
 
@@ -58,7 +59,7 @@ export function NotesPage() {
             ))}
           </select>
         </label>
-        <button type="button" onClick={() => print()} className="ml-auto text-primary hover:underline print:hidden">
+        <button type="button" onClick={printPage} className="ml-auto text-primary hover:underline print:hidden">
           Print
         </button>
       </div>

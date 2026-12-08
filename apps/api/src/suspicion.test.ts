@@ -22,4 +22,13 @@ describe('suspicion score', () => {
     expect(r.score).toBeGreaterThanOrEqual(FLAG_AT);
     expect(r.reasons).toHaveLength(4);
   });
+
+  it('slows someone skipping through a big block, and flags opening 150+ in minutes', () => {
+    const skim = Array.from({ length: 90 }, (_, i) => now - i * 5_000);
+    expect(suspicion({ distinct: 90, limit: 300, calls: [now], opened: skim, times: human, now }).score).toBe(SLOW_AT);
+    const copy = Array.from({ length: 160 }, (_, i) => now - i * 2_000);
+    const r = suspicion({ distinct: 160, limit: 300, calls: [now], opened: copy, times: human, now });
+    expect(r.score).toBeGreaterThanOrEqual(FLAG_AT);
+    expect(r.reasons[0]).toBe('160 questions opened in 10 minutes');
+  });
 });

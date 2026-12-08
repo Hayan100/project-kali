@@ -31,7 +31,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { CardDialog } from '@/features/flashcards/card-dialogs';
 import { ClipDialog } from '@/features/notebook/clip-dialog';
-import { contentOf, contentPages, flatten, loadCatalog, openPdf, type Pdf, type Subject, topicAt } from '@/lib/book';
+import { contentOf, contentPages, flatten, loadCatalog, openBookPdf, type Pdf, type Subject, topicAt } from '@/lib/book';
 import { type Book, db, type HighlightColor, type Mark, type TocNode } from '@/lib/db';
 import { cn } from '@/lib/utils';
 import { LibraryShelf } from './library-shelf';
@@ -46,12 +46,19 @@ const MARKER_COLORS = ['#facc15', '#4ade80', '#f472b6', '#60a5fa', '#fb923c'];
 const SIZES = { pen: [1, 2, 3.5], highlighter: [2, 3, 4.5] };
 
 export function LibraryPage() {
-  const books = useLiveQuery(() => db.books.toArray());
+  const stored = useLiveQuery(() => db.books.toArray());
+  const progress = useLiveQuery(() => db.bookProgress.toArray());
+  const books = useMemo(() => {
+    if (!stored || !progress) return undefined;
+    const at = new Map(progress.map(p => [p.id, p]));
+    return stored.map(b => ({ ...b, at: at.get(b.id)?.at, read: at.get(b.id)?.read }));
+  }, [stored, progress]);
   const [params, setParams] = useSearchParams();
   const bookId = params.get('book');
   const reading = ['topic', 'page', 'q', 'mark'].some(key => params.has(key));
   const book = bookId ? books?.find(book => book.id === bookId) : reading ? books?.[0] : undefined;
-  const subjects = useMemo(() => (book ? contentOf(book.toc) : []), [book]);
+  const toc = book?.toc;
+  const subjects = useMemo(() => (toc ? contentOf(toc) : []), [toc]);
   if (!books) return <PageSkeleton stats={false} />;
   if (!book) return <LibraryShelf books={books} onOpen={selected => setParams({ book: selected.id })} />;
   if (reading) return <Reader key={book.id} book={book} subjects={subjects} />;
@@ -360,8 +367,7 @@ function Reader({ book, subjects }: { book: Book; subjects: Subject[] }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: reopen only when the book itself changes
   useEffect(() => {
     let live = true;
-    const task = openPdf(blob.current);
-    task.promise
+    openBookPdf(book.id, blob.current)
       .then(async d => {
         const vp = (await d.getPage(pages[0] ?? 1)).getViewport({ scale: 1 });
         if (!live) return;
@@ -372,7 +378,6 @@ function Reader({ book, subjects }: { book: Book; subjects: Subject[] }) {
       .catch(() => {});
     return () => {
       live = false;
-      task.destroy();
     };
   }, [book.id]);
 
@@ -453,13 +458,14 @@ function Reader({ book, subjects }: { book: Book; subjects: Subject[] }) {
     if (!size || !opened.current) return;
     const id = setTimeout(() => {
       if (!opened.current) return;
-      db.books
-        .where(':id')
-        .equals(book.id)
-        .modify(b => {
-          b.at = { page, topic: topicId };
-          if (!b.read?.includes(page)) b.read = [...(b.read ?? []), page];
+      void db.transaction('rw', db.bookProgress, async () => {
+        const p = (await db.bookProgress.get(book.id)) ?? { id: book.id };
+        await db.bookProgress.put({
+          ...p,
+          at: { page, topic: topicId },
+          read: p.read?.includes(page) ? p.read : [...(p.read ?? []), page],
         });
+      });
       const location = new URLSearchParams({ book: book.id, ...(topicId ? { topic: topicId } : { page: String(page) }) });
       if (location.toString() !== params.toString()) setParams(location, { replace: true });
     }, 800);

@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, ChevronDown, Minus, Plus } from 'lucide-react';
 import { Fragment, useState } from 'react';
+import { useCompactLayout } from '@/app/mobile-navigation';
 import { COLORS } from '@/components/stats';
 import { cn } from '@/lib/utils';
 import type { Row } from './performance';
@@ -76,7 +77,7 @@ function Bar({ row, bars }: { row: Row; bars: Bars }) {
   const base = bars.show === 'usage' ? row.total : row.correct + row.incorrect + row.omitted;
   const parts: [string, number][] = bars.show === 'usage' ? [[COLORS.used, row.used]] : bars.kinds.map(k => [COLORS[k], row[k]]);
   return (
-    <div className="mt-1.5 flex h-[5px] w-48 gap-px overflow-hidden rounded-full bg-[#e9ecef]">
+    <div className="mt-1.5 flex h-[5px] w-full max-w-48 gap-px overflow-hidden rounded-full bg-[#e9ecef]">
       {base > 0 &&
         parts.map(([color, n]) => n > 0 && <span key={color} style={{ width: `${(n / base) * 100}%`, background: color }} />)}
     </div>
@@ -108,8 +109,9 @@ export function Breakdown({
   prank?: (name: string) => number | null;
 }) {
   const [open, setOpen] = useState<Set<string>>(new Set());
+  const compact = useCompactLayout(); // phones show Name, Usage and Correct only, as UWorld's app does
   const [sort, setSort] = useState<{ key: Col['key']; desc: boolean }>({ key: 'name', desc: false });
-  const cols: Col[] = [
+  const all: Col[] = [
     { key: 'name', label: 'Name' },
     usage ? { key: 'used', label: 'Usage' } : { key: 'total', label: 'Total Q' },
     { key: 'correct', label: 'Correct Q' },
@@ -117,6 +119,7 @@ export function Breakdown({
     { key: 'omitted', label: 'Omitted Q' },
     ...(prank ? [{ key: 'prank' as const, label: 'P-Rank' }] : []),
   ];
+  const cols = compact ? all.slice(0, 3) : all;
   const value = (r: Row, k: Col['key']) => (k === 'prank' ? (prank?.(r.name) ?? -1) : (r[k] ?? -1));
   const sorted = [...rows].sort((a, b) => {
     const x = value(a, sort.key);
@@ -140,9 +143,9 @@ export function Breakdown({
       </td>
       <td className="px-3">{usage ? `${r.used}/${r.total}` : r.total}</td>
       <td className="px-3">{share(r.correct, r)}</td>
-      <td className="px-3">{share(r.incorrect, r)}</td>
-      <td className="px-3">{share(r.omitted, r)}</td>
-      {prank && <td className="px-3">{ordinal(prank(r.name))}</td>}
+      {!compact && <td className="px-3">{share(r.incorrect, r)}</td>}
+      {!compact && <td className="px-3">{share(r.omitted, r)}</td>}
+      {prank && !compact && <td className="px-3">{ordinal(prank(r.name))}</td>}
     </>
   );
 

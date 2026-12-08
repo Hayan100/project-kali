@@ -129,14 +129,16 @@ export function QuestionView({
                   id={`${choiceId}-${l}`}
                   className={cn('flex min-w-0 items-start gap-1', struck && 'text-muted-foreground line-through')}
                 >
-                  <span>{l}.</span>
+                  <span className="shrink-0 whitespace-nowrap">{l}.</span>
                   <div
                     className="prose-q choice-content min-w-0"
                     // biome-ignore lint/security/noDangerouslySetInnerHtml: sanitized by safeHtml
                     dangerouslySetInnerHTML={safeHtml(question.choices[l] ?? '', question.images)}
                   />
-                  {showStats && `(${stats.choice(l)}%)`}
-                  {sourceStats?.choices?.[l] !== undefined && `(${sourceStats.choices[l]}% source)`}
+                  {showStats && <span className="shrink-0 whitespace-nowrap">({stats.choice(l)}%)</span>}
+                  {sourceStats?.choices?.[l] !== undefined && (
+                    <span className="shrink-0 whitespace-nowrap">({sourceStats.choices[l]}% source)</span>
+                  )}
                 </div>
               </div>
               {elimination &&

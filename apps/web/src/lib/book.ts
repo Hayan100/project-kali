@@ -26,6 +26,19 @@ export function openPdf(blob: Blob) {
   return pdfjs.getDocument({ range, disableAutoFetch: true, rangeChunkSize: 1 << 20 });
 }
 
+// The last book opened stays open, so leaving the reader for the topic list and coming back is instant.
+let cached: { id: string; task: ReturnType<typeof openPdf> } | undefined;
+export function openBookPdf(id: string, blob: Blob): Promise<Pdf> {
+  if (cached?.id !== id) {
+    void cached?.task.destroy();
+    cached = { id, task: openPdf(blob) };
+    cached.task.promise.catch(() => {
+      if (cached?.id === id) cached = undefined; // let the next open try again
+    });
+  }
+  return cached.task.promise;
+}
+
 type Vp = { convertToViewportPoint(x: number, y: number): number[] };
 /** PDF rect [x1, y1, x2, y2] to viewport pixels, normalized so x1 < x2 and y1 < y2. */
 export const toViewRect = (vp: Vp, r: number[]) => {

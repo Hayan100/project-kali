@@ -1,122 +1,112 @@
-import { ArrowLeft, ArrowRight, Bookmark, ListOrdered, Menu } from 'lucide-react';
-import { useState } from 'react';
-import { MobileHeader, MobileNav, MobileNavButton } from '@/app/mobile-navigation';
-import { Button } from '@/components/ui/button';
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Bookmark,
+  Calculator,
+  ChevronDown,
+  CirclePause,
+  CircleStop,
+  FlaskConical,
+  type LucideIcon,
+  MessageSquare,
+  NotebookText,
+  Settings,
+  StickyNote,
+  Zap,
+} from 'lucide-react';
+import type { ComponentProps } from 'react';
+import { cn } from '@/lib/utils';
 import { EndBlockDialog } from './player-dialogs';
 import { usePlayer } from './player-store';
 import { useSettings } from './settings-store';
 import { clockMs, formatClock } from './test-model';
 import type { ChromeProps } from './uworld-chrome';
 
-export function MobilePlayerHeader({ test }: Pick<ChromeProps, 'test'>) {
-  const showTimer = useSettings(s => s.showTimer);
-  const marked = test.items[test.position]?.marked;
+// The phone player, laid out like UWorld's app: icon-only bars in the player colour above and below the question.
+type IconProps = ComponentProps<'button'> & { icon: LucideIcon; label: string; active?: boolean };
+
+function Icon({ icon: Glyph, label, active, className, ...props }: IconProps) {
   return (
-    <MobileHeader title={`Question ${test.position + 1}/${test.items.length}`} home={false}>
-      {showTimer && test.status !== 'completed' && (
-        <span className="shrink-0 text-sm tabular-nums" role="timer" aria-label="Test timer">
-          {formatClock(clockMs(test))}
-        </span>
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      {...props}
+      className={cn(
+        'grid size-11 shrink-0 place-items-center rounded text-(--bar-icon) active:bg-white/10 disabled:opacity-35',
+        className,
       )}
-      <Button
-        variant="ghost"
-        size="icon"
-        className="size-11 shrink-0"
-        aria-label="Mark question"
-        aria-pressed={marked}
-        onClick={() => usePlayer.getState().toggleMark()}
-      >
-        <Bookmark className={marked ? 'fill-primary text-primary' : undefined} />
-      </Button>
-    </MobileHeader>
+    >
+      <Glyph className={cn('size-6 stroke-[1.6]', active && 'fill-current')} />
+    </button>
   );
 }
 
-export function MobilePlayerNavigation({
-  test,
-  features,
-  busy,
-  onNavigator,
-  onSettings,
-  onNotes,
-  onCalculator,
-  onLabs,
-  onFlashcard,
-  onNotebook,
-  onFeedback,
-  onSuspend,
-  onEnd,
-  onExit,
-}: ChromeProps) {
-  const [menu, setMenu] = useState(false);
-  const done = test.status === 'completed';
-  const tools = [
-    { label: 'Settings', action: onSettings },
-    { label: 'Notes', action: onNotes },
-    { label: 'Calculator', action: onCalculator },
-    ...(features.includes('labValues') ? [{ label: 'Lab values', action: onLabs }] : []),
-    ...(features.includes('flashcards') ? [{ label: 'Flashcards', action: onFlashcard }] : []),
-    ...(features.includes('notebook') ? [{ label: 'My Notebook', action: onNotebook }] : []),
-    ...(onFeedback ? [{ label: 'Feedback', action: onFeedback }] : []),
-  ];
+export function MobilePlayerHeader({ test, features, onNavigator, onSettings, onLabs, onFlashcard, onNotebook }: ChromeProps) {
+  const showTimer = useSettings(s => s.showTimer);
+  const marked = test.items[test.position]?.marked;
   return (
-    <>
-      <MobileNav label="Test navigation">
-        <MobileNavButton
-          label="Previous"
-          icon={ArrowLeft}
-          disabled={test.position === 0 || busy}
-          onClick={() => usePlayer.getState().goTo(test.position - 1)}
+    <header className="flex h-14 shrink-0 items-center bg-(--bar) px-1 text-white">
+      <div className="flex flex-1 items-center">
+        <Icon
+          icon={Bookmark}
+          label="Mark question"
+          aria-pressed={marked}
+          active={marked}
+          onClick={() => usePlayer.getState().toggleMark()}
         />
-        <MobileNavButton label="Questions" icon={ListOrdered} onClick={onNavigator} />
-        <MobileNavButton label="Menu" icon={Menu} expanded={menu} onClick={() => setMenu(true)} />
-        <MobileNavButton
-          label="Next"
-          icon={ArrowRight}
-          disabled={test.position === test.items.length - 1 || busy}
-          onClick={() => usePlayer.getState().goTo(test.position + 1)}
-        />
-      </MobileNav>
-      <Sheet open={menu} onOpenChange={setMenu}>
-        <SheetContent side="bottom" className="mobile-app-sheet max-h-[84dvh] gap-3 overflow-y-auto rounded-t-2xl p-4">
-          <SheetTitle>Test menu</SheetTitle>
-          <SheetDescription className="sr-only">Study tools and test actions</SheetDescription>
-          <div className="grid grid-cols-2 gap-2">
-            {tools.map(({ label, action }) => (
-              <Button
-                key={label}
-                variant="outline"
-                className="min-h-11 min-w-0 whitespace-normal"
-                onClick={() => {
-                  setMenu(false);
-                  action();
-                }}
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-2 border-t pt-3">
-            {done ? (
-              <Button className="min-h-11" onClick={onExit}>
-                Exit review
-              </Button>
-            ) : (
-              <>
-                <Button variant="outline" className="min-h-11" onClick={onSuspend} disabled={busy}>
-                  Suspend test
-                </Button>
-                <EndBlockDialog test={test} onEnd={onEnd}>
-                  <Button variant="destructive" className="min-h-11" disabled={busy}>
-                    End test
-                  </Button>
-                </EndBlockDialog>
-              </>
-            )}
-          </div>
-        </SheetContent>
-      </Sheet>
-    </>
+        {features.includes('flashcards') && (
+          <Icon icon={Zap} label="Flashcards" onMouseDown={e => e.preventDefault()} onClick={onFlashcard} />
+        )}
+        {features.includes('notebook') && (
+          <Icon icon={NotebookText} label="My Notebook" onMouseDown={e => e.preventDefault()} onClick={onNotebook} />
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={onNavigator}
+        aria-label="Open question list"
+        className="flex min-h-11 shrink-0 items-center gap-1 px-2 text-base tabular-nums"
+      >
+        {test.position + 1}/{test.items.length} <ChevronDown className="size-4 text-(--bar-icon)" />
+      </button>
+      <div className="flex flex-1 items-center justify-end">
+        <Icon icon={Settings} label="Settings" onClick={onSettings} />
+        {features.includes('labValues') && <Icon icon={FlaskConical} label="Lab values" onClick={onLabs} />}
+        {showTimer && test.status !== 'completed' && (
+          <span role="timer" aria-label="Test timer" className="flex flex-col items-end px-1 leading-none tabular-nums">
+            <span className="text-[15px]">{formatClock(clockMs(test))}</span>
+            <span className="mt-0.5 text-[10px] text-white/70">{clockMs(test) >= 3_600_000 ? 'hh:mm:ss' : 'mm:ss'}</span>
+          </span>
+        )}
+      </div>
+    </header>
+  );
+}
+
+export function MobilePlayerNavigation({ test, busy, onNotes, onCalculator, onFeedback, onSuspend, onEnd, onExit }: ChromeProps) {
+  const { goTo } = usePlayer.getState();
+  const done = test.status === 'completed';
+  return (
+    <nav aria-label="Test navigation" className="flex h-14 shrink-0 items-center justify-between bg-(--bar) px-1">
+      {done ? (
+        <Icon icon={CircleStop} label="Exit review" onClick={onExit} />
+      ) : (
+        <EndBlockDialog test={test} onEnd={onEnd}>
+          <Icon icon={CircleStop} label="End test" disabled={busy} />
+        </EndBlockDialog>
+      )}
+      {!done && <Icon icon={CirclePause} label="Suspend test" onClick={onSuspend} disabled={busy} />}
+      <Icon icon={MessageSquare} label="Feedback" onClick={onFeedback} disabled={!onFeedback} />
+      <Icon icon={StickyNote} label="Notes" onClick={onNotes} />
+      <Icon icon={Calculator} label="Calculator" onClick={onCalculator} />
+      <Icon icon={ArrowLeft} label="Previous" disabled={test.position === 0 || busy} onClick={() => goTo(test.position - 1)} />
+      <Icon
+        icon={ArrowRight}
+        label="Next"
+        disabled={test.position === test.items.length - 1 || busy}
+        onClick={() => goTo(test.position + 1)}
+      />
+    </nav>
   );
 }

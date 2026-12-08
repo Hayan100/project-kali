@@ -61,6 +61,7 @@ export const router = createBrowserRouter([
             children: [
               { index: true, element: <CreateTestPage />, handle: { title: 'NBME Exams' } },
               { path: 'performance', element: <PerformancePage />, handle: { title: 'NBME Performance' } },
+              { path: 'tests/:testId', element: <ResultsPage />, handle: { title: 'NBME Result' } },
             ],
           },
         ],

@@ -3,6 +3,7 @@ import { ChartNoAxesColumn, ChevronLeft, ChevronRight, CirclePlay, ListChecks, M
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useBank } from '@/app/bank-shell';
+import { useCompactLayout } from '@/app/mobile-navigation';
 import { PageSkeleton } from '@/components/skeleton';
 import {
   AlertDialog,
@@ -19,6 +20,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { createTest, score } from '@/features/player/test-model';
 import { useIndex } from '@/lib/content';
 import { db, deleteTest, type TestRecord } from '@/lib/db';
+import { cn } from '@/lib/utils';
 import { modeLabels, nextName, oneOrMultiple } from './pools';
 
 const PER_PAGE = 10;
@@ -34,6 +36,8 @@ export function PreviousTestsPage() {
   const [page, setPage] = useState(0);
   const [renaming, setRenaming] = useState<TestRecord>();
   const [deleting, setDeleting] = useState<TestRecord>();
+  const [picked, setPicked] = useState<TestRecord>();
+  const compact = useCompactLayout();
 
   if (!questions || !tests) return <PageSkeleton stats={false} />;
 
@@ -53,6 +57,147 @@ export function PreviousTestsPage() {
     await db.tests.add(test);
     navigate(`/bank/${bank.id}/test/${test.id}`);
   };
+
+  if (compact) {
+    const go = (to: string) => {
+      setPicked(undefined);
+      navigate(to);
+    };
+    const option = 'flex min-h-12 w-full items-center px-2 text-left text-base text-[#212529] active:bg-[#f3f3f4]';
+    return (
+      <div className="-m-3 min-h-[calc(100%+1.5rem)] bg-white text-[#3c4a57]">
+        <div className="flex min-h-14 items-center gap-3 border-b px-4">
+          <span className="shrink-0 text-base">
+            {rows.length} Total Test{rows.length === 1 ? '' : 's'}
+          </span>
+          <label className="ml-auto flex min-w-0 items-center gap-2">
+            <input
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              placeholder="Search"
+              aria-label="Search tests by name"
+              className="w-full min-w-0 py-1 text-right outline-none"
+            />
+            <Search className="size-5 shrink-0 text-[#5d6672]" />
+          </label>
+        </div>
+        <ul>
+          {rows.map(t => (
+            <li key={t.id} className="border-b">
+              <button type="button" onClick={() => setPicked(t)} className="flex w-full items-stretch text-left">
+                <span className="grid w-24 shrink-0 place-items-center bg-[#f3f3f4] text-base">
+                  {t.status === 'completed' ? `${score(t).percent}%` : '-'}
+                </span>
+                <span className="min-w-0 flex-1 px-3 py-3 text-[15px] leading-6 text-[#5d6672]">
+                  <span className="block truncate">
+                    {t.name ? `${t.name} - ` : ''}#{t.id.slice(0, 8)}
+                  </span>
+                  <span className="block">
+                    {new Date(t.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+                  </span>
+                  <span className="block truncate">
+                    {t.items.length} Qs - {modeLabels(t).join(' ')}
+                    {t.pool ? `, ${t.pool}` : ''}
+                  </span>
+                </span>
+                <ChevronRight className="mr-3 size-6 self-center text-primary" />
+              </button>
+            </li>
+          ))}
+          {!rows.length && (
+            <li className="py-10 text-center text-[#8d99a6]">
+              {tests.length ? 'No tests match your search.' : 'No tests yet. Create one from Create Test.'}
+            </li>
+          )}
+        </ul>
+        <Dialog open={!!picked} onOpenChange={o => !o && setPicked(undefined)}>
+          <DialogContent className="max-w-[calc(100%-3rem)] gap-1 p-5">
+            <DialogHeader className="text-left">
+              <DialogTitle>Test {picked?.name}</DialogTitle>
+              <p className="text-sm text-[#8d99a6]">Select an option for this test.</p>
+            </DialogHeader>
+            {picked && (
+              <div className="mt-2">
+                <button type="button" className={option} onClick={() => go(`/bank/${bank.id}/test/${picked.id}`)}>
+                  {picked.status === 'completed' ? 'Start Review' : 'Resume Test'}
+                </button>
+                {picked.status === 'completed' && (
+                  <>
+                    <button type="button" className={option} onClick={() => go(`/bank/${bank.id}/tests/${picked.id}`)}>
+                      Results
+                    </button>
+                    <button
+                      type="button"
+                      className={option}
+                      onClick={() => go(`/bank/${bank.id}/tests/${picked.id}?tab=analysis`)}
+                    >
+                      Analysis
+                    </button>
+                  </>
+                )}
+                {picked.status === 'completed' && picked.items.some(i => i.correct === false) && (
+                  <button
+                    type="button"
+                    className={option}
+                    onClick={() => {
+                      setPicked(undefined);
+                      void retakeIncorrect(picked);
+                    }}
+                  >
+                    Retake Incorrect
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={option}
+                  onClick={() => {
+                    setRenaming(picked);
+                    setPicked(undefined);
+                  }}
+                >
+                  Edit Test Name
+                </button>
+                <button
+                  type="button"
+                  className={cn(option, 'text-destructive')}
+                  onClick={() => {
+                    setDeleting(picked);
+                    setPicked(undefined);
+                  }}
+                >
+                  Delete Test
+                </button>
+                <button
+                  type="button"
+                  className={cn(option, 'justify-center text-[#8d99a6]')}
+                  onClick={() => setPicked(undefined)}
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+        {renaming && <RenameDialog test={renaming} onClose={() => setRenaming(undefined)} />}
+        <AlertDialog open={!!deleting} onOpenChange={o => !o && setDeleting(undefined)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete test {deleting?.name}?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Its answers, marks and highlights are removed from this device. This cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" onClick={() => deleting && deleteTest(deleting)}>
+                Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-6xl rounded-xl border border-[#e7eaec] bg-white p-5 text-sm text-[#3c4a57]">

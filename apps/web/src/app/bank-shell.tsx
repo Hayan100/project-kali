@@ -5,11 +5,13 @@ import {
   type BookOpen,
   CalendarDays,
   ChartLine,
+  ChartNoAxesColumn,
   ChevronDown,
   ChevronRight,
   ClipboardCheck,
   ClipboardList,
   FileCheck2,
+  FilePlus2,
   History,
   House,
   LayoutDashboard,
@@ -24,7 +26,6 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation, useMatches, useNavigate, useOutletContext, useParams } from 'react-router';
-import { BookIcon, HomeIcon, PlannerIcon, PlusIcon, PulseIcon } from '@/components/nav-icons';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { useAccount } from '@/lib/account';
@@ -34,7 +35,7 @@ import { banks } from '@/lib/content';
 import { useDownloads } from '@/lib/downloads';
 import { startSync } from '@/lib/sync';
 import { cn } from '@/lib/utils';
-import { FloatingNav, MobileHeader, useCompactLayout } from './mobile-navigation';
+import { FloatingNav, MenuButton, MobileHeader, useCompactLayout } from './mobile-navigation';
 import { UserMenu } from './user-menu';
 
 type NavItem = {
@@ -102,7 +103,6 @@ export function BankShell() {
   const visible = (items: NavItem[]) =>
     items.filter(n => (!n.feature || bank.features.includes(n.feature)) && (n.label !== 'NBME Exams' || nbme));
 
-  const base = `/bank/${bank.id}`;
   const navigation = (
     <nav aria-label="Bank navigation" className="py-2">
       {visible(NAV).map(item =>
@@ -116,9 +116,9 @@ export function BankShell() {
   );
 
   return (
-    <div className="flex h-dvh min-w-0">
+    <div className="flex h-dvh min-w-0 print:block print:h-auto">
       {!compact && desktopSidebar && (
-        <aside id="bank-navigation" className="flex w-[250px] shrink-0 flex-col overflow-y-auto bg-[#1b1c20]">
+        <aside id="bank-navigation" className="flex print:hidden w-[250px] shrink-0 flex-col overflow-y-auto bg-[#1b1c20]">
           <div className="flex flex-col items-center gap-1 bg-[#26272c] px-4 py-6 text-white">
             <img src="/logo-dark.webp" alt={APP_NAME} width={1047} height={454} className="mb-1 w-40" />
             <span className="text-center text-sm font-semibold tracking-wide text-white/90 uppercase">{bank.name}</span>
@@ -132,24 +132,11 @@ export function BankShell() {
 
       <div className="flex min-w-0 flex-1 flex-col bg-[#f3f3f4]">
         {compact ? (
-          <MobileHeader
-            title={title}
-            start={
-              <button
-                type="button"
-                aria-label="Open bank menu"
-                aria-expanded={mobileSidebar}
-                onClick={() => setMobileMenuAt(pathname)}
-                className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-white shadow-sm active:scale-95"
-              >
-                <Menu className="size-5" />
-              </button>
-            }
-          >
+          <MobileHeader title={title} start={<MenuButton open={mobileSidebar} onOpen={() => setMobileMenuAt(pathname)} />}>
             <UserMenu compact />
           </MobileHeader>
         ) : (
-          <header className="flex min-h-16 shrink-0 items-center gap-4 bg-white px-4">
+          <header className="flex min-h-16 shrink-0 print:hidden items-center gap-4 bg-white px-4">
             <button
               type="button"
               aria-label="Toggle bank navigation"
@@ -167,7 +154,12 @@ export function BankShell() {
             <UserMenu />
           </header>
         )}
-        <main className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip', compact ? 'p-3 pb-32' : 'p-6 lg:px-12')}>
+        <main
+          className={cn(
+            'min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip print:overflow-visible print:p-0',
+            compact ? 'p-3 pb-28' : 'p-6 lg:px-12',
+          )}
+        >
           <Outlet context={bank} />
         </main>
         {compact && (
@@ -175,19 +167,19 @@ export function BankShell() {
             <FloatingNav
               label="Bank shortcuts"
               items={[
-                { label: 'Dashboard', to: base, icon: HomeIcon, end: true },
-                { label: 'Planner', to: `${base}/planner`, icon: PlannerIcon },
-                { label: 'Create Test', to: `${base}/create`, icon: PlusIcon, main: true },
-                { label: 'Library', to: `${base}/library`, icon: BookIcon },
-                { label: 'Performance', to: `${base}/performance`, icon: PulseIcon },
+                { label: 'Home', to: `/bank/${bank.id}`, icon: House, end: true },
+                { label: 'Planner', to: `/bank/${bank.id}/planner`, icon: CalendarDays },
+                { label: 'New Test', to: `/bank/${bank.id}/create`, icon: FilePlus2 },
+                { label: 'Library', to: `/bank/${bank.id}/library`, icon: Library },
+                { label: 'Stats', to: `/bank/${bank.id}/performance`, icon: ChartNoAxesColumn, end: true },
               ]}
             />
             <Sheet open={mobileSidebar} onOpenChange={open => setMobileMenuAt(open ? pathname : undefined)}>
               <SheetContent
                 side="left"
-                className="w-[280px] max-w-[85vw] gap-0 overflow-y-auto border-none bg-[#1b1c20] p-0 text-white"
+                className="w-[300px] max-w-[85vw] gap-0 overflow-y-auto border-none bg-[#1b1c20] p-0 text-white"
               >
-                <div className="flex flex-col items-center gap-1 bg-[#26272c] px-4 pt-8 pb-6">
+                <div className="flex flex-col items-center gap-1 bg-[#26272c] px-4 pt-10 pb-6">
                   <img src="/logo-dark.webp" alt={APP_NAME} width={1047} height={454} className="mb-1 w-40" />
                   <SheetTitle className="text-center text-sm font-semibold tracking-wide text-white/90 uppercase">
                     {bank.name}

@@ -172,8 +172,8 @@ function Browse({
   const hit = (c: Card) => !q || `${textOf(c.front)} ${textOf(c.back)} ${c.tags.join(' ')}`.toLowerCase().includes(q);
   return (
     <>
-      <div className="mb-4 flex items-center gap-4">
-        <label className={searchBox}>
+      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <label className={cn(searchBox, 'basis-full sm:basis-auto')}>
           <input
             value={query}
             onChange={e => setQuery(e.target.value)}

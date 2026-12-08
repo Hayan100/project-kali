@@ -32,9 +32,5 @@ describe('bankStats', () => {
     expect(s.usage).toBe(67);
     expect(s.score).toBe(50); // q1 correct (latest), q2 omitted
     expect(s.completed).toBe(2);
-    expect(s.bySubject).toEqual([
-      { subject: 'Path', total: 2, used: 2, score: 50 },
-      { subject: 'Pharm', total: 1, used: 0, score: null },
-    ]);
   });
 });

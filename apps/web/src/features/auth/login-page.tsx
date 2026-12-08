@@ -1,7 +1,6 @@
 import { ChevronDown, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { DEVICE_NOTICE } from '@/lib/account';
 import { APP_NAME } from '@/lib/brand';
 import { sendReset, setPassword, signIn, signInWithGoogle, signUp } from '@/lib/supabase';
 
@@ -190,7 +189,7 @@ export function Shell({ title, sub, children }: { title: string; sub?: ReactNode
       <ArtPanel />
       <section className="relative grid min-w-0 place-items-center px-5 py-10 lg:px-12">
         <div className="w-full max-w-[440px]">
-          <img src="/logo.webp" alt={APP_NAME} width={1047} height={454} className="mb-10 h-14 w-auto" />
+          <img src="/logo.webp" alt={APP_NAME} width={1047} height={454} className="mx-auto mb-10 h-20 w-auto sm:h-24" />
           <h1 className="text-[34px] leading-tight font-medium text-[#0d1b3e]">{title}</h1>
           {sub && <p className="mt-2 text-[17px] text-[#6b7280]">{sub}</p>}
           <div className="mt-8 space-y-5">{children}</div>
@@ -395,10 +394,6 @@ const Or = () => (
 );
 
 export function LoginPage() {
-  const [deviceNotice] = useState(() => sessionStorage.getItem(DEVICE_NOTICE));
-  useEffect(() => {
-    sessionStorage.removeItem(DEVICE_NOTICE);
-  }, []);
   const [mode, setMode] = useState<Mode>('signin');
   const [sent, setSent] = useState('');
   const [emailOpen, setEmailOpen] = useState(false);
@@ -411,11 +406,6 @@ export function LoginPage() {
     <button type="button" className={`text-sm ${link}`} onClick={go('reset')}>
       Forgot password?
     </button>
-  );
-  const notice = deviceNotice && (
-    <span role="status" className="mb-3 block rounded-md border bg-muted p-3 text-sm">
-      {deviceNotice}
-    </span>
   );
 
   if (sent)
@@ -431,15 +421,7 @@ export function LoginPage() {
   const t = TEXT[mode];
   const showForm = mode === 'reset' || emailOpen;
   return (
-    <Shell
-      title={t.title}
-      sub={
-        <>
-          {notice}
-          {t.sub}
-        </>
-      }
-    >
+    <Shell title={t.title} sub={t.sub}>
       {mode !== 'reset' && <GoogleButton label={t.google} />}
       {mode !== 'reset' && <Or />}
       {showForm ? (

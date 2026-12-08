@@ -49,9 +49,15 @@ export function ResultsPage() {
   return (
     <div className="mx-auto max-w-6xl rounded-xl border border-[#e7eaec] bg-white p-5 text-sm text-[#3c4a57]">
       <div className="mb-5 flex flex-wrap items-center gap-6">
-        <Link to={`/bank/${bank.id}/tests`} className={cn(blue, 'flex items-center gap-1 text-base')}>
-          <ArrowLeft className="size-4" /> Previous Tests
-        </Link>
+        {bank.testMode === 'forms' ? (
+          <Link to="../performance" className={cn(blue, 'flex items-center gap-1 text-base')}>
+            <ArrowLeft className="size-4" /> NBME Performance
+          </Link>
+        ) : (
+          <Link to={`/bank/${bank.id}/tests`} className={cn(blue, 'flex items-center gap-1 text-base')}>
+            <ArrowLeft className="size-4" /> Previous Tests
+          </Link>
+        )}
         <span className="text-lg font-light">Test Name: {test.name ?? '-'}</span>
         <button
           type="button"

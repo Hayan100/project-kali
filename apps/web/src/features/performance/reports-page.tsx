@@ -1,12 +1,13 @@
-import { FilePlus2, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { useState } from 'react';
-import { Link } from 'react-router';
-import { useBank } from '@/app/bank-shell';
+import { useSearchParams } from 'react-router';
+import { useCompactLayout } from '@/app/mobile-navigation';
 import { PageSkeleton } from '@/components/skeleton';
+import { StudyRecommendations } from '@/features/dashboard/study-recommendations';
 import { rank } from '@/lib/stats';
 import { cn } from '@/lib/utils';
 import { BarControls, type Bars, Breakdown, DEFAULT_BARS } from './breakdown';
-import type { Group, Row } from './performance';
+import type { Group } from './performance';
 import { Sheet, usePerformance } from './performance-page';
 
 type Tab = Group | 'recommend';
@@ -21,9 +22,11 @@ const OTHER: Partial<Record<Group, Group>> = { subject: 'system', system: 'subje
 
 export function ReportsPage() {
   const data = usePerformance();
-  const [tab, setTab] = useState<Tab>('subject');
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(params.get('tab') === 'recommend' ? 'recommend' : 'subject');
   const [query, setQuery] = useState('');
   const [bars, setBars] = useState<Bars>(DEFAULT_BARS);
+  const compact = useCompactLayout();
   if (!data) return <PageSkeleton stats={false} />;
   const { p, hist } = data;
 
@@ -43,7 +46,16 @@ export function ReportsPage() {
     </div>
   );
 
-  if (tab === 'recommend') return <Sheet title={tabs}>{<Recommendations rows={p.report('system')} />}</Sheet>;
+  if (tab === 'recommend')
+    return (
+      <Sheet title={tabs}>
+        <p className="mb-5 text-[#8d99a6]">
+          Ordered by priority: the areas where a low score meets a large share of the exam come first. NBME Basis uses your
+          completed NBME exams.
+        </p>
+        <StudyRecommendations questions={data.questions} tests={data.tests} />
+      </Sheet>
+    );
 
   const rows = p.report(tab).filter(r => r.name.toLowerCase().includes(query.toLowerCase()));
   const scores = new Map(rows.map(r => [r.name, r.score]));
@@ -53,8 +65,8 @@ export function ReportsPage() {
   return (
     <Sheet title={tabs}>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-        <BarControls value={bars} onChange={setBars} />
-        <label className="flex w-64 items-center border-b border-[#ccc] print:hidden">
+        {!compact && <BarControls value={bars} onChange={setBars} />}
+        <label className="flex w-full items-center border-b border-[#ccc] sm:w-64 print:hidden">
           <input
             type="search"
             placeholder="Search"
@@ -75,59 +87,5 @@ export function ReportsPage() {
         prank={h ? name => rank(hist[`${h}:${name}`], scores.get(name) ?? null)?.percentile ?? null : undefined}
       />
     </Sheet>
-  );
-}
-
-/** Systems to study first: the lowest scores among systems answered, then systems not yet started. */
-function Recommendations({ rows }: { rows: Row[] }) {
-  const bank = useBank();
-  const ordered = [...rows].sort((a, b) => (a.score ?? 101) - (b.score ?? 101) || a.name.localeCompare(b.name));
-  return (
-    <>
-      <p className="mb-5 text-[#8d99a6]">
-        Study recommendations are ordered by your performance so far: start from the top of the list to work on the areas where
-        you have the most to gain.
-      </p>
-      <table className="w-full text-sm">
-        <thead className="bg-[#f3f3f4] text-left text-xs uppercase">
-          <tr>
-            <th className="px-3 py-3 font-semibold">Systems</th>
-            <th className="px-3 py-3 font-semibold">Your Score</th>
-            <th className="px-3 py-3 font-semibold">Usage</th>
-            <th className="px-3 py-3 font-semibold">Priority Rank</th>
-            <th className="px-3 py-3" />
-          </tr>
-        </thead>
-        <tbody>
-          {ordered.map((r, i) => (
-            <tr key={r.name} className="border-b border-[#f1f1f1]">
-              <td className="px-3 py-3">{r.name}</td>
-              <td className="px-3">
-                <span className="flex items-center gap-3">
-                  <span className="h-[3px] w-14 rounded bg-[#e9ecef]">
-                    <span className="block h-full rounded bg-used" style={{ width: `${r.score ?? 0}%` }} />
-                  </span>
-                  {r.score === null ? '-' : `${r.score}%`}
-                </span>
-              </td>
-              <td className="px-3">
-                {r.used}/{r.total}
-              </td>
-              <td className="px-3">{i + 1}</td>
-              <td className="px-3 text-right">
-                <Link
-                  to={`/bank/${bank.id}/create`}
-                  aria-label={`Create a test on ${r.name}`}
-                  title="Create a test"
-                  className="text-used"
-                >
-                  <FilePlus2 className="inline size-4" />
-                </Link>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </>
   );
 }

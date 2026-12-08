@@ -169,7 +169,7 @@ export function PlayerPage() {
       data-compact-player={compact || undefined}
       className={cn('player flex h-dvh flex-col bg-background text-foreground', `theme-${theme}`, nbme && 'player-nbme')}
     >
-      {compact ? <MobilePlayerHeader test={test} /> : nbme ? <NbmeTopBar {...chrome} /> : <UWorldTopBar {...chrome} />}
+      {compact ? <MobilePlayerHeader {...chrome} /> : nbme ? <NbmeTopBar {...chrome} /> : <UWorldTopBar {...chrome} />}
       {actionError && (
         <p role="alert" className="border-b px-4 py-2 text-destructive">
           {actionError}

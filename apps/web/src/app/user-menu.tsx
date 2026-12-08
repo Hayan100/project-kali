@@ -17,7 +17,9 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
           variant="ghost"
           size={compact ? 'icon' : 'sm'}
           aria-label="Account menu"
-          className={compact ? 'size-11 shrink-0' : 'min-w-0 max-w-[42%]'}
+          className={
+            compact ? 'size-11 shrink-0 rounded-full text-white hover:bg-white/15 hover:text-white' : 'min-w-0 max-w-[42%]'
+          }
         >
           {compact ? (
             <UserRound />
