@@ -21,3 +21,12 @@ const conf = 'apps/desktop/src-tauri/tauri.conf.json';
 const merged = merge(JSON.parse(readFileSync(conf, 'utf8')), JSON.parse(TAURI_BRAND));
 writeFileSync(conf, JSON.stringify(merged, null, 2));
 for (const value of [merged.productName, merged.mainBinaryName, merged.identifier]) console.log(`::add-mask::${value}`);
+
+// Let the app open the live site's downloads (update prompts), wherever the site is hosted.
+const site = WEB_ENV.match(/^VITE_SITE_URL=(.+)$/m)?.[1].trim();
+if (site) {
+  const capFile = 'apps/desktop/src-tauri/capabilities/default.json';
+  const cap = JSON.parse(readFileSync(capFile, 'utf8'));
+  cap.permissions.find(p => p.identifier === 'opener:allow-open-url').allow.push({ url: `${site}/downloads/*` });
+  writeFileSync(capFile, JSON.stringify(cap, null, 2));
+}

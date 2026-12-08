@@ -4,7 +4,6 @@ import { BookOpen, Lock, MoreVertical, RefreshCw, Search } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { profileOf, STUDY_EXAMS } from '@/features/setup/profile';
 import { useAccount } from '@/lib/account';
@@ -63,10 +62,10 @@ function PageHeader({
   action?: ReactNode;
 }) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-3 border-b border-[#e7eaec] pb-4">
+    <header className="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h1 className="text-[28px] font-light text-[#3c4450]">{title}</h1>
-        <p className="text-sm text-[#7a8494]">{subtitle}</p>
+        <h1 className="text-[34px] leading-tight font-normal text-[#1f2530] sm:text-[40px]">{title}</h1>
+        <p className="mt-1 text-[15px] text-[#6b7482]">{subtitle}</p>
         {refresh.failed && (
           <p role="status" className="mt-1 text-sm text-destructive">
             Could not refresh. Try again.
@@ -91,12 +90,37 @@ function PageHeader({
   );
 }
 
+const pill = 'rounded-full bg-[#e1edfc] px-6 text-[15px] font-medium text-[#1d5fbf] shadow-none hover:bg-[#d2e3fa]';
+
+/** One exam's QBanks under its own heading, as the account page groups subscriptions. */
+function ExamGroups({ list, revision }: { list: Bank[]; revision: number }) {
+  const exams = [...new Set(list.map(b => b.exam))];
+  return (
+    <div className="space-y-10">
+      {exams.map(exam => (
+        <section key={exam} aria-labelledby={`exam-${exam}`}>
+          <h2 id={`exam-${exam}`} className="border-b border-[#e3e6ea] pb-3 text-[26px] font-normal text-[#2d3540]">
+            {EXAMS[exam]}
+          </h2>
+          <div className="mt-1 space-y-3">
+            {list
+              .filter(b => b.exam === exam)
+              .map(bank => (
+                <BankCard key={bank.id} bank={bank} revision={revision} />
+              ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
 export function LauncherPage() {
   const { installed } = useCatalog();
   const refresh = useRefresh();
   return (
     <WorkspaceFrame>
-      <div className="mx-auto max-w-5xl space-y-6">
+      <div className="space-y-10">
         <PageHeader
           title="My QBanks"
           subtitle={installed.length ? 'Choose a QBank to continue studying.' : 'Your downloaded QBanks appear here.'}
@@ -104,26 +128,27 @@ export function LauncherPage() {
           action={
             remote &&
             installed.length > 0 && (
-              <Button variant="outline" size="sm" asChild>
-                <Link to="/get">QBank Library</Link>
+              <Button className={pill} asChild>
+                <Link to="/get">Browse QBank Library</Link>
               </Button>
             )
           }
         />
         {installed.length ? (
-          <div className="grid gap-4 lg:grid-cols-2">
-            {installed.map(bank => (
-              <BankCard key={bank.id} bank={bank} revision={refresh.revision} />
-            ))}
+          <div>
+            <ExamGroups list={installed} revision={refresh.revision} />
+            <p className="mt-3 text-[13px] text-[#1d5fbf]">
+              Downloaded QBanks work offline. Removing a download keeps your progress.
+            </p>
           </div>
         ) : (
-          <div className="rounded-[10px] border border-[#e7eaec] bg-white px-6 py-12 text-center">
+          <div className="rounded-2xl bg-[#f4f8fd] px-6 py-12 text-center">
             <BookOpen className="mx-auto size-9 text-[#b9c0ca]" />
             <h2 className="mt-3 text-lg font-semibold text-[#3c4450]">You don’t have any QBanks yet</h2>
             <p className="mx-auto mt-1 max-w-sm text-sm text-[#7a8494]">
               Browse the QBank Library and download the ones you want to study.
             </p>
-            <Button className="mt-5" asChild>
+            <Button className={`mt-5 ${pill}`} asChild>
               <Link to="/get">Browse QBank Library</Link>
             </Button>
           </div>
@@ -149,7 +174,7 @@ export function GetQBanksPage() {
   const chips = [['all', 'All'], ...Object.entries(STUDY_EXAMS).map(([k, v]) => [k, v.replace('USMLE ', '')])];
   return (
     <WorkspaceFrame>
-      <div className="mx-auto max-w-5xl space-y-6">
+      <div className="space-y-8">
         <PageHeader
           title="QBank Library"
           subtitle="Download a QBank to study it, even offline. It then appears in My QBanks."
@@ -163,7 +188,7 @@ export function GetQBanksPage() {
                 type="button"
                 aria-pressed={exam === value}
                 onClick={() => setExam(value)}
-                className={`rounded-full px-4 py-2 text-sm font-semibold transition ${exam === value ? 'bg-[#1f2530] text-white' : 'border border-[#e3e6ea] bg-white text-[#596375] hover:border-[#c9ced5]'}`}
+                className={`rounded-full px-4 py-2 text-sm font-medium transition ${exam === value ? 'bg-[#e1edfc] text-[#1d5fbf]' : 'border border-[#e3e6ea] bg-white text-[#596375] hover:border-[#c9ced5]'}`}
               >
                 {label}
               </button>
@@ -182,13 +207,9 @@ export function GetQBanksPage() {
           </div>
         </div>
         {shown.length ? (
-          <div className="grid gap-4 lg:grid-cols-2">
-            {shown.map(bank => (
-              <BankCard key={bank.id} bank={bank} revision={refresh.revision} />
-            ))}
-          </div>
+          <ExamGroups list={shown} revision={refresh.revision} />
         ) : (
-          <div className="rounded-2xl border border-dashed border-[#e0d4da] bg-white p-8 text-center text-muted-foreground">
+          <div className="rounded-2xl bg-[#f4f8fd] p-8 text-center text-[#6b7482]">
             {search ? 'No QBanks match this search.' : 'You have downloaded every QBank here. Find them in My QBanks.'}
           </div>
         )}
@@ -255,7 +276,7 @@ function BankCard({ bank, revision }: { bank: Bank; revision: number }) {
   };
 
   let action = (
-    <Button asChild>
+    <Button className={pill} asChild>
       <Link to={`/bank/${bank.id}`}>Launch</Link>
     </Button>
   );
@@ -286,16 +307,18 @@ function BankCard({ bank, revision }: { bank: Bank; revision: number }) {
     );
   else if (!ready)
     action = m ? (
-      <Button className="h-auto min-h-9 max-w-full whitespace-normal" onClick={() => run(() => downloadBank(bank.id))}>
+      <Button className={`h-auto min-h-10 max-w-full whitespace-normal ${pill}`} onClick={() => run(() => downloadBank(bank.id))}>
         {partials[bank.id] === m.release ? 'Resume download' : `${practiceLabel} (${mb(m.size - mediaBytes)})`}
       </Button>
     ) : (
-      <Button disabled>{error ? 'Download unavailable' : 'Checking download…'}</Button>
+      <Button className={pill} disabled>
+        {error ? 'Download unavailable' : 'Checking download…'}
+      </Button>
     );
 
   return (
-    <Card className="min-w-0 rounded-[10px] border-[#e7eaec] bg-white py-5 shadow-none">
-      <CardContent className="flex flex-wrap items-start gap-4 px-5">
+    <div className={`min-w-0 rounded-2xl p-5 ${locked ? 'bg-[#fdecee]' : 'bg-[#f4f8fd]'}`}>
+      <div className="flex flex-wrap items-center gap-4">
         <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-[#eef0f2] bg-white text-[#9b2541]">
           {bankLogos[bank.id] ? (
             <img className="size-12 object-contain" src={bankLogos[bank.id]} alt="" width={48} height={48} />
@@ -304,11 +327,11 @@ function BankCard({ bank, revision }: { bank: Bank; revision: number }) {
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="text-base font-semibold">{bank.name}</div>
+          <div className="text-xl font-medium text-[#1f2530]">{bank.name}</div>
           <div className="text-sm text-muted-foreground">
             {locked ? 'You do not have access to this bank. Ask your administrator to request access.' : bank.description}
           </div>
-          {coverage && <p className="mt-2 text-sm font-semibold text-[#754355]">{coverage}</p>}
+          {coverage && <p className="mt-1.5 text-sm font-medium text-[#3d4654]">{coverage}</p>}
           {!locked && ready && (m || !remote) && (
             <div className="mt-1 text-xs text-muted-foreground">
               {number.format(used)} {total > 0 && `/ ${number.format(total)}`} studied
@@ -332,7 +355,7 @@ function BankCard({ bank, revision }: { bank: Bank; revision: number }) {
             </Button>
           )}
           {!locked && split && m && ready && downloaded === m.release && transfer?.kind === 'media' && (
-            <Button asChild>
+            <Button className={pill} asChild>
               <Link to={`/bank/${bank.id}`}>Launch</Link>
             </Button>
           )}
@@ -368,7 +391,7 @@ function BankCard({ bank, revision }: { bank: Bank; revision: number }) {
             </DropdownMenu>
           )}
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }

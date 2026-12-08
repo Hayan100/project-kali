@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ChartNoAxesColumn, FilePlus2, ListChecks } from 'lucide-react';
+import { ChartNoAxesColumn, ChevronRight, FilePlus2, ListChecks } from 'lucide-react';
+import { Link } from 'react-router';
 import { useBank } from '@/app/bank-shell';
 import { PageSkeleton } from '@/components/skeleton';
 import { PlannerWidget } from '@/features/planner/planner-page';
@@ -15,18 +16,38 @@ export function DashboardPage() {
 
   if (!questions || !tests) return <PageSkeleton />;
   const s = bankStats(tests, questions);
+  const base = `/bank/${bank.id}`;
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 text-[#3c4a57]">
       <div className="grid gap-5 md:grid-cols-3">
-        <Stat label="Question Score" value={`${s.score}%`} note="Correct" icon={ChartNoAxesColumn} />
-        <Stat label="QBank Usage" value={`${s.usage}%`} note={`${s.used} / ${questions.length} Used`} icon={FilePlus2} />
-        <Stat label="Test Count" value={`${s.testPct}%`} note={`${s.completed} / ${s.tests} Completed`} icon={ListChecks} />
+        <Stat to={`${base}/performance`} label="Question Score" value={`${s.score}%`} note="Correct" icon={ChartNoAxesColumn} />
+        <Stat
+          to={`${base}/create`}
+          label="QBank Usage"
+          value={`${s.usage}%`}
+          note={`${s.used} / ${questions.length} Used`}
+          icon={FilePlus2}
+        />
+        <Stat
+          to={`${base}/tests`}
+          label="Test Count"
+          value={`${s.testPct}%`}
+          note={`${s.completed} / ${s.tests} Completed`}
+          icon={ListChecks}
+        />
       </div>
 
       <PlannerWidget bankId={bank.id} />
 
-      <Panel title="Performance by Subject">
+      <Panel
+        title="Performance by Subject"
+        action={
+          <Link to={`${base}/performance`} className="flex items-center text-sm text-[#1e88e5] hover:underline">
+            View performance <ChevronRight className="size-4" />
+          </Link>
+        }
+      >
         <table className="w-full text-sm">
           <thead className="text-left">
             <tr className="border-b">
@@ -59,9 +80,24 @@ export function DashboardPage() {
   );
 }
 
-function Stat({ label, value, note, icon: Icon }: { label: string; value: string; note: string; icon: typeof ListChecks }) {
+function Stat({
+  to,
+  label,
+  value,
+  note,
+  icon: Icon,
+}: {
+  to: string;
+  label: string;
+  value: string;
+  note: string;
+  icon: typeof ListChecks;
+}) {
   return (
-    <Panel>
+    <Link
+      to={to}
+      className="block rounded-[10px] border border-[#e7eaec] bg-white p-5 transition-shadow hover:border-[#cfd6dd] hover:shadow-md"
+    >
       <div className="flex items-center justify-between">
         <div>
           <div className="text-sm font-semibold text-[#596375]">{label}</div>
@@ -73,6 +109,6 @@ function Stat({ label, value, note, icon: Icon }: { label: string; value: string
           <Icon className="size-5" />
         </span>
       </div>
-    </Panel>
+    </Link>
   );
 }

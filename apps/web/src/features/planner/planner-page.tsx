@@ -837,7 +837,11 @@ export function PlannerWidget({ bankId }: { bankId: string }) {
             </Button>
           </div>
         </section>
-        <section className={card}>
+        <Link
+          to={`/bank/${bankId}/planner`}
+          aria-label="Study Plan Progress: open the Study Planner"
+          className={cn(card, 'block transition-shadow hover:border-[#cfd6dd] hover:shadow-md')}
+        >
           <h2 className="text-sm font-semibold text-[#596375]">Study Plan Progress</h2>
           <p className="mt-1">
             <b className="text-lg">0 / 0</b> <span className="text-sm">days remaining</span>
@@ -846,7 +850,7 @@ export function PlannerWidget({ bankId }: { bankId: string }) {
             <Donut parts={[{ label: 'No plan', value: 1, color: '#e9ecef' }]} />
           </div>
           <p className="mt-3 text-center text-xs text-[#8d99a6]">Your progress shows here once you have a plan.</p>
-        </section>
+        </Link>
       </div>
     );
 
@@ -908,7 +912,11 @@ export function PlannerWidget({ bankId }: { bankId: string }) {
           )}
         </ul>
       </section>
-      <section className={card}>
+      <Link
+        to={`/bank/${bankId}/planner`}
+        aria-label="Study Plan Progress: open the Study Planner"
+        className={cn(card, 'block transition-shadow hover:border-[#cfd6dd] hover:shadow-md')}
+      >
         <h2 className="text-sm font-semibold text-[#596375]">Study Plan Progress</h2>
         <p className="mt-1">
           <b className="text-lg">
@@ -927,7 +935,7 @@ export function PlannerWidget({ bankId }: { bankId: string }) {
             </span>
           ))}
         </p>
-      </section>
+      </Link>
     </div>
   );
 }
