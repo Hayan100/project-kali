@@ -1,4 +1,4 @@
-import { HeartHandshake } from 'lucide-react';
+import { HeartHandshake, Pencil } from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Combobox } from '@/components/combobox';
 import { Button } from '@/components/ui/button';
@@ -41,14 +41,37 @@ export function ProfilePage() {
   const [confirmation, setConfirmation] = useState('');
   const [status, setStatus] = useState<{ section: string } & NonNullable<Status>>();
   const [pending, setPending] = useState(false);
-  useEffect(() => {
+  // Each card shows the saved details; Edit opens that card's form.
+  const [editing, setEditing] = useState<'profile' | 'email' | 'password'>();
+  const reset = () => {
     setName(saved?.display_name ?? '');
     setWhatsapp(saved?.whatsapp ?? '');
     setOrigin(saved?.student_origin ?? 'pk');
     setCountry(saved?.country ?? '');
     setCollege(saved?.college ?? '');
     if (saved?.exam && saved.exam in STUDY_EXAMS) setExam(saved.exam);
-  }, [saved?.display_name, saved?.whatsapp, saved?.student_origin, saved?.country, saved?.college, saved?.exam]);
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reload the form only when the saved profile changes
+  useEffect(reset, [saved?.display_name, saved?.whatsapp, saved?.student_origin, saved?.country, saved?.college, saved?.exam]);
+  const edit = (section: typeof editing) => () => {
+    setStatus(undefined);
+    reset();
+    setNextEmail('');
+    setNewPassword('');
+    setConfirmation('');
+    setEditing(section);
+  };
+  const editButton = (section: NonNullable<typeof editing>) =>
+    editing !== section && (
+      <Button type="button" variant="outline" size="sm" onClick={edit(section)} disabled={!supabase}>
+        <Pencil /> Edit
+      </Button>
+    );
+  const cancel = (
+    <Button type="button" variant="ghost" onClick={edit(undefined)} disabled={pending}>
+      Cancel
+    </Button>
+  );
   const colleges = useMemo(() => sorted(origin === 'pk' ? PAKISTAN_COLLEGES : INTERNATIONAL_COLLEGES), [origin]);
   const phone = whatsapp.replace(/[\s-]/g, '');
   const profileReady = name.trim() && /^\+?\d{9,15}$/.test(phone) && college && (origin === 'pk' || country);
@@ -59,6 +82,7 @@ export function ProfilePage() {
     setPending(true);
     try {
       setStatus({ section, text: await work() });
+      setEditing(undefined);
     } catch (error) {
       setStatus({ section, error: true, text: error instanceof Error ? error.message : 'Could not save your changes.' });
     } finally {
@@ -109,69 +133,95 @@ export function ProfilePage() {
             return 'Profile saved.';
           })}
         >
-          <CardTitle>Personal information</CardTitle>
-          <div className="grid gap-x-6 gap-y-4 p-6 sm:grid-cols-2">
-            <Field label="Full name">
-              <input className={field} value={name} maxLength={80} autoComplete="name" onChange={e => setName(e.target.value)} />
-            </Field>
-            <Field label="WhatsApp number">
-              <input
-                className={field}
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                value={whatsapp}
-                onChange={e => setWhatsapp(e.target.value.replace(/[^\d+\s-]/g, '').slice(0, 20))}
-              />
-            </Field>
-            <Field label="Where you study">
-              <select
-                className={field}
-                value={origin}
-                onChange={e => {
-                  setOrigin(e.target.value as Profile['student_origin']);
-                  setCollege('');
-                }}
-              >
-                <option value="pk">Pakistan</option>
-                <option value="intl">Outside Pakistan</option>
-              </select>
-            </Field>
-            {origin === 'intl' ? (
-              <Combobox
-                label="Country"
-                value={country}
-                options={COUNTRIES}
-                onChange={setCountry}
-                placeholder="Choose your country"
-              />
-            ) : (
-              <Field label="Country">
-                <input className={`${field} bg-[#f8f9fb]`} value="Pakistan" readOnly />
-              </Field>
-            )}
-            <Combobox
-              label="Medical college"
-              value={college}
-              options={colleges}
-              onChange={setCollege}
-              placeholder="Search your college"
-              custom="Use"
-            />
-            <Field label="Preparing for">
-              <select className={field} value={exam} onChange={e => setExam(e.target.value as Exam)}>
-                {(Object.entries(STUDY_EXAMS) as [Exam, string][]).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          </div>
-          <CardFooter>
-            {note('profile')}
-            <Button disabled={pending || !supabase}>Save changes</Button>
-          </CardFooter>
+          <CardTitle action={editButton('profile')}>Personal information</CardTitle>
+          {editing !== 'profile' ? (
+            <>
+              <dl className="grid gap-x-6 gap-y-5 p-6 sm:grid-cols-2">
+                <Detail label="Full name" value={saved?.display_name} />
+                <Detail label="WhatsApp number" value={saved?.whatsapp} />
+                <Detail
+                  label="Where you study"
+                  value={saved?.student_origin && (saved.student_origin === 'pk' ? 'Pakistan' : 'Outside Pakistan')}
+                />
+                <Detail label="Country" value={saved?.country} />
+                <Detail label="Medical college" value={saved?.college} />
+                <Detail label="Preparing for" value={saved?.exam && STUDY_EXAMS[saved.exam]} />
+              </dl>
+              {status?.section === 'profile' && <CardFooter>{note('profile')}</CardFooter>}
+            </>
+          ) : (
+            <>
+              <div className="grid gap-x-6 gap-y-4 p-6 sm:grid-cols-2">
+                <Field label="Full name">
+                  <input
+                    className={field}
+                    value={name}
+                    maxLength={80}
+                    autoComplete="name"
+                    onChange={e => setName(e.target.value)}
+                  />
+                </Field>
+                <Field label="WhatsApp number">
+                  <input
+                    className={field}
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    value={whatsapp}
+                    onChange={e => setWhatsapp(e.target.value.replace(/[^\d+\s-]/g, '').slice(0, 20))}
+                  />
+                </Field>
+                <Field label="Where you study">
+                  <select
+                    className={field}
+                    value={origin}
+                    onChange={e => {
+                      setOrigin(e.target.value as Profile['student_origin']);
+                      setCollege('');
+                    }}
+                  >
+                    <option value="pk">Pakistan</option>
+                    <option value="intl">Outside Pakistan</option>
+                  </select>
+                </Field>
+                {origin === 'intl' ? (
+                  <Combobox
+                    label="Country"
+                    value={country}
+                    options={COUNTRIES}
+                    onChange={setCountry}
+                    placeholder="Choose your country"
+                  />
+                ) : (
+                  <Field label="Country">
+                    <input className={`${field} bg-[#f8f9fb]`} value="Pakistan" readOnly />
+                  </Field>
+                )}
+                <Combobox
+                  label="Medical college"
+                  value={college}
+                  options={colleges}
+                  onChange={setCollege}
+                  placeholder="Search your college"
+                  custom="Use"
+                />
+                <Field label="Preparing for">
+                  <select className={field} value={exam} onChange={e => setExam(e.target.value as Exam)}>
+                    {(Object.entries(STUDY_EXAMS) as [Exam, string][]).map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
+              <CardFooter>
+                {note('profile')}
+                {cancel}
+                <Button disabled={pending || !supabase}>Save changes</Button>
+              </CardFooter>
+            </>
+          )}
         </form>
 
         <div className="grid gap-5 md:grid-cols-2">
@@ -188,28 +238,31 @@ export function ProfilePage() {
               return 'Check your email for confirmation instructions.';
             })}
           >
-            <CardTitle>Email address</CardTitle>
+            <CardTitle action={editButton('email')}>Email address</CardTitle>
             <div className="space-y-4 p-6">
-              <Field label="Current email">
-                <p className="mt-1.5 break-all py-2.5">{email}</p>
-              </Field>
-              <Field label="New email address">
-                <input
-                  className={field}
-                  type="email"
-                  required
-                  value={nextEmail}
-                  autoComplete="email"
-                  onChange={e => setNextEmail(e.target.value)}
-                />
-              </Field>
+              <dl>
+                <Detail label="Current email" value={email} />
+              </dl>
+              {editing === 'email' && (
+                <Field label="New email address">
+                  <input
+                    className={field}
+                    type="email"
+                    required
+                    value={nextEmail}
+                    autoComplete="email"
+                    onChange={e => setNextEmail(e.target.value)}
+                  />
+                </Field>
+              )}
             </div>
-            <CardFooter>
-              {note('email')}
-              <Button disabled={pending || !supabase} variant="outline">
-                Change email
-              </Button>
-            </CardFooter>
+            {(editing === 'email' || status?.section === 'email') && (
+              <CardFooter>
+                {note('email')}
+                {editing === 'email' && cancel}
+                {editing === 'email' && <Button disabled={pending || !supabase}>Change email</Button>}
+              </CardFooter>
+            )}
           </form>
 
           <form
@@ -223,30 +276,38 @@ export function ProfilePage() {
               return 'Password updated.';
             })}
           >
-            <CardTitle>Password</CardTitle>
+            <CardTitle action={editButton('password')}>Password</CardTitle>
             <div className="space-y-4 p-6">
-              <Field label="New password">
-                <input
-                  className={field}
-                  type="password"
-                  autoComplete="new-password"
-                  minLength={8}
-                  required
-                  value={password}
-                  onChange={e => setNewPassword(e.target.value)}
-                />
-              </Field>
-              <Field label="Confirm new password">
-                <input
-                  className={field}
-                  type="password"
-                  autoComplete="new-password"
-                  minLength={8}
-                  required
-                  value={confirmation}
-                  onChange={e => setConfirmation(e.target.value)}
-                />
-              </Field>
+              {editing !== 'password' ? (
+                <dl>
+                  <Detail label="Password" value="••••••••" />
+                </dl>
+              ) : (
+                <>
+                  <Field label="New password">
+                    <input
+                      className={field}
+                      type="password"
+                      autoComplete="new-password"
+                      minLength={8}
+                      required
+                      value={password}
+                      onChange={e => setNewPassword(e.target.value)}
+                    />
+                  </Field>
+                  <Field label="Confirm new password">
+                    <input
+                      className={field}
+                      type="password"
+                      autoComplete="new-password"
+                      minLength={8}
+                      required
+                      value={confirmation}
+                      onChange={e => setConfirmation(e.target.value)}
+                    />
+                  </Field>
+                </>
+              )}
             </div>
             <CardFooter>
               {note('password')}
@@ -275,7 +336,8 @@ export function ProfilePage() {
                   Email me a reset link
                 </Button>
               )}
-              <Button disabled={pending || !supabase}>Change password</Button>
+              {editing === 'password' && cancel}
+              {editing === 'password' && <Button disabled={pending || !supabase}>Change password</Button>}
             </CardFooter>
           </form>
         </div>
@@ -286,8 +348,19 @@ export function ProfilePage() {
 
 // UWorld-style settings card: a title bar, the fields, and actions on a grey footer.
 const card = 'overflow-hidden rounded-[10px] border border-[#e7eaec] bg-white';
-const CardTitle = ({ children }: { children: ReactNode }) => (
-  <h2 className="border-b border-[#e7eaec] px-6 py-4 font-semibold text-[#3c4a57]">{children}</h2>
+const CardTitle = ({ children, action }: { children: ReactNode; action?: ReactNode }) => (
+  <div className="flex min-h-14 items-center justify-between gap-3 border-b border-[#e7eaec] px-6 py-3">
+    <h2 className="font-semibold text-[#3c4a57]">{children}</h2>
+    {action}
+  </div>
+);
+const Detail = ({ label, value }: { label: string; value?: string | null | false }) => (
+  <div className="min-w-0">
+    <dt className="text-xs font-semibold tracking-wide text-[#8d99a6] uppercase">{label}</dt>
+    <dd className={`mt-1 break-words text-[15px] ${value ? 'text-[#1f2530]' : 'text-[#b3bac4] italic'}`}>
+      {value || 'Not added'}
+    </dd>
+  </div>
 );
 const CardFooter = ({ children }: { children: ReactNode }) => (
   <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#e7eaec] bg-[#fafbfc] px-6 py-3">{children}</div>
