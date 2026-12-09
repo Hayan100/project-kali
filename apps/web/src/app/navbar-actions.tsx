@@ -48,12 +48,7 @@ export function NavbarActions({
         </button>
       )}
       {mode !== 'player' && (
-        <Link
-          to="/support-education"
-          className={cn(actionClass, 'gap-1.5 sm:w-auto sm:px-3')}
-          aria-label="Donate"
-          title="Donate"
-        >
+        <Link to="/support-education" className={cn(actionClass, 'gap-1.5 sm:w-auto sm:px-3')} aria-label="Donate" title="Donate">
           <HeartHandshake className="size-4 shrink-0" aria-hidden="true" />
           <span className="hidden text-sm font-semibold sm:inline">Donate</span>
         </Link>

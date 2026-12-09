@@ -29,16 +29,7 @@ const hms = (ms: number) => {
   return [s / 3600, (s % 3600) / 60, s % 60].map(n => String(Math.floor(n)).padStart(2, '0')).join(':');
 };
 
-export function NbmeTopBar({
-  test,
-  features,
-  onSettings,
-  onNotes,
-  onLabs,
-  onCalculator,
-  dark,
-  onDarkMode,
-}: ChromeProps) {
+export function NbmeTopBar({ test, features, onSettings, onNotes, onLabs, onCalculator, dark, onDarkMode }: ChromeProps) {
   const { goTo } = usePlayer.getState();
   return (
     <header className="flex h-[60px] shrink-0 items-center bg-(--bar) px-2 text-white">

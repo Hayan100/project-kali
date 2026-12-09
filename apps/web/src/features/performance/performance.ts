@@ -26,7 +26,7 @@ export function changes(items: TestItem[]) {
 }
 
 /**
- * Performance numbers for one bank. Used = appeared in any test; correct/incorrect/omitted count each question once,
+ * Performance numbers for one bank. Used = answered or marked (Create Test's "Unused" rule); correct/incorrect/omitted count each question once,
  * by its latest graded attempt (as on the dashboard); answer changes and time count every graded attempt.
  * `peers(qid)` is others' % correct on a question, or null.
  */
@@ -37,7 +37,7 @@ export function performance(tests: TestRecord[], questions: QuestionMeta[], peer
   const sorted = [...tests].sort((a, b) => a.createdAt - b.createdAt);
   for (const t of sorted)
     for (const it of t.items) {
-      used.add(it.qid);
+      if (it.submitted || it.marked) used.add(it.qid);
       if (it.submitted) {
         latest.set(it.qid, it.correct);
         graded.push(it);

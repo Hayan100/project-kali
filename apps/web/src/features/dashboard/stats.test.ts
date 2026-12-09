@@ -33,4 +33,11 @@ describe('bankStats', () => {
     expect(s.score).toBe(50); // q1 correct (latest), q2 omitted
     expect(s.completed).toBe(2);
   });
+
+  it('does not count questions still unseen in an unfinished test as used', () => {
+    const qs = [q('1', 'Path'), q('2', 'Path'), q('3', 'Pharm')];
+    const open = createTest({ bankId: 'b', mode: 'tutor', timed: false, questions: qs });
+    open.items[1].marked = true;
+    expect(bankStats([open], qs).used).toBe(1);
+  });
 });

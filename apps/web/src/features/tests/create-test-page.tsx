@@ -352,7 +352,7 @@ function QuestionBankTests() {
               selected => {
                 setSystems(selected);
                 setTopics(topics.filter(key => selected.includes(key.split('\u0000')[0])));
-                setOpenSystems(selected.filter(system => topicsBySystem.has(system)));
+                if (!selected.length) setOpenSystems([]); // select-all leaves topic lists closed: big banks have hundreds
               },
               bySystem,
             ]}

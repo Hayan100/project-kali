@@ -9,7 +9,8 @@ export function bankStats(tests: TestRecord[], questions: Question[]) {
   const latest = new Map<string, boolean | null>(); // qid -> correct (null = omitted)
   for (const t of [...tests].sort((a, b) => a.createdAt - b.createdAt)) {
     for (const it of t.items) {
-      used.add(it.qid);
+      // Same rule as Create Test's "Unused" pool: a question in an unfinished test is used once answered or marked.
+      if (it.submitted || it.marked) used.add(it.qid);
       if (it.submitted) latest.set(it.qid, it.correct);
     }
   }
