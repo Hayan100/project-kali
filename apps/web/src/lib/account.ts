@@ -27,7 +27,7 @@ interface AccountState {
   unread?: number; // admin replies in Messages the student hasn't opened
   appVersion?: AppVersionRule | null; // the admin's minimum app version
   nudge?: number; // when the admin last asked this student to update
-  checkin(opts?: { turnstile?: string; heartbeat?: boolean }): Promise<boolean>;
+  checkin(opts?: { turnstile?: string; heartbeat?: boolean; quiet?: boolean }): Promise<boolean>; // quiet: a failure doesn't show the error screen
 }
 
 const label = () => {
@@ -43,7 +43,7 @@ export const useAccount = create<AccountState>((set, get) => ({
   access: {},
   needsHuman: false,
 
-  async checkin({ turnstile, heartbeat = false } = {}) {
+  async checkin({ turnstile, heartbeat = false, quiet = false } = {}) {
     const attempt = generation;
     try {
       const res = await api('/checkin', {
@@ -93,7 +93,7 @@ export const useAccount = create<AccountState>((set, get) => ({
       return true;
     } catch (e) {
       // A failed periodic check keeps the current state; only the first one blocks the app.
-      if (attempt === generation && get().status === 'loading') set({ status: 'error', message: (e as Error).message });
+      if (!quiet && attempt === generation && get().status === 'loading') set({ status: 'error', message: (e as Error).message });
       return false;
     }
   },
@@ -126,12 +126,21 @@ export function startCheckins() {
   let fullAt = 0;
   let failures = 0;
   let running = false;
+  let tried = 0;
   const check = async (initial = false) => {
     const now = Date.now();
-    if (running || (!initial && (!navigator.onLine || document.visibilityState !== 'visible' || now < next))) return;
+    // On the "Can't reach the server" screen, keep trying every 20 s instead of waiting minutes.
+    const stuck = useAccount.getState().status === 'error' && now - tried >= 20_000;
+    if (running || (!initial && !stuck && (!navigator.onLine || document.visibilityState !== 'visible' || now < next))) return;
     running = true;
+    tried = now;
     const heartbeat = useAccount.getState().status === 'ok' && now - fullAt < refresh;
-    const ok = await checkin({ heartbeat });
+    let ok = await checkin({ heartbeat, quiet: initial });
+    // Weak or slow internet: a few quiet retries before the error screen (2 s, 4 s, 8 s).
+    for (let wait = 2000; initial && !ok && useAccount.getState().status === 'loading' && wait <= 8000; wait *= 2) {
+      await new Promise(r => setTimeout(r, wait));
+      ok = await checkin({ quiet: wait < 8000 });
+    }
     if (ok && !heartbeat) fullAt = now;
     failures = ok ? 0 : failures + 1;
     next = Date.now() + pulse * 2 ** Math.min(failures, 2) + Math.random() * 15_000;

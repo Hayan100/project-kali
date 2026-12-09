@@ -22,6 +22,9 @@ export function AccountGate() {
     return (
       <Screen title="Can't reach the server">
         <p>{message}</p>
+        <p className="text-sm text-muted-foreground">
+          Check your internet connection. The app keeps trying by itself and continues as soon as it connects.
+        </p>
         <Button onClick={() => checkin()}>Try again</Button>
       </Screen>
     );
