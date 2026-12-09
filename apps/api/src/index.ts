@@ -138,6 +138,7 @@ app.use('*', async (c, next) => {
     });
   }
   if (c.req.method === 'GET' && c.req.path.startsWith('/content/')) {
+    if (c.req.path === '/content/app-version') return next(); // the update gate reads it before sign-in
     if (c.env.REQUIRE_CONTENT_CDN === '1') return c.json({ error: updateMessage }, 426);
     return next(); // the legacy/local file route rate-limits its own cache misses
   }
