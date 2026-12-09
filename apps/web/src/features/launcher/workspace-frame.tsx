@@ -19,7 +19,7 @@ const links: [string, string, LucideIcon][] = [
   ['/get', 'QBank Library', LibraryBig],
   ['/profile', 'Profile', UserRound],
   ['/support-education', 'Support education', HeartHandshake],
-  ['/feedback', 'Messages', MessageSquareText],
+  ['/feedback', 'Feedback', MessageSquareText],
 ];
 const item = 'flex items-center gap-3 rounded-xl px-5 py-3.5 text-[15px] tracking-[0.01em] transition-colors';
 

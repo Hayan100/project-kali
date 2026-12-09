@@ -79,7 +79,7 @@ const NAV: NavItem[] = [
   },
   { label: 'Flashcards', icon: Zap, to: 'flashcards', feature: 'flashcards' },
   { label: 'My Notebook', icon: NotebookText, to: 'notebook', feature: 'notebook' },
-  { label: 'Help & Messages', icon: MessageSquare, to: '/feedback' },
+  { label: 'Help & Feedback', icon: MessageSquare, to: '/feedback' },
 ];
 
 // Sized like UWorld's sidebar (measured 2026-12-08): 16px labels on 48px rows.

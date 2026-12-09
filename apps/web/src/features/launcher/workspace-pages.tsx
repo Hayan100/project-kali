@@ -483,7 +483,7 @@ export function FeedbackPage() {
   return (
     <WorkspaceFrame>
       <div className="mx-auto max-w-3xl space-y-4">
-        <h1 className="text-3xl font-bold tracking-tight">Messages</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Feedback</h1>
         <p className="text-muted-foreground">
           Report a problem, request a feature, or submit a complaint. The {APP_NAME} team replies here.
         </p>
