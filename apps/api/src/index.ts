@@ -11,6 +11,7 @@ import {
   SupportReceiptSchema,
   SupportSettingsSchema,
   SupportSpendingSchema,
+  versionStatus,
 } from '@app/core';
 import { questionKey, toB64 } from '@app/core/crypto';
 import { MAX_PRACTICE_PACK_BYTES } from '@app/core/release';
@@ -31,6 +32,8 @@ interface Env {
   ALLOWED_ORIGIN: string; // comma-separated
   LEGACY_UPDATE_VERSION?: string;
   LEGACY_UPDATE_AT?: string;
+  CF_ACCOUNT_ID?: string;
+  CF_ANALYTICS_TOKEN?: string; // read-only Account Analytics token, for Admin → Usage
   DAILY_KEY_LIMIT: string;
   REQUIRE_CONTENT_CDN?: string;
   ADMIN_TOKEN?: string; // secret for /admin from scripts (pnpm grant, pnpm security); unset = scripts can't use /admin
@@ -379,7 +382,15 @@ const Profile = z.object({
 });
 
 app.post('/checkin', async c => {
-  const { label: sent, turnstile, sharedMedia, contentCdn, heartbeat, profile, version } = await body(
+  const {
+    label: sent,
+    turnstile,
+    sharedMedia,
+    contentCdn,
+    heartbeat,
+    profile,
+    version,
+  } = await body(
     c.req.raw,
     z.object({
       label: z.string().max(80).default(''),
@@ -424,19 +435,21 @@ app.post('/checkin', async c => {
     const human = await m.markHuman(incoming, Date.now() + HUMAN_FOR_MS);
     session = { ...session, human };
   }
-  const [{ banks: catalog, announcement, unread }, exam, mark] = await Promise.all([
+  const [{ banks: catalog, announcement, unread, appVersion }, exam, mark] = await Promise.all([
     content(c.env).studentCatalog(c.get('user')),
     examOf(c),
     markOf(c.env.CONTENT_MASTER_KEY, c.get('user')),
   ]);
+  // Apps below the admin's minimum version stop at check-in once its block date passes (older apps show the message).
+  if (versionStatus(version, appVersion) === 'blocked') throw new HTTPException(426, { message: updateMessage });
   const banks = liveBanks(catalog, sharedMedia);
   if (await m.rememberMark(mark)) await marks(c.env).save(mark, c.get('user'), c.get('email'));
-  c.executionCtx.waitUntil(
-    marks(c.env).seen({ user: c.get('user'), email: c.get('email'), mark, profile, version, platform: label }),
-  );
+  const nudge = await marks(c.env).seen({ user: c.get('user'), email: c.get('email'), mark, profile, version, platform: label });
   return c.json({
     announcement,
     unread,
+    appVersion,
+    nudge,
     ...session,
     mark,
     needsHuman: !!c.env.TURNSTILE_SECRET && !session.human,
@@ -760,6 +773,10 @@ app.post('/feedback/reply', async c => {
 });
 
 /** Crash reports from the app, signed in or not. Grouped and counted by the Content object; read in Admin → Crashes. */
+app.get('/content/app-version', async c =>
+  c.json(await content(c.env).appVersion(), 200, { 'Cache-Control': 'public, max-age=300' }),
+);
+
 app.post('/crash', async c => {
   const crash = await body(
     c.req.raw,
@@ -776,6 +793,34 @@ app.post('/crash', async c => {
   return c.body(null, 204);
 });
 app.get('/admin/students', async c => c.json(await marks(c.env).students()));
+app.get('/admin/app-version', async c => c.json(await content(c.env).appVersion()));
+app.put('/admin/app-version', async c => {
+  const rule = await body(
+    c.req.raw,
+    z.object({ min: z.string().regex(/^\d+\.\d+\.\d+$/), blockAt: z.number().int().positive() }).nullable(),
+  );
+  await content(c.env).setAppVersion(rule, c.get('who'));
+  return c.body(null, 204);
+});
+/** Shows the student an "update the app" prompt at their next check-in. */
+app.post('/admin/nudge', async c => {
+  const { user } = await body(c.req.raw, z.object({ user: UserId }));
+  await marks(c.env).nudge(user);
+  await content(c.env).log(c.get('who'), 'nudge to update', user);
+  return c.body(null, 204);
+});
+/** Daily activity for the last 60 days: active students and sign-ups (Marks), answers (each bank's Stats). */
+app.get('/admin/activity', async c => {
+  const banks = await content(c.env).banks();
+  const [days, ...perBank] = await Promise.all([
+    marks(c.env).days(60),
+    ...banks.map(b => c.env.STATS.get(c.env.STATS.idFromName(b.id)).daily(60)),
+  ]);
+  const answers: Record<string, number> = {};
+  for (const counts of perBank) for (const [day, n] of Object.entries(counts)) answers[day] = (answers[day] ?? 0) + n;
+  return c.json({ days, answers });
+});
+app.get('/admin/usage', async c => c.json(await cloudflareUsage(c.env)));
 app.post('/admin/devices/reset', async c => {
   const { user } = await body(c.req.raw, z.object({ user: UserId }));
   await c.env.MEMBER.get(c.env.MEMBER.idFromName(user)).resetDevices();
@@ -1042,6 +1087,7 @@ export class Member extends DurableObject {
       banned: !!(await this.get<boolean>('banned')),
       devices: (await this.get<Device[]>('devices')) ?? [],
       today: distinct,
+      perDay: (await this.get<Record<string, number>>('perDay')) ?? {}, // answers sent per day
       ...suspicion({
         distinct,
         limit,
@@ -1066,6 +1112,10 @@ export class Member extends DurableObject {
   async noteAnswers(times: number[]) {
     if (await this.get<boolean>('banned')) return true;
     if (times.length) await this.ctx.storage.put('times', [...((await this.get<number[]>('times')) ?? []), ...times].slice(-200));
+    const perDay = (await this.get<Record<string, number>>('perDay')) ?? {};
+    perDay[today()] = (perDay[today()] ?? 0) + times.length;
+    const keep = dayAgo(90);
+    await this.ctx.storage.put('perDay', Object.fromEntries(Object.entries(perDay).filter(([d]) => d >= keep)));
     return false;
   }
 
@@ -1155,6 +1205,8 @@ export class Stats extends DurableObject {
   }
 
   async add(user: string, answers: Answer[]) {
+    const dayKey = `d:${today()}`;
+    await this.ctx.storage.put(dayKey, ((await this.ctx.storage.get<number>(dayKey)) ?? 0) + answers.length);
     const now = await this.getMany<unknown>([
       ...new Set(answers.flatMap(a => [`q:${a.id}`, ...groups(a).flatMap(g => [`u:${g}:${user}`, `h:${g}`])])),
     ]);
@@ -1184,6 +1236,14 @@ export class Stats extends DurableObject {
     }
     const entries = [...now];
     for (let i = 0; i < entries.length; i += 128) await this.ctx.storage.put(Object.fromEntries(entries.slice(i, i + 128)));
+  }
+
+  /** Answers per day for the admin, the last `n` days. */
+  async daily(n: number) {
+    const from = dayAgo(n);
+    const out: Record<string, number> = {};
+    for (const [k, v] of await this.ctx.storage.list<number>({ prefix: 'd:', start: `d:${from}` })) out[k.slice(2)] = v;
+    return out;
   }
 
   /** Public, anonymous: per-question counts and the score histograms. */
@@ -1266,18 +1326,45 @@ export class Marks extends DurableObject {
     return [...(await this.ctx.storage.list<Flag>({ prefix: 'f:' })).values()].sort((a, b) => b.at - a.at);
   }
   /** The admin's student directory: one record per account, refreshed at most hourly from check-ins. */
-  async seen(student: Omit<Student, 'joined' | 'lastSeen'>) {
+  /** Returns when the admin last nudged this student to update (0 for never). */
+  async seen(student: Omit<Student, 'joined' | 'lastSeen' | 'days' | 'nudge'>) {
     const key = `s:${student.user}`;
     const old = await this.ctx.storage.get<Student>(key);
     const now = Date.now();
-    if (old && now - old.lastSeen < 3600_000 && JSON.stringify(old.profile) === JSON.stringify(student.profile)) return;
+    const day = today();
+    const firstToday = old?.days?.at(-1) !== day;
+    if (
+      old &&
+      !firstToday &&
+      now - old.lastSeen < 3600_000 &&
+      old.version === student.version &&
+      JSON.stringify(old.profile) === JSON.stringify(student.profile)
+    )
+      return old.nudge ?? 0;
+    const days = firstToday ? [...(old?.days ?? []), day].slice(-120) : (old?.days ?? [day]);
     await this.ctx.storage.put(key, {
       ...old,
       ...student,
       profile: student.profile ?? old?.profile,
       joined: old?.joined ?? now,
       lastSeen: now,
+      days,
     });
+    if (firstToday) {
+      const counts = (await this.ctx.storage.get<DayCounts>(`d:${day}`)) ?? { active: 0, joined: 0 };
+      await this.ctx.storage.put(`d:${day}`, { active: counts.active + 1, joined: counts.joined + (old ? 0 : 1) });
+    }
+    return old?.nudge ?? 0;
+  }
+  async nudge(user: string) {
+    const old = await this.ctx.storage.get<Student>(`s:${user}`);
+    if (old) await this.ctx.storage.put(`s:${user}`, { ...old, nudge: Date.now() });
+  }
+  /** Active students and sign-ups per day, the last `n` days. */
+  async days(n: number) {
+    const out: Record<string, DayCounts> = {};
+    for (const [k, v] of await this.ctx.storage.list<DayCounts>({ prefix: 'd:', start: `d:${dayAgo(n)}` })) out[k.slice(2)] = v;
+    return out;
   }
   // shortcut: returns every student at once, fine for tens of thousands; page it past that.
   async students() {
@@ -1294,4 +1381,74 @@ export type Student = {
   profile?: z.infer<typeof Profile>;
   joined: number;
   lastSeen: number;
+  days?: string[]; // days the app was opened (UTC), the last 120
+  nudge?: number; // when the admin last asked this student to update
 };
+type DayCounts = { active: number; joined: number };
+const today = () => new Date().toISOString().slice(0, 10);
+const dayAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+
+// Free plan limits (Workers Free): requests per day, R2 storage and operations per month.
+const FREE = { workers: 100_000, durableObjects: 100_000, r2Bytes: 10e9, r2ClassA: 1_000_000, r2ClassB: 10_000_000 };
+const CLASS_B = new Set(['GetObject', 'HeadObject', 'HeadBucket', 'UsageSummary', 'GetBucketEncryption', 'GetBucketLocation']);
+
+/** Today's requests and this month's R2 use from Cloudflare's analytics, with the free plan's limits. */
+async function cloudflareUsage(env: Env) {
+  if (!env.CF_ANALYTICS_TOKEN || !env.CF_ACCOUNT_ID) return { configured: false, limits: FREE };
+  const day = today();
+  const month = `${day.slice(0, 7)}-01`;
+  const query = `query($a: string!, $day: Date!, $month: Date!, $since: Time!) { viewer { accounts(filter: {accountTag: $a}) {
+    workers: workersInvocationsAdaptive(limit: 1000, filter: {date_geq: $day}) { sum { requests errors } dimensions { scriptName } }
+    durable: durableObjectsInvocationsAdaptiveGroups(limit: 1000, filter: {date_geq: $day}) { sum { requests } }
+    storage: r2StorageAdaptiveGroups(limit: 100, filter: {datetime_geq: $since}, orderBy: [datetime_DESC]) { max { objectCount payloadSize metadataSize } dimensions { bucketName datetime } }
+    ops: r2OperationsAdaptiveGroups(limit: 1000, filter: {date_geq: $month}) { sum { requests } dimensions { actionType } }
+  } } }`;
+  const res = await fetch('https://api.cloudflare.com/client/v4/graphql', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.CF_ANALYTICS_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      query,
+      variables: { a: env.CF_ACCOUNT_ID, day, month, since: new Date(Date.now() - 2 * 86_400_000).toISOString() },
+    }),
+  });
+  const json = (await res.json().catch(() => null)) as {
+    data?: {
+      viewer: {
+        accounts: Record<
+          string,
+          { sum?: Record<string, number>; max?: Record<string, number>; dimensions?: Record<string, string> }[]
+        >[];
+      };
+    };
+    errors?: { message: string }[];
+  } | null;
+  const a = json?.data?.viewer.accounts[0];
+  if (!a) return { configured: true, error: json?.errors?.[0]?.message ?? `Cloudflare answered ${res.status}`, limits: FREE };
+  const sum = (rows: { sum?: Record<string, number> }[], f: string) => rows.reduce((n, r) => n + (r.sum?.[f] ?? 0), 0);
+  // The newest storage sample per bucket.
+  const buckets = new Map<string, { objects: number; bytes: number }>();
+  for (const r of a.storage ?? [])
+    if (r.dimensions && !buckets.has(r.dimensions.bucketName))
+      buckets.set(r.dimensions.bucketName, {
+        objects: r.max?.objectCount ?? 0,
+        bytes: (r.max?.payloadSize ?? 0) + (r.max?.metadataSize ?? 0),
+      });
+  const ops = a.ops ?? [];
+  return {
+    configured: true,
+    limits: FREE,
+    workers: sum(a.workers ?? [], 'requests'),
+    errors: sum(a.workers ?? [], 'errors'),
+    byWorker: Object.fromEntries((a.workers ?? []).map(r => [r.dimensions?.scriptName ?? '?', r.sum?.requests ?? 0])),
+    durableObjects: sum(a.durable ?? [], 'requests'),
+    buckets: Object.fromEntries(buckets),
+    r2ClassA: sum(
+      ops.filter(r => !CLASS_B.has(r.dimensions?.actionType ?? '')),
+      'requests',
+    ),
+    r2ClassB: sum(
+      ops.filter(r => CLASS_B.has(r.dimensions?.actionType ?? '')),
+      'requests',
+    ),
+  };
+}

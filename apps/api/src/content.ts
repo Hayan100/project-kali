@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { Bank, contentOf, type Question } from '@app/core';
+import { type AppVersionRule, Bank, contentOf, type Question } from '@app/core';
 import seedBanks from '../../../content/banks.json';
 
 /** A bank as the admin portal keeps it: the student-facing fields plus its draft state and current release. */
@@ -96,12 +96,28 @@ export class Content extends DurableObject {
 
   /** `unread`: admin replies the student hasn't opened yet, sent with check-in so the app needs no extra request. */
   async studentCatalog(user?: string) {
-    const [banks, announcement, inbox] = await Promise.all([
+    const [banks, announcement, inbox, appVersion] = await Promise.all([
       this.banks(),
       this.announcement(),
       user ? this.ctx.storage.get<Inbox>(inboxKey(user)) : undefined,
+      this.appVersion(),
     ]);
-    return { banks, announcement, unread: inbox?.unread ?? 0 };
+    return { banks, announcement, unread: inbox?.unread ?? 0, appVersion };
+  }
+
+  /** The minimum app version the admin set; older apps are warned, then blocked from `blockAt`. */
+  async appVersion() {
+    return (await this.ctx.storage.get<AppVersionRule>('appVersion')) ?? null;
+  }
+
+  async setAppVersion(rule: AppVersionRule | null, who: string) {
+    if (rule) await this.ctx.storage.put('appVersion', rule);
+    else await this.ctx.storage.delete('appVersion');
+    await this.log(
+      who,
+      rule ? 'minimum version set' : 'minimum version cleared',
+      rule ? `${rule.min} from ${new Date(rule.blockAt).toISOString()}` : '',
+    );
   }
 
   async saveBank(bank: AdminBank, who: string) {

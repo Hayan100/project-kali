@@ -10,6 +10,8 @@ run=$(gh run list -w desktop.yml -s success -L 1 --json databaseId -q '.[0].data
 [ -n "$run" ] || { echo "No successful desktop build yet"; exit 1; }
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 gh run download "$run" -D "$tmp"
+# Never publish the admin edition: its folders start with ADMIN-.
+if ls "$tmp" | grep -q '^ADMIN-'; then echo "The latest desktop build is the admin edition. Run a student build first."; exit 1; fi
 
 out=apps/web/public/downloads; rm -rf "$out"; mkdir -p "$out"
 pick() { find "$tmp" -name "$1" | head -1; }

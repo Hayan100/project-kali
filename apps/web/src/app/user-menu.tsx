@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useAccount } from '@/lib/account';
 import { type AppTheme, appThemes, useAppTheme } from '@/lib/app-theme';
+import { ADMIN_EDITION } from '@/lib/edition';
 import { signOut, supabase, useSession } from '@/lib/supabase';
 import { flushAll } from '@/lib/sync';
 
@@ -77,7 +78,7 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
             </Link>
           </DropdownMenuItem>
         )}
-        {admin && (
+        {ADMIN_EDITION && admin && (
           <DropdownMenuItem asChild>
             <Link to="/admin">
               <Shield /> Admin

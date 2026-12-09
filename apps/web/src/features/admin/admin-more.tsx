@@ -1,7 +1,7 @@
 import type { LibraryBook } from '@app/core';
 import { AlertTriangle, BookOpen, Bug, Copy, Download, Images, Megaphone, MessageSquare, Search, Users } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { APP_NAME } from '@/lib/brand';
 import { banks, manifest } from '@/lib/content';
@@ -19,6 +19,8 @@ export type Student = {
   version: string;
   joined: number;
   lastSeen: number;
+  days?: string[]; // days the app was opened (UTC)
+  nudge?: number;
   profile?: {
     display_name: string;
     whatsapp: string;
@@ -206,7 +208,9 @@ function AnnouncementEditor() {
 
 export function StudentsPage() {
   const { data, error } = useAdmin<Student[]>('/admin/students');
-  const [q, setQ] = useState('');
+  const [params] = useSearchParams();
+  const [q, setQ] = useState(params.get('q') ?? '');
+  useEffect(() => setQ(params.get('q') ?? ''), [params]);
   const [exam, setExam] = useState('');
   const [origin, setOrigin] = useState('');
   const [open, setOpen] = useState<Student>();
@@ -224,6 +228,7 @@ export function StudentsPage() {
             .includes(text)),
     );
   }, [data, q, exam, origin]);
+  const month = new Date(Date.now() - 29 * DAY).toISOString().slice(0, 10);
   const csv = () => {
     const head = [
       'Name',
@@ -305,7 +310,7 @@ export function StudentsPage() {
         <table className="w-full min-w-[860px] text-sm">
           <thead className="bg-[#f8f9fb] text-left text-xs tracking-wide text-[#7a8494] uppercase">
             <tr>
-              {['Student', 'WhatsApp', 'College', 'Exam', 'Joined', 'Last seen', 'App'].map(h => (
+              {['Student', 'WhatsApp', 'College', 'Exam', 'Joined', 'Last seen', 'Days (30)', 'App'].map(h => (
                 <th key={h} className="px-4 py-3 font-semibold">
                   {h}
                 </th>
@@ -343,6 +348,7 @@ export function StudentsPage() {
                 <td className="px-4 py-3">{EXAM_NAMES[s.profile?.exam ?? ''] ?? '—'}</td>
                 <td className="px-4 py-3 whitespace-nowrap">{new Date(s.joined).toLocaleDateString()}</td>
                 <td className="px-4 py-3 whitespace-nowrap">{new Date(s.lastSeen).toLocaleDateString()}</td>
+                <td className="px-4 py-3 tabular-nums">{(s.days ?? []).filter(d => d >= month).length || '—'}</td>
                 <td className="px-4 py-3 text-xs text-[#7a8494]">
                   {s.version && `v${s.version} · `}
                   {s.platform}
@@ -351,7 +357,7 @@ export function StudentsPage() {
             ))}
             {data && !rows.length && (
               <tr>
-                <td colSpan={7} className="p-8 text-center text-muted-foreground">
+                <td colSpan={8} className="p-8 text-center text-muted-foreground">
                   No students match.
                 </td>
               </tr>

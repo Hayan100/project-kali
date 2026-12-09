@@ -40,6 +40,16 @@ merged.app.security.csp = {
   'base-uri': "'none'",
   'form-action': "'none'",
 };
+// The admin edition (workflow input "edition: admin"): carries the admin portal, installs next to the student app
+// under its own name, and never updates itself from the student releases.
+if (process.env.ADMIN_EDITION === '1') {
+  writeFileSync('apps/web/.env.production', `${WEB_ENV.trimEnd()}\nVITE_ADMIN=1\n`);
+  merged.productName = `${merged.productName} Admin`;
+  merged.identifier = `${merged.identifier}.admin`;
+  if (merged.mainBinaryName) merged.mainBinaryName = `${merged.mainBinaryName}-admin`;
+  for (const w of merged.app.windows) w.title = `${w.title} Admin`;
+  merged.bundle.createUpdaterArtifacts = false;
+}
 writeFileSync(conf, JSON.stringify(merged, null, 2));
 for (const value of [merged.productName, merged.mainBinaryName, merged.identifier]) console.log(`::add-mask::${value}`);
 

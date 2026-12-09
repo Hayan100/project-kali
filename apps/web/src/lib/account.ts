@@ -1,4 +1,4 @@
-import type { Bank } from '@app/core';
+import type { AppVersionRule, Bank } from '@app/core';
 import { create } from 'zustand';
 import { profileOf } from '@/features/setup/profile';
 import { api, remote, SESSION_REPLACED } from './api';
@@ -25,6 +25,8 @@ interface AccountState {
   admin?: boolean; // may open the admin portal
   announcement?: Announcement | null; // the admin's message to every student
   unread?: number; // admin replies in Messages the student hasn't opened
+  appVersion?: AppVersionRule | null; // the admin's minimum app version
+  nudge?: number; // when the admin last asked this student to update
   checkin(opts?: { turnstile?: string; heartbeat?: boolean }): Promise<boolean>;
 }
 
@@ -67,6 +69,8 @@ export const useAccount = create<AccountState>((set, get) => ({
         banks: Bank[];
         announcement: Announcement | null;
         unread?: number;
+        appVersion?: AppVersionRule | null;
+        nudge?: number;
       };
       if (attempt !== generation) return false;
       if (data.status === 'elsewhere') {

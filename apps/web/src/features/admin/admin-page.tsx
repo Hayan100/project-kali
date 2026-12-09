@@ -1,8 +1,11 @@
 import { BankFeature, EXAMS } from '@app/core';
 import {
+  Activity,
   ArrowLeft,
+  BellRing,
   Bug,
   Flag as FlagIcon,
+  Gauge,
   HeartHandshake,
   History,
   Images,
@@ -10,11 +13,13 @@ import {
   Library,
   MessageSquare,
   Plus,
+  Search,
   ShieldAlert,
+  Smartphone,
   Users,
 } from 'lucide-react';
-import { useState } from 'react';
-import { Link, NavLink, Outlet } from 'react-router';
+import { type FormEvent, useState } from 'react';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router';
 import { NavbarActions } from '@/app/navbar-actions';
 import { UserMenu } from '@/app/user-menu';
 import { Conversation, type Reply } from '@/components/conversation';
@@ -25,22 +30,67 @@ import { remote } from '@/lib/api';
 import { APP_NAME } from '@/lib/brand';
 import { cn } from '@/lib/utils';
 import { type AdminBank, getJson, type Report, send, useAdmin } from './admin-api';
+import { DayChart, lastDays } from './admin-insights';
 import type { Student } from './admin-more';
 
 // The admin portal: only accounts in the API's ADMIN_EMAILS see it, and the API checks every call again.
 
-const TABS = [
-  ['/admin', 'Overview', LayoutDashboard],
-  ['/admin/students', 'Students', Users],
-  ['/admin/banks', 'QBanks', Library],
-  ['/admin/media', 'Media', Images],
-  ['/admin/reports', 'Question reports', FlagIcon],
-  ['/admin/feedback', 'Student feedback', MessageSquare],
-  ['/admin/support', 'Education support', HeartHandshake],
-  ['/admin/users', 'Security', ShieldAlert],
-  ['/admin/crashes', 'Crashes', Bug],
-  ['/admin/log', 'Activity log', History],
+const GROUPS = [
+  [
+    'Insights',
+    [
+      ['/admin', 'Overview', LayoutDashboard],
+      ['/admin/activity', 'Activity', Activity],
+      ['/admin/students', 'Students', Users],
+      ['/admin/usage', 'Usage & storage', Gauge],
+    ],
+  ],
+  [
+    'Content',
+    [
+      ['/admin/banks', 'QBanks', Library],
+      ['/admin/media', 'Media', Images],
+    ],
+  ],
+  [
+    'Inbox',
+    [
+      ['/admin/reports', 'Question reports', FlagIcon],
+      ['/admin/feedback', 'Student feedback', MessageSquare],
+      ['/admin/support', 'Education support', HeartHandshake],
+    ],
+  ],
+  [
+    'App & safety',
+    [
+      ['/admin/versions', 'App versions', Smartphone],
+      ['/admin/users', 'Security', ShieldAlert],
+      ['/admin/crashes', 'Crashes', Bug],
+      ['/admin/log', 'Admin log', History],
+    ],
+  ],
 ] as const;
+
+/** Header search: finds students by name, email, college or phone. */
+function StudentSearch() {
+  const navigate = useNavigate();
+  const go = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const q = String(new FormData(e.currentTarget).get('q') ?? '').trim();
+    navigate(`/admin/students${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+  };
+  return (
+    <form onSubmit={go} className="relative mr-auto w-full max-w-sm">
+      <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#8a93a0]" />
+      <input
+        name="q"
+        className="h-9 w-full rounded-lg border border-[#e3e6ea] bg-[#f8f9fb] pr-3 pl-9 text-sm outline-none focus:border-primary focus:bg-white"
+        placeholder="Find a student"
+        aria-label="Find a student"
+      />
+    </form>
+  );
+}
 
 export const input = 'h-9 w-full rounded-md border bg-white px-3 text-sm';
 export const th = 'border-b px-3 py-2 text-left font-medium text-muted-foreground';
@@ -58,23 +108,30 @@ export function AdminLayout() {
           <img src="/logo-dark.webp" alt={APP_NAME} width={1047} height={454} className="h-9 w-auto lg:h-auto lg:w-36" />
           <span className="text-xs font-semibold tracking-[0.2em] text-white/70 uppercase">Admin portal</span>
         </div>
-        <nav className="flex gap-1 overflow-x-auto px-2 py-2 lg:flex-col lg:overflow-visible lg:px-0">
-          {TABS.map(([to, label, Icon]) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={to === '/admin'}
-              className={({ isActive }) =>
-                cn(
-                  'flex shrink-0 items-center gap-3 rounded-md px-3 py-2 text-sm whitespace-nowrap lg:rounded-none lg:border-l-4 lg:px-5 lg:py-3',
-                  isActive
-                    ? 'bg-[#26272c] text-white lg:border-primary'
-                    : 'text-[#a7b1c2] hover:text-white lg:border-transparent',
-                )
-              }
-            >
-              <Icon className="size-4" /> {label}
-            </NavLink>
+        <nav className="flex gap-1 overflow-x-auto px-2 py-2 lg:flex-col lg:gap-0 lg:overflow-y-auto lg:px-0">
+          {GROUPS.map(([group, tabs]) => (
+            <div key={group} className="contents lg:block lg:pb-2">
+              <div className="hidden px-5 pt-3 pb-1 text-[11px] font-semibold tracking-[0.15em] text-white/35 uppercase lg:block">
+                {group}
+              </div>
+              {tabs.map(([to, label, Icon]) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={to === '/admin'}
+                  className={({ isActive }) =>
+                    cn(
+                      'flex shrink-0 items-center gap-3 rounded-md px-3 py-2 text-sm whitespace-nowrap lg:rounded-none lg:border-l-4 lg:px-5 lg:py-2.5',
+                      isActive
+                        ? 'bg-[#26272c] text-white lg:border-primary'
+                        : 'text-[#a7b1c2] hover:text-white lg:border-transparent',
+                    )
+                  }
+                >
+                  <Icon className="size-4" /> {label}
+                </NavLink>
+              ))}
+            </div>
           ))}
         </nav>
         <Link
@@ -85,7 +142,8 @@ export function AdminLayout() {
         </Link>
       </aside>
       <div className="min-w-0 flex-1">
-        <header className="flex min-h-14 items-center justify-end gap-3 border-b bg-white px-6">
+        <header className="sticky top-0 z-20 flex min-h-14 items-center justify-end gap-3 border-b bg-white/95 px-4 backdrop-blur sm:px-6">
+          <StudentSearch />
           <Link to="/" className="text-sm text-muted-foreground hover:text-foreground lg:hidden">
             My QBanks
           </Link>
@@ -456,6 +514,7 @@ type Summary = {
   banned: boolean;
   devices: { id: string; label: string; lastSeen: number }[];
   today: number;
+  perDay?: Record<string, number>;
   score: number;
   reasons: string[];
   flag: Flag | null;
@@ -549,6 +608,7 @@ export function UserDialog({
 }) {
   const { data, reload } = useAdmin<Summary>(`/admin/users/${encodeURIComponent(user)}`);
   const [confirm, setConfirm] = useState(false);
+  const [nudged, setNudged] = useState(false);
   const toggle = async () => {
     await send('/admin/ban', 'POST', { user, banned: !data?.banned });
     setConfirm(false);
@@ -556,7 +616,7 @@ export function UserDialog({
   };
   return (
     <Dialog open onOpenChange={o => !o && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{email || user}</DialogTitle>
         </DialogHeader>
@@ -585,6 +645,7 @@ export function UserDialog({
             <span>{when(student.joined)}</span>
           </div>
         )}
+        {student && <StudentActivity student={student} perDay={data?.perDay ?? {}} />}
         {data && (
           <div className="grid gap-3 text-sm">
             <p>
@@ -609,6 +670,18 @@ export function UserDialog({
           </div>
         )}
         <DialogFooter className="flex-wrap gap-2">
+          {!confirm && student?.version && (
+            <Button
+              variant="outline"
+              disabled={nudged}
+              onClick={async () => {
+                await send('/admin/nudge', 'POST', { user });
+                setNudged(true);
+              }}
+            >
+              <BellRing /> {nudged ? 'Nudged' : 'Nudge to update'}
+            </Button>
+          )}
           {!confirm && (
             <Button
               variant="outline"
@@ -747,5 +820,45 @@ export function StudentFeedbackPage() {
         </article>
       ))}
     </section>
+  );
+}
+
+/** When a student opened the app (the last 12 weeks) and how many questions they answered per day. */
+function StudentActivity({ student, perDay }: { student: Student; perDay: Record<string, number> }) {
+  const opened = new Set(student.days ?? []);
+  const weeks = lastDays(84);
+  const in30 = lastDays(30).filter(d => opened.has(d)).length;
+  const answered30 = lastDays(30).reduce((n, d) => n + (perDay[d] ?? 0), 0);
+  return (
+    <div className="space-y-3 rounded-lg border p-3 text-sm">
+      <div className="flex flex-wrap gap-x-5 gap-y-1">
+        <span>
+          Last seen <b>{when(student.lastSeen)}</b>
+        </span>
+        <span>
+          Opened the app on <b>{in30}</b> of the last 30 days
+        </span>
+        <span>
+          <b>{answered30}</b> questions in 30 days
+        </span>
+        <span>
+          App <b>{student.version ? `v${student.version}` : '—'}</b> · {student.platform || '—'}
+        </span>
+      </div>
+      <div>
+        <div className="mb-1 text-xs text-muted-foreground">Days the app was opened, last 12 weeks</div>
+        <div className="grid grid-flow-col grid-rows-7 gap-[3px]" style={{ gridAutoColumns: '12px' }}>
+          {weeks.map(d => (
+            <div
+              key={d}
+              title={`${d}${opened.has(d) ? ' · opened' : ''}${perDay[d] ? ` · ${perDay[d]} questions` : ''}`}
+              className={cn('size-3 rounded-[3px]', perDay[d] ? 'bg-primary' : opened.has(d) ? 'bg-primary/40' : 'bg-[#eef0f2]')}
+            />
+          ))}
+        </div>
+        <div className="mt-1 text-[11px] text-muted-foreground">Dark: answered questions · light: opened only</div>
+      </div>
+      <DayChart label="Questions answered" values={perDay} days={30} />
+    </div>
   );
 }

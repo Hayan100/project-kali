@@ -10,6 +10,7 @@ import { UnreadDot } from '@/components/unread-dot';
 import { profileOf } from '@/features/setup/profile';
 import { useAccount } from '@/lib/account';
 import { APP_NAME } from '@/lib/brand';
+import { ADMIN_EDITION } from '@/lib/edition';
 import { signOut, supabase, useSession } from '@/lib/supabase';
 import { flushAll } from '@/lib/sync';
 
@@ -73,7 +74,7 @@ function AccountNav({ className }: { className?: string }) {
           {to === '/feedback' && unread > 0 && <UnreadDot count={unread} />}
         </NavLink>
       ))}
-      {admin && (
+      {ADMIN_EDITION && admin && (
         <Link to="/admin" className={`${item} text-[#2d3540] hover:bg-white`}>
           <Shield className="size-5" aria-hidden="true" /> Admin portal
         </Link>

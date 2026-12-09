@@ -26,10 +26,28 @@ export default defineConfig(({ command, mode }) => {
     if (!usesContentCdn(env.VITE_API_URL, env.VITE_CONTENT_URL))
       throw new Error('Set VITE_API_URL and a separate HTTPS R2 origin in VITE_CONTENT_URL in the release environment.');
   }
+  const admin = command === 'serve' || loadEnv(mode, process.cwd()).VITE_ADMIN === '1';
   return {
     plugins: [react(), tailwindcss()],
-    define: { 'import.meta.env.VITE_APP_VERSION': JSON.stringify(app.version) },
-    resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+    define: {
+      'import.meta.env.VITE_APP_VERSION': JSON.stringify(app.version),
+      // A plain true/false, so student builds drop the admin portal's code entirely (src/lib/edition.ts).
+      __ADMIN__: JSON.stringify(admin),
+    },
+    resolve: {
+      alias: [
+        // Student builds get the stub, so the admin portal's code isn't in the app at all.
+        ...(admin
+          ? []
+          : [
+              {
+                find: /^\.\/admin-routes$/,
+                replacement: fileURLToPath(new URL('./src/app/admin-routes.stub.ts', import.meta.url)),
+              },
+            ]),
+        { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
+      ],
+    },
     build: { rollupOptions: { input: { main: 'index.html', 'desktop-auth': 'desktop-auth.html' } } },
     // Dev sample banks are read from the repo's content/ folder (see src/lib/content.ts).
     server: { fs: { allow: ['../..'] } },
