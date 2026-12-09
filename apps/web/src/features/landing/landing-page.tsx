@@ -365,11 +365,6 @@ export function LandingPage() {
               <p className="am-kicker">Download</p>
               <h2 id="downloads-title">Install {APP_NAME} in a minute</h2>
               <p>Each device has its own steps, including what to do if it shows a warning.</p>
-              <p>
-                If Chrome says the file is <b>suspicious</b>: on a computer, press <b>Ctrl+J</b> (⌘+Option+L on Mac) and choose{' '}
-                <b>Keep</b> or <b>Download suspicious file</b>; on a phone, tap <b>Download anyway</b>. Chrome warns about any new
-                app that isn't from an app store; the file is our own app.
-              </p>
             </div>
             <div className="am-platforms">
               {platforms.map(({ id, name, icon: Icon, note, files, steps, warning }) => (
