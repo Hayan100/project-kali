@@ -1,6 +1,7 @@
 import { createClient, type Session } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
 import { APP_NAME, APP_SCHEME, SITE_URL } from './brand';
+import { ADMIN_EDITION } from './edition';
 import { sessionStorageAdapter } from './session-storage';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
@@ -106,7 +107,8 @@ export async function signInWithGoogle() {
   if (googleClientId && import.meta.env.VITE_DESKTOP_AUTH_HANDOFF === '1') {
     const nonce = crypto.randomUUID();
     localStorage.setItem(NONCE_KEY, nonce);
-    url = `${SITE_URL}/desktop-auth#nonce=${await hashNonce(nonce)}`;
+    // The admin edition has its own link (<scheme>-admin://auth), so the token can't land in the student app.
+    url = `${SITE_URL}/desktop-auth#nonce=${await hashNonce(nonce)}${ADMIN_EDITION ? '&app=admin' : ''}`;
   } else {
     const { data, error } = await auth().signInWithOAuth({
       provider: 'google',

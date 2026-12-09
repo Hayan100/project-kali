@@ -4,7 +4,10 @@ import { APP_SCHEME } from './lib/brand';
 // windows). Google's own button runs here, then the signed Google ID token goes back to the app through
 // <scheme>://auth. The app holds the raw nonce, so a token caught on the way is useless to anyone else.
 const params = new URL(location.href).searchParams;
-const nonce = new URLSearchParams(location.hash.slice(1)).get('nonce');
+const hash = new URLSearchParams(location.hash.slice(1));
+const nonce = hash.get('nonce');
+// Only these two links: the student app and the admin edition (scripts/apply-brand.mjs).
+const scheme = hash.get('app') === 'admin' ? `${APP_SCHEME}-admin` : APP_SCHEME;
 const code = params.get('code'); // app 0.3.3 and older: Supabase's redirect brings a one-time code
 const failed = params.has('error') || params.has('error_code');
 history.replaceState(null, '', location.pathname);
@@ -14,7 +17,7 @@ const button = document.getElementById('google') as HTMLElement;
 const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
 
 function handOff(key: 'code' | 'id_token', value: string) {
-  const link = new URL(`${APP_SCHEME}://auth`);
+  const link = new URL(`${scheme}://auth`);
   link.searchParams.set(key, value);
   openApp.href = link.href;
   openApp.hidden = false;

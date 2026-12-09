@@ -43,7 +43,12 @@ merged.app.security.csp = {
 // The admin edition (workflow input "edition: admin"): carries the admin portal, installs next to the student app
 // under its own name, and never updates itself from the student releases.
 if (process.env.ADMIN_EDITION === '1') {
-  writeFileSync('apps/web/.env.production', `${WEB_ENV.trimEnd()}\nVITE_ADMIN=1\n`);
+  const scheme = WEB_ENV.match(/^VITE_APP_SCHEME=(.+)$/m)?.[1].trim();
+  if (!scheme) throw new Error('VITE_APP_SCHEME missing from WEB_ENV');
+  // Its own sign-in link, so Google sign-in returns to this app and not the student app.
+  const adminEnv = WEB_ENV.replace(/^VITE_APP_SCHEME=.*$/m, `VITE_APP_SCHEME=${scheme}-admin`).trimEnd();
+  writeFileSync('apps/web/.env.production', `${adminEnv}\nVITE_ADMIN=1\n`);
+  merged.plugins['deep-link'].desktop.schemes = [`${scheme}-admin`];
   merged.productName = `${merged.productName} Admin`;
   merged.identifier = `${merged.identifier}.admin`;
   if (merged.mainBinaryName) merged.mainBinaryName = `${merged.mainBinaryName}-admin`;
