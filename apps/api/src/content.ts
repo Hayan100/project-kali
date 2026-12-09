@@ -174,9 +174,17 @@ export class Content extends DurableObject {
     return true;
   }
 
+  /** False when the account already sent 20 reports this hour, so spam can't bury real reports. */
   async report(r: Omit<Report, 'key' | 'at' | 'status'>) {
     const key = `rep:${stamp()}`;
-    await this.ctx.storage.put(key, { ...r, key, at: Date.now(), status: 'open' });
+    const now = Date.now();
+    const limitsKey = `report-limit:${r.user}`;
+    return this.ctx.storage.transaction(async tx => {
+      const recent = ((await tx.get<number[]>(limitsKey)) ?? []).filter(at => now - at < 3600_000);
+      if (recent.length >= 20) return false;
+      await tx.put({ [key]: { ...r, key, at: now, status: 'open' }, [limitsKey]: [...recent, now] });
+      return true;
+    });
   }
 
   async reports() {

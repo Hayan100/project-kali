@@ -57,7 +57,9 @@ const KEY_TTL_MS = 2 * 60 * 60 * 1000;
 const HUMAN_FOR_MS = 12 * 60 * 60 * 1000; // one Turnstile pass covers half a day
 const MAX_BACKUP_BYTES = 5_000_000;
 // R2 free tier: 1M writes and 10M reads a month, 10 GB stored. Backups stop at 90% of each so R2 never bills.
-const R2_CAPS = { read: 9_000_000, write: 900_000, bytes: 9_000_000_000 };
+// userBytes: one account's backups across all banks (largest real account on 9 Dec 2026: 0.55 MB), so one account
+// can't fill the shared cap with backups of made-up banks.
+const R2_CAPS = { read: 9_000_000, write: 900_000, bytes: 9_000_000_000, userBytes: 20_000_000 };
 const Mark = z.string().regex(/^[0-9a-f]{8}$/);
 const UserId = z.string().min(1).max(64);
 
@@ -170,12 +172,12 @@ app.all('/auth/v1/*', async c => {
 // Protected routes require a Supabase sign-in token; the user id is the token's subject.
 // /admin also accepts the ADMIN_TOKEN secret (scripts), or the sign-in of an account listed in ADMIN_EMAILS (admin portal).
 let jwks: ReturnType<typeof createRemoteJWKSet> | undefined;
-async function signedIn(env: Env, header: string | undefined, dev: { user?: string; email?: string }) {
+async function signedIn(env: Env, header: string | undefined, dev: { user?: string; email?: string; device?: string }) {
   if (env.DEV_NO_AUTH === '1')
     return {
       user: dev.user ?? 'local-dev',
       email: dev.email ?? 'dev@example.com',
-      sessionId: 'local-dev',
+      sessionId: `local-dev-${dev.device ?? ''}`, // one sign-in per test browser, so a new one takes over
       authenticatedAt: Date.now(),
     };
   const token = header?.replace(/^Bearer /, '');
@@ -210,7 +212,11 @@ app.use('*', async (c, next) => {
     return next();
   }
   // X-Dev-User / X-Dev-Email: seed several fake students locally
-  const me = await signedIn(c.env, auth, { user: c.req.header('X-Dev-User'), email: c.req.header('X-Dev-Email') });
+  const me = await signedIn(c.env, auth, {
+    user: c.req.header('X-Dev-User'),
+    email: c.req.header('X-Dev-Email'),
+    device: c.req.header('X-Device'),
+  });
   if (!me) throw new HTTPException(401, { message: admin ? 'Bad admin token.' : 'Please sign in again.' });
   if (admin && !isAdminEmail(c.env, me.email)) throw new HTTPException(403, { message: 'Admins only.' });
   c.set('user', me.user);
@@ -250,6 +256,10 @@ app.post('/support/receipts', supportProofLimit, async c => {
   const result = await support(c.env).submit(c.get('user'), receipt.data, mime, bytes);
   if (result === 'closed') throw new HTTPException(403, { message: 'Manual contributions are currently paused.' });
   if (result === 'duplicate') throw new HTTPException(409, { message: 'That transfer reference is already in use.' });
+  if (result === 'busy')
+    throw new HTTPException(429, {
+      message: 'You already have 3 receipts waiting for review. Please wait until they are checked.',
+    });
   if (result === 'full')
     throw new HTTPException(503, { message: 'The review queue is full. Your transfer can be submitted later.' });
   return c.json({ received: true }, 200, privateSupport);
@@ -740,13 +750,6 @@ app.post('/crash', async c => {
   return c.body(null, 204);
 });
 app.get('/admin/students', async c => c.json(await marks(c.env).students()));
-/** Admin: let an account pick its exam again (its next exam choice sticks). */
-app.post('/admin/exam/reset', async c => {
-  const { user } = await body(c.req.raw, z.object({ user: UserId }));
-  await c.env.MEMBER.get(c.env.MEMBER.idFromName(user)).resetExam();
-  await content(c.env).log(c.get('who'), 'reset exam', user);
-  return c.body(null, 204);
-});
 app.post('/admin/devices/reset', async c => {
   const { user } = await body(c.req.raw, z.object({ user: UserId }));
   await c.env.MEMBER.get(c.env.MEMBER.idFromName(user)).resetDevices();
@@ -781,7 +784,8 @@ app.post('/reports', async c => {
       text: z.string().trim().max(2000),
     }),
   );
-  await content(c.env).report({ ...r, user: c.get('user'), email: c.get('email') });
+  if (!(await content(c.env).report({ ...r, user: c.get('user'), email: c.get('email') })))
+    throw new HTTPException(429, { message: 'You have sent many reports this hour. Please try again later.' });
   return c.body(null, 204);
 });
 
@@ -848,7 +852,10 @@ const backupKey = (user: string, bankId: string) => `backups/${user}/${BankId.pa
 
 // shortcut: one global counter object handles ~1,000 backups a second; shard it by user if traffic gets there.
 const r2Budget = async (env: Env, op: 'read' | 'write', file: string, size = 0) => {
-  if (!(await env.USAGE.get(env.USAGE.idFromName('r2')).take(op, file, size, R2_CAPS)))
+  const result = await env.USAGE.get(env.USAGE.idFromName('r2')).take(op, file, size, R2_CAPS);
+  if (result === 'user')
+    throw new HTTPException(413, { message: 'This account’s backups are too large. Your progress is safe on this device.' });
+  if (result !== 'ok')
     throw new HTTPException(503, { message: 'Backups are paused until next month. Your progress is safe on this device.' });
 };
 
@@ -861,10 +868,17 @@ app.get('/backup/:bankId', async c => {
 
 app.put('/backup/:bankId', async c => {
   const text = await c.req.text();
-  if (text.length > MAX_BACKUP_BYTES) throw new HTTPException(413);
-  if (!z.object({ tests: z.array(z.unknown()), deleted: z.array(z.string()) }).safeParse(JSON.parse(text)).success)
+  const size = new TextEncoder().encode(text).length;
+  if (size > MAX_BACKUP_BYTES) throw new HTTPException(413);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new HTTPException(400, { message: 'bad request' });
+  }
+  if (!z.object({ tests: z.array(z.unknown()), deleted: z.array(z.string()) }).safeParse(parsed).success)
     throw new HTTPException(400);
-  await r2Budget(c.env, 'write', backupKey(c.get('user'), c.req.param('bankId')), text.length);
+  await r2Budget(c.env, 'write', backupKey(c.get('user'), c.req.param('bankId')), size);
   const ifMatch = c.req.header('If-Match');
   const obj = await c.env.BACKUPS.put(backupKey(c.get('user'), c.req.param('bankId')), text, {
     // No If-Match means "create only": a device that never synced must read the backup first.
@@ -983,9 +997,6 @@ export class Member extends DurableObject {
       await tx.put('exam', claimed);
       return claimed;
     });
-  }
-  async resetExam() {
-    await this.ctx.storage.delete('exam');
   }
 
   /** True the first time this account's mark is seen, so the caller records it once. */
@@ -1171,17 +1182,27 @@ const groups = (a: Answer) => ['all', ...(a.s ? [`sub:${a.s}`] : []), ...(a.y ? 
 
 /** One for the whole app: R2 operations this month and the size of every backup file, to stay inside the free tier. */
 export class Usage extends DurableObject {
-  /** Counts one R2 operation; false (and nothing counted) when it would pass a cap. A write records the file's new size. */
+  /**
+   * Counts one R2 operation; 'month' or 'user' (and nothing counted) when it would pass the app's or the account's cap.
+   * A write records the file's new size. Files are `backups/<user>/<bank>.json`.
+   */
   async take(op: 'read' | 'write', file: string, size: number, caps: typeof R2_CAPS) {
     const ops = `${new Date().toISOString().slice(0, 7)}:${op}`;
     const sizeKey = `size:${file}`;
-    const now = await this.ctx.storage.get<number>([ops, 'bytes', sizeKey]);
+    const userKey = `user:${file.split('/')[1]}`;
+    const now = await this.ctx.storage.get<number>([ops, 'bytes', sizeKey, userKey]);
     const count = now.get(ops) ?? 0;
-    const bytes = (now.get('bytes') ?? 0) + (op === 'write' ? size - (now.get(sizeKey) ?? 0) : 0);
-    if (count >= caps[op] || bytes > caps.bytes) return false;
+    const delta = op === 'write' ? size - (now.get(sizeKey) ?? 0) : 0;
+    const bytes = (now.get('bytes') ?? 0) + delta;
+    // Accounts from before this total existed start at 0, so a shrinking backup can't go negative.
+    const userBytes = Math.max(0, (now.get(userKey) ?? 0) + delta);
+    if (count >= caps[op] || bytes > caps.bytes) return 'month' as const;
+    if (op === 'write' && delta > 0 && userBytes > caps.userBytes) return 'user' as const;
     // A write that then fails (412) still records its size; the next successful write corrects it.
-    await this.ctx.storage.put(op === 'write' ? { [ops]: count + 1, bytes, [sizeKey]: size } : { [ops]: count + 1 });
-    return true;
+    await this.ctx.storage.put(
+      op === 'write' ? { [ops]: count + 1, bytes, [sizeKey]: size, [userKey]: userBytes } : { [ops]: count + 1 },
+    );
+    return 'ok' as const;
   }
 }
 

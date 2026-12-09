@@ -13,6 +13,28 @@ fn print_page(window: tauri::WebviewWindow) -> Result<(), String> {
     }
 }
 
+/// The key that encrypts the saved sign-in on this computer. It lives in the system keychain, not in the app's
+/// files, so copying the app's folder doesn't copy a usable sign-in. `fresh` is stored the first time.
+/// Phones keep each app's files private already, so they keep the sign-in as before.
+#[tauri::command]
+fn session_key(app: tauri::AppHandle, fresh: String) -> Result<String, String> {
+    #[cfg(desktop)]
+    {
+        use tauri::Manager;
+        let entry = keyring::Entry::new(&app.config().identifier, "session-key").map_err(|e| e.to_string())?;
+        match entry.get_password() {
+            Ok(key) => Ok(key),
+            Err(keyring::Error::NoEntry) => entry.set_password(&fresh).map(|_| fresh).map_err(|e| e.to_string()),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+    #[cfg(mobile)]
+    {
+        let _ = (app, fresh);
+        Err("No system keychain on phones".into())
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[allow(unused_mut)]
@@ -47,7 +69,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![print_page])
+        .invoke_handler(tauri::generate_handler![print_page, session_key])
         .run(tauri::generate_context!())
         .expect("error while running the app");
 }

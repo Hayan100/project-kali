@@ -13,6 +13,7 @@ import {
 } from '@app/core';
 
 const PENDING_BYTES = 32 * 1024 * 1024;
+const MAX_PENDING_PER_USER = 3;
 const SPENDING_PROOF_BYTES = 64 * 1024 * 1024;
 
 export function proofMime(data: ArrayBuffer) {
@@ -112,6 +113,11 @@ export class Support extends DurableObject<SupportEnv> {
         )
         .toArray()[0];
       if (same) return same.user_id === user ? 'already-received' : 'duplicate';
+      // One account can't fill the shared review queue and block everyone else's contributions.
+      const { mine } = sql
+        .exec<{ mine: number }>("SELECT COUNT(*) mine FROM receipts WHERE user_id = ? AND status = 'pending'", user)
+        .one();
+      if (mine >= MAX_PENDING_PER_USER) return 'busy';
       const { bytes } = sql
         .exec<{ bytes: number }>("SELECT COALESCE(SUM(length(proof)),0) bytes FROM receipts WHERE status = 'pending'")
         .one();

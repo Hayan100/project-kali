@@ -1,6 +1,7 @@
 import { createClient, type Session } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
 import { APP_NAME, APP_SCHEME, SITE_URL } from './brand';
+import { sessionStorageAdapter } from './session-storage';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -28,7 +29,10 @@ export const supabase =
   url && key
     ? createClient(url, key, {
         global: { fetch: authFetch },
-        ...(desktop && { auth: { flowType: 'pkce' as const, detectSessionInUrl: false } }),
+        auth: {
+          storage: sessionStorageAdapter,
+          ...(desktop && { flowType: 'pkce' as const, detectSessionInUrl: false }),
+        },
       })
     : null;
 
