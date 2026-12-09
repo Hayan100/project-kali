@@ -7,6 +7,7 @@ import {
   type StudentReceipt,
   type StudentSupport,
   type SupportSettings,
+  SupportSettingsSchema,
   type SupportSpending,
   type SupportStatus,
 } from '@app/core';
@@ -21,7 +22,11 @@ export function proofMime(data: ArrayBuffer) {
   if (bytes.length === 12 && String.fromCharCode(...bytes.slice(0, 4), ...bytes.slice(8)) === 'RIFFWEBP') return 'image/webp';
 }
 
-type SupportEnv = { SUPPORT_ACCOUNT_TITLE?: string; SUPPORT_ACCOUNT_IBAN?: string };
+type SupportEnv = {
+  SUPPORT_ENABLED?: string;
+  SUPPORT_ACCOUNT_TITLE?: string;
+  SUPPORT_ACCOUNT_IBAN?: string;
+};
 
 export class Support extends DurableObject<SupportEnv> {
   constructor(ctx: DurableObjectState, env: SupportEnv) {
@@ -46,13 +51,14 @@ export class Support extends DurableObject<SupportEnv> {
 
   settings(): SupportSettings {
     const row = this.ctx.storage.sql.exec<{ details: string }>('SELECT details FROM settings WHERE id = 1').toArray()[0];
-    return row
-      ? { ...defaultSupportSettings, ...JSON.parse(row.details) }
-      : {
-          ...defaultSupportSettings,
-          accountTitle: this.env.SUPPORT_ACCOUNT_TITLE ?? '',
-          accountNumber: this.env.SUPPORT_ACCOUNT_IBAN ?? '',
-        };
+    if (row) return { ...defaultSupportSettings, ...JSON.parse(row.details) };
+    const configured = SupportSettingsSchema.safeParse({
+      ...defaultSupportSettings,
+      enabled: this.env.SUPPORT_ENABLED === '1',
+      accountTitle: this.env.SUPPORT_ACCOUNT_TITLE ?? '',
+      accountNumber: this.env.SUPPORT_ACCOUNT_IBAN ?? '',
+    });
+    return configured.success ? configured.data : defaultSupportSettings;
   }
 
   saveSettings(settings: SupportSettings) {
