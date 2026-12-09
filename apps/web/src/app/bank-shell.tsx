@@ -36,6 +36,7 @@ import { useDownloads } from '@/lib/downloads';
 import { startSync } from '@/lib/sync';
 import { cn } from '@/lib/utils';
 import { FloatingNav, MenuButton, MobileHeader, useCompactLayout } from './mobile-navigation';
+import { NavbarActions } from './navbar-actions';
 import { UserMenu } from './user-menu';
 
 type NavItem = {
@@ -82,8 +83,9 @@ const NAV: NavItem[] = [
 
 // Sized like UWorld's sidebar (measured 2026-12-08): 16px labels on 48px rows.
 const itemClass = 'flex min-h-12 w-full items-center gap-3 px-5 py-2 text-left text-base text-[#a7b1c2] hover:text-white';
-/** The combined NBME bank (fixed forms). Other banks show it under "NBME Exams". */
-export const nbmeBank = () => banks.find(b => b.testMode === 'forms');
+/** The fixed-forms bank for this bank's exam (NBME forms, or the MRCPCH past papers), shown under "NBME Exams". */
+export const nbmeBank = (bank: Bank) =>
+  banks.find(b => b.testMode === 'forms' && b.id !== bank.id && (b.exam === bank.exam || !!b.exams?.includes(bank.exam)));
 
 /** Layout for everything inside one bank. Pages read the bank with useBank() and set their title with route `handle.title`. */
 export function BankShell() {
@@ -99,9 +101,11 @@ export function BankShell() {
   const locked = useAccount(s => s.access[bankId ?? '']?.state === 'locked');
   if (!bank || locked) return <Navigate to="/" replace />;
 
-  const nbme = bank.testMode !== 'forms' && nbmeBank();
+  const nbme = bank.testMode !== 'forms' && nbmeBank(bank);
   const visible = (items: NavItem[]) =>
-    items.filter(n => (!n.feature || bank.features.includes(n.feature)) && (n.label !== 'NBME Exams' || nbme));
+    items
+      .filter(n => (!n.feature || bank.features.includes(n.feature)) && (n.label !== 'NBME Exams' || nbme))
+      .map(n => (n.label === 'NBME Exams' && bank.exam === 'mrcpch' ? { ...n, label: 'Past Papers' } : n));
 
   const navigation = (
     <nav aria-label="Bank navigation" className="py-2">
@@ -130,9 +134,10 @@ export function BankShell() {
         </aside>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col bg-[#f3f3f4]">
+      <div className="flex min-w-0 flex-1 flex-col bg-background">
         {compact ? (
           <MobileHeader title={title} start={<MenuButton open={mobileSidebar} onOpen={() => setMobileMenuAt(pathname)} />}>
+            <NavbarActions />
             <UserMenu compact />
           </MobileHeader>
         ) : (
@@ -151,6 +156,7 @@ export function BankShell() {
             <Link to="/" className="ml-auto flex items-center gap-1 text-sm text-[#8d99a6] hover:text-[#3c4a57]">
               <House className="size-4 shrink-0" /> <span className="sr-only sm:not-sr-only">Home</span>
             </Link>
+            <NavbarActions />
             <UserMenu />
           </header>
         )}
@@ -253,7 +259,7 @@ export const useBank = () => useOutletContext<Bank>();
 
 /** "NBME Exams" inside another bank: the NBME bank's pages, with that bank as their context. */
 export function NbmeOutlet() {
-  const nbme = nbmeBank();
+  const nbme = nbmeBank(useBank());
   const { state } = useDownloads();
   const locked = useAccount(s => s.access[nbme?.id ?? '']?.state === 'locked');
   const ready = !!nbme && !locked && (!remote || state[nbme.id] !== undefined);

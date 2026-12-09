@@ -104,7 +104,7 @@ function useCoverage(ids: string[]) {
 
 /** NBME forms (name → number of questions), in form order; empty when there is no NBME bank. */
 function useForms() {
-  const id = nbmeBank()?.id;
+  const id = nbmeBank(useBank())?.id;
   const [forms, setForms] = useState<Map<string, number>>();
   useEffect(() => {
     if (!id) return setForms(new Map());

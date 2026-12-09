@@ -1,5 +1,6 @@
 import { Minus, Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { ThemeSelect } from '@/components/theme-select';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
@@ -71,12 +72,17 @@ export function SettingsPanel({
               <Plus className="size-4" />
             </button>
           </Row>
-          <Row label="Color Theme">
+          <Row label="App appearance">
+            <ThemeSelect />
+          </Row>
+          <Row label="Question theme">
             {THEMES.map(t => (
               <button
                 key={t.id}
                 type="button"
-                aria-label={`${t.id} theme`}
+                aria-label={t.id === 'white' ? 'Match app appearance' : `${t.id} theme`}
+                title={t.id === 'white' ? 'Match app appearance' : t.id}
+                aria-pressed={s.theme === t.id}
                 onClick={() => s.set({ theme: t.id })}
                 className={cn('size-6 rounded-full border', s.theme === t.id && 'ring-2 ring-primary ring-offset-1')}
                 style={{ background: t.swatch }}

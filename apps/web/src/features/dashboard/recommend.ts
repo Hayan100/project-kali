@@ -1,11 +1,12 @@
 import type { QuestionMeta as Question } from '@/lib/content';
 import type { TestRecord } from '@/lib/db';
+import { groupBy } from '../../lib/utils';
 
 // Study Recommendations, as in UWorld: one row per subject (system) the student has answered, ranked by how much
 // there is to gain. Priority = exam weight x share of questions missed, using the QBank score and, when the student
 // has taken NBME forms, their NBME score in the same system.
 
-type Exam = 'step1' | 'step2ck' | 'step3' | 'other';
+type Exam = 'step1' | 'step2ck' | 'step3' | 'mrcpch' | 'other';
 type Weight = { label: string; min: number; max: number };
 
 // USMLE content outline system weights. Each entry: words that identify the system, then its range in percent.
@@ -77,7 +78,7 @@ function latestResults(tests: TestRecord[]) {
 export function nbmeBySystem(tests: TestRecord[], questions: Question[]) {
   const latest = latestResults(tests.filter(t => t.status === 'completed'));
   const out = new Map<string, number>();
-  for (const [system, qs = []] of Object.entries(Object.groupBy(questions, q => q.system.toLowerCase()))) {
+  for (const [system, qs = []] of Object.entries(groupBy(questions, q => q.system.toLowerCase()))) {
     const graded = qs.filter(q => latest.has(q.id));
     if (graded.length) out.set(system, pct(graded.filter(q => latest.get(q.id)).length, graded.length));
   }

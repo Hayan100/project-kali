@@ -1,5 +1,6 @@
 import type { QuestionMeta } from '@/lib/content';
 import type { TestItem, TestRecord } from '@/lib/db';
+import { groupBy } from '../../lib/utils';
 import { score } from '../player/test-model';
 
 const pct = (n: number, d: number) => (d ? Math.round((n / d) * 100) : null);
@@ -60,9 +61,9 @@ export function performance(tests: TestRecord[], questions: QuestionMeta[], peer
   };
   /** Rows per subject, system or topic; `within` limits them to one subject or system (a row's drill-down). */
   const report = (by: Group, within?: [Group, string]) =>
-    Object.entries(
-      Object.groupBy(within ? questions.filter(q => q[within[0]] === within[1]) : questions, q => q[by] ?? 'Other'),
-    ).map(([name, qs = []]) => tally(name, qs));
+    Object.entries(groupBy(within ? questions.filter(q => q[within[0]] === within[1]) : questions, q => q[by] ?? 'Other')).map(
+      ([name, qs = []]) => tally(name, qs),
+    );
 
   const done = sorted
     .filter(t => t.status === 'completed')

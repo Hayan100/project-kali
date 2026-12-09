@@ -15,6 +15,7 @@ import {
   Zap,
 } from 'lucide-react';
 import type { ComponentProps } from 'react';
+import { NavbarActions } from '@/app/navbar-actions';
 import { cn } from '@/lib/utils';
 import { EndBlockDialog } from './player-dialogs';
 import { usePlayer } from './player-store';
@@ -42,11 +43,21 @@ function Icon({ icon: Glyph, label, active, className, ...props }: IconProps) {
   );
 }
 
-export function MobilePlayerHeader({ test, features, onNavigator, onSettings, onLabs, onFlashcard, onNotebook }: ChromeProps) {
+export function MobilePlayerHeader({
+  test,
+  features,
+  onNavigator,
+  onSettings,
+  onLabs,
+  onFlashcard,
+  onNotebook,
+  dark,
+  onDarkMode,
+}: ChromeProps) {
   const showTimer = useSettings(s => s.showTimer);
   const marked = test.items[test.position]?.marked;
   return (
-    <header className="flex h-14 shrink-0 items-center bg-(--bar) px-1 text-white">
+    <header className="flex min-h-14 shrink-0 flex-wrap items-center bg-(--bar) px-1 text-white">
       <div className="flex flex-1 items-center">
         <Icon
           icon={Bookmark}
@@ -71,6 +82,7 @@ export function MobilePlayerHeader({ test, features, onNavigator, onSettings, on
         {test.position + 1}/{test.items.length} <ChevronDown className="size-4 text-(--bar-icon)" />
       </button>
       <div className="flex flex-1 items-center justify-end">
+        <NavbarActions mode="player" dark={dark} onDarkMode={onDarkMode} />
         <Icon icon={Settings} label="Settings" onClick={onSettings} />
         {features.includes('labValues') && <Icon icon={FlaskConical} label="Lab values" onClick={onLabs} />}
         {showTimer && test.status !== 'completed' && (

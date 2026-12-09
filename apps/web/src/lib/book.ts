@@ -1,6 +1,6 @@
 import { type LibraryBook, LibraryCatalog, sha256Hex } from '@app/core';
-import * as pdfjs from 'pdfjs-dist';
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { api, remote } from './api';
 import { type Book, db, type TocNode } from './db';
 

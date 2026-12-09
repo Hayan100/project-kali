@@ -201,26 +201,34 @@ function QuestionBankTests() {
   const poolsOf = questionPools(tests);
   const inPool = questions.filter(inPools(poolsOf, pools));
   const bySubject = countBy(inPool, 'subject');
-  const inSubjects = subjects.length ? inPool.filter(q => subjectsOf(q).some(subject => subjects.includes(subject))) : inPool;
+  // Questions with topics also require a topic selection. Older questions without a topic use the system selection.
+  const inSubjects = inPool.filter(q => subjectsOf(q).some(subject => subjects.includes(subject)));
   const bySystem = countBy(inSubjects, 'system');
-  const inSystems = systems.length ? inSubjects.filter(q => systems.includes(q.system)) : inSubjects;
-  // Topics sit under their system, as in UWorld. A system with topics ticked contributes only those topics.
-  const topicKey = (q: QuestionMeta) => `${q.system}\u0000${q.topic}`;
+  const inSystems = inSubjects.filter(q => systems.includes(q.system));
+  const topicKey = (system: string, topic: string) => `${system}\u0000${topic}`;
   const topicsBySystem = new Map<string, Map<string, number>>();
   for (const q of inSubjects) {
-    if (!q.topic) continue;
+    const topic = q.topic ?? '';
     const m = topicsBySystem.get(q.system) ?? new Map<string, number>();
-    m.set(q.topic, (m.get(q.topic) ?? 0) + 1);
+    m.set(topic, (m.get(topic) ?? 0) + 1);
     topicsBySystem.set(q.system, m);
   }
-  const narrowed = new Set(topics.map(k => k.split('\u0000')[0]));
-  const chosen = inSystems.filter(q => !narrowed.has(q.system) || topics.includes(topicKey(q)));
-  const parsed = parseIds(ids, questions);
+  for (const [system, counts] of topicsBySystem) {
+    if (counts.size === 1 && counts.has('')) topicsBySystem.delete(system);
+  }
+  const selectedTopics = new Set(topics);
+  const availableTopics = systems.flatMap(system =>
+    Array.from(topicsBySystem.get(system)?.keys() ?? [], topic => topicKey(system, topic)),
+  );
+  const allTopicsSelected = availableTopics.every(key => selectedTopics.has(key));
+  const chosen = inSystems.filter(q => !topicsBySystem.has(q.system) || selectedTopics.has(topicKey(q.system, q.topic ?? '')));
+  const needsTopic = !chosen.length && inSystems.some(q => topicsBySystem.has(q.system));
+  const parsed = custom ? parseIds(ids, questions) : { found: [], missing: [] };
   const available = custom ? parsed.found.length : chosen.length;
-  const limit = available;
+  const limit = Math.min(available, MAX_BLOCK);
   const countValue = Number(count);
   const validCount = Number.isSafeInteger(countValue) && countValue > 0 && countValue <= limit;
-  const n = custom ? available : validCount ? countValue : 0;
+  const n = custom ? (available <= MAX_BLOCK ? available : 0) : validCount ? countValue : 0;
 
   const allSubjects = [...new Set(questions.flatMap(subjectsOf))].sort();
   const allSystems = [...new Set(questions.map(q => q.system))].sort();
@@ -262,7 +270,7 @@ function QuestionBankTests() {
         title="Question Mode"
         note={
           <span className="text-xs italic text-[#8d99a6]">
-            Total Available <Badge>{custom ? parsed.found.length : inPool.length}</Badge>
+            {custom ? 'Matching IDs' : 'In selected pools'} <Badge>{custom ? parsed.found.length : inPool.length}</Badge>
           </span>
         }
       >
@@ -325,7 +333,30 @@ function QuestionBankTests() {
             </Grid>
           </Section>
 
-          <Section title="Systems" checkAll={[allSystems, systems, setSystems, bySystem]}>
+          <Section
+            title="Systems"
+            note={
+              availableTopics.length > 0 && (
+                <button
+                  type="button"
+                  className="ml-auto text-xs font-semibold text-primary hover:underline"
+                  onClick={() => setTopics(allTopicsSelected ? [] : availableTopics)}
+                >
+                  {allTopicsSelected ? 'Clear topics' : 'Select all topics in selected systems'}
+                </button>
+              )
+            }
+            checkAll={[
+              allSystems,
+              systems,
+              selected => {
+                setSystems(selected);
+                setTopics(topics.filter(key => selected.includes(key.split('\u0000')[0])));
+                setOpenSystems(selected.filter(system => topicsBySystem.has(system)));
+              },
+              bySystem,
+            ]}
+          >
             <Grid>
               {allSystems.map(s => (
                 <div key={s} className="min-w-0">
@@ -336,6 +367,7 @@ function QuestionBankTests() {
                       checked={systems.includes(s)}
                       onChange={on => {
                         setSystems(on ? [...systems, s] : systems.filter(x => x !== s));
+                        if (on && topicsBySystem.has(s) && !openSystems.includes(s)) setOpenSystems([...openSystems, s]);
                         if (!on) setTopics(topics.filter(k => !k.startsWith(`${s}\u0000`)));
                       }}
                     />
@@ -358,11 +390,11 @@ function QuestionBankTests() {
                       {[...(topicsBySystem.get(s) ?? [])]
                         .sort(([a], [b]) => a.localeCompare(b))
                         .map(([t, n]) => {
-                          const k = `${s}\u0000${t}`;
+                          const k = topicKey(s, t);
                           return (
                             <Check
                               key={k}
-                              label={t}
+                              label={t || 'Uncategorized'}
                               count={n}
                               checked={topics.includes(k)}
                               onChange={on => {
@@ -393,7 +425,8 @@ function QuestionBankTests() {
                 className="w-24 rounded border border-[#e5e6e7] bg-[#f3f3f4] px-2 py-1 text-center"
               />
               <span id="question-limit">
-                Available <Badge>{limit}</Badge>
+                Available <Badge>{available}</Badge>
+                <span className="ml-2 text-muted-foreground">Max {MAX_BLOCK} per block</span>
               </span>
             </div>
           </Section>
@@ -406,11 +439,19 @@ function QuestionBankTests() {
             {error}
           </p>
         )}
-        {!custom && !n && (
+        {!n && (custom ? available > MAX_BLOCK : true) && (
           <p className="mb-2 text-muted-foreground">
-            {available
-              ? `Enter a question count from 1 to ${limit}.`
-              : 'No questions match. Change the question mode or filters.'}
+            {custom
+              ? `A block can have at most ${MAX_BLOCK} questions.`
+              : !subjects.length
+                ? 'Pick at least one subject.'
+                : !systems.length
+                  ? 'Pick at least one system.'
+                  : needsTopic
+                    ? 'Pick at least one topic.'
+                    : available
+                      ? `Enter a question count from 1 to ${limit}.`
+                      : 'No questions match. Change the question mode or filters.'}
           </p>
         )}
         <button
@@ -442,7 +483,8 @@ const Badge = ({ children }: { children: ReactNode }) => (
   <span className="ml-1 rounded-full border border-primary px-1.5 text-[11px] text-primary not-italic">{children}</span>
 );
 
-/** UWorld's block limit. */
+/** Most questions in one block. */
+const MAX_BLOCK = 50;
 
 const Grid = ({ children }: { children: ReactNode }) => (
   <div className="grid gap-x-10 gap-y-2 pl-4 sm:grid-cols-2">{children}</div>

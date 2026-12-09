@@ -51,6 +51,16 @@ jobs:
           sed "1s/.*/package $app_id/" apps/desktop/src-tauri/android/MainActivity.kt > "$activity"
           echo "APP_ID=$app_id" >> "$GITHUB_ENV"
           echo "APK=$(grep -m1 '^VITE_DOWNLOAD_PREFIX=' apps/web/.env.production | cut -d= -f2-).apk" >> "$GITHUB_ENV"
+      - name: Add Google sign-in libraries (Android account picker, see MainActivity.kt)
+        run: |
+          cat >> apps/desktop/src-tauri/gen/android/app/build.gradle.kts <<'EOF'
+
+          dependencies {
+              implementation("androidx.credentials:credentials:1.5.0")
+              implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
+              implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+          }
+          EOF
       - run: pnpm --filter desktop tauri icon app-icon.png
       - run: pnpm --filter desktop tauri android build --ci --target aarch64 --apk
       - name: Sign and verify the APK

@@ -1,7 +1,8 @@
 import { sha256Hex } from '@app/core';
+import { MAX_PRACTICE_PACK_BYTES } from '@app/core/release';
 import { useSyncExternalStore } from 'react';
 import { largeBankFiles, readBrowserBankFile, removeBrowserBankFiles, removeLargeBankFiles } from './bank-files';
-import { CONTENT_URL, type Manifest, manifest } from './content';
+import { cachedContentFile, contentFileUrl, type Manifest, manifest } from './content';
 
 // Downloads keep verified encrypted files on disk so an interrupted transfer can resume.
 // The files stay unreadable without keys from the API, so revoking access locks a downloaded copy too.
@@ -129,7 +130,7 @@ async function pacedFetch(url: string, signal: AbortSignal) {
   if (sendAt > now) await pause(sendAt - now, signal);
   signal.throwIfAborted();
   const requestSignal = AbortSignal.any?.([signal, AbortSignal.timeout?.(180_000) ?? signal]) ?? signal;
-  return fetch(url, { cache: 'no-store', signal: requestSignal });
+  return fetch(url, { signal: requestSignal });
 }
 
 async function fetchFile(
@@ -186,7 +187,7 @@ function downloadJobs(files: BankFile[], m: Manifest, kind: DownloadKind) {
       const members = pack.members.flatMap(path => unpacked.get(path) ?? []);
       if (
         !/^[0-9a-f]{32}\.bin$/.test(pack.file) ||
-        pack.size > 8 * 1024 * 1024 ||
+        pack.size > MAX_PRACTICE_PACK_BYTES ||
         !members.length ||
         members.length !== pack.members.length ||
         new Set(pack.members).size !== members.length ||
@@ -233,7 +234,7 @@ export async function downloadBank(bankId: string, kind: DownloadKind = 'practic
           .then(has => (has ? caches.open(cacheName) : undefined))
           .catch(() => undefined)
       : await caches.open(cacheName);
-    const urlOf = (path: string) => new URL(`${CONTENT_URL}/${bankId}/${path}`, location.href).href;
+    const urlOf = (path: string) => contentFileUrl(bankId, path);
     const received = new Map<string, number>();
     const retries = new Set<string>();
     let verified = 0;
@@ -260,9 +261,10 @@ export async function downloadBank(bankId: string, kind: DownloadKind = 'practic
       const path = pathOf(file);
       const cached = disk ? await disk.get(path) : await cache?.match(urlOf(path));
       if (cached && (await matchesFile(cached, file.size, file.file))) return true;
-      if (!disk) return false;
       const legacy = '__TAURI_INTERNALS__' in window ? await readBrowserBankFile(bankId, path).catch(() => undefined) : undefined;
-      const prior = legacy ? new Response(legacy) : await cache?.match(urlOf(path)).catch(() => undefined);
+      const prior = legacy
+        ? new Response(legacy)
+        : cache && (await cachedContentFile(bankId, path, cache).catch(() => undefined));
       if (!prior || !(await matchesFile(prior, file.size, file.file))) return false;
       await put(path, prior);
       return true;

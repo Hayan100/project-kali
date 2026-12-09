@@ -11,6 +11,18 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // The app needs Chrome 111 / Safari 16.4 or newer. Older engines crash or show a broken page, so say why instead.
+      if (!window.CSS || !CSS.supports('color', 'oklch(0 0 0)')) {
+        window.__oldBrowser = true;
+        document.getElementById('root').innerHTML =
+          '<div style="font:16px/1.5 sans-serif;max-width:28em;margin:15vh auto;padding:0 1.5em;text-align:center">' +
+          '<h1 style="font-size:1.4em">Please update your device</h1>' +
+          "<p>This device's web engine is too old to run the app.</p>" +
+          '<p><b>Android:</b> update <b>Android System WebView</b> and <b>Chrome</b> in the Play Store, then reopen the app.<br>' +
+          '<b>Mac / iPhone:</b> update to the latest macOS or iOS.</p></div>';
+      }
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

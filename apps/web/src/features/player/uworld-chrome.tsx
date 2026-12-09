@@ -5,7 +5,6 @@ import {
   Bookmark,
   Calculator,
   ChevronDown,
-  CircleHelp,
   CirclePause,
   CircleStop,
   Columns2,
@@ -18,6 +17,7 @@ import {
   StickyNote,
   Zap,
 } from 'lucide-react';
+import { NavbarActions } from '@/app/navbar-actions';
 import type { TestRecord } from '@/lib/db';
 import { BarButton } from './bar-button';
 import { EndBlockDialog } from './player-dialogs';
@@ -40,6 +40,8 @@ export interface ChromeProps {
   onSuspend(): void;
   onEnd(): void;
   onExit(): void;
+  dark: boolean;
+  onDarkMode(dark: boolean): void;
 }
 
 export const toggleFullscreen = () =>
@@ -55,6 +57,8 @@ export function UWorldTopBar({
   onNotebook,
   onLabs,
   onCalculator,
+  dark,
+  onDarkMode,
 }: ChromeProps) {
   const { toggleMark } = usePlayer.getState();
   const { showTimer, split, set } = useSettings();
@@ -92,7 +96,7 @@ export function UWorldTopBar({
       </button>
       <div className="flex flex-1 items-center justify-end gap-1">
         <BarButton icon={Maximize} label="Full Screen" onClick={toggleFullscreen} />
-        <BarButton icon={CircleHelp} label="Help" disabled />
+        <NavbarActions mode="player" dark={dark} onDarkMode={onDarkMode} />
         <BarButton icon={Settings} label="Settings" onClick={onSettings} />
         <BarButton icon={Columns2} label="Split Screen Explanations" onClick={() => set({ split: !split })} />
         {showTimer && test.status !== 'completed' && (

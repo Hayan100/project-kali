@@ -1,0 +1,229 @@
+/* App colours. Images, logos and document pages retain their original colours. */
+:root[data-app-theme="dark"] {
+  color-scheme: dark;
+  --background: #11151c;
+  --foreground: #f0f4fa;
+  --card: #1a202a;
+  --card-foreground: #f0f4fa;
+  --popover: #202733;
+  --popover-foreground: #f2f4f8;
+  --primary: #ff6b7a;
+  --primary-foreground: #230f17;
+  --secondary: #252d39;
+  --secondary-foreground: #e5e9f0;
+  --muted: #252d39;
+  --muted-foreground: #bdc7d6;
+  --accent: #382432;
+  --accent-foreground: #ffc4cb;
+  --destructive: #ff9298;
+  --success: #85dbac;
+  --border: #46515f;
+  --input: #647286;
+  --ring: #ff8391;
+  --correct: #71cf92;
+  --incorrect: #ff848e;
+  --omitted: #8cb1fc;
+  --used: #74adff;
+  --chart-grid: #364252;
+  --chart-guide: #7e90a8;
+  --chrome: #141922;
+  --chrome-foreground: #e1e7f0;
+  --chrome-accent: #ff8793;
+
+  --theme-success-bg: #193327;
+  --theme-warning-bg: #372c19;
+  --theme-warning-fg: #f6cf86;
+  --theme-info-bg: #1c2e47;
+  --theme-info-fg: #abcfff;
+}
+
+/* Legacy screens share these values in light mode. Match the same surfaces and roles in dark mode. */
+:root[data-app-theme="dark"]
+  :is(.bg-white, [class~="bg-white/80"], [class~="bg-white/85"], [class~="bg-white/90"]):not(
+    :where(img, canvas, .qbank-logo, .paper-surface, .player.theme-gray *, .player.theme-sepia *)
+  ) {
+  background-color: var(--card);
+}
+
+:root[data-app-theme="dark"]
+  :is(
+    [class~="bg-[#f3f3f4]"],
+    [class~="bg-[#f6f7f9]"],
+    [class~="bg-[#f4f5f7]"],
+    [class~="bg-[#fafafa]"],
+    [class~="bg-[#fafbfc]"]
+  ) {
+  background-color: var(--background);
+}
+
+:root[data-app-theme="dark"]
+  :is(
+    [class~="bg-[#f8f9fb]"],
+    [class~="bg-[#f1f3f5]"],
+    [class~="bg-[#f1f2f4]"],
+    [class~="bg-[#e9ecef]"],
+    [class~="bg-[#eef0f3]"],
+    [class~="bg-[#f2f3f5]"],
+    [class~="bg-[#e8e8e8]"],
+    [class~="bg-[#eef0f2]"],
+    [class~="bg-[#f5f5f5]"],
+    [class~="bg-[#d9dde1]"],
+    [class~="bg-[#e5e6e7]"],
+    [class~="bg-[#d5d8dc]"],
+    [class~="bg-[#bdbdbd]"],
+    [class~="bg-[#d3d3d3]"],
+    [class~="bg-[#d9dadc]"]
+  ) {
+  background-color: var(--muted);
+}
+
+:root[data-app-theme="dark"]
+  :is(
+    [class~="bg-[#fdf2f4]"],
+    [class~="bg-[#fbe8eb]"],
+    [class~="bg-[#fdf3f3]"],
+    [class~="bg-[#fdecec]"],
+    [class~="bg-[#e5b8bc]"]
+  ) {
+  background-color: var(--accent);
+}
+
+:root[data-app-theme="dark"] :is([class~="bg-[#e8f6ee]"], [class~="bg-[#eaf7ea]"]) {
+  background-color: var(--theme-success-bg);
+}
+
+:root[data-app-theme="dark"] [class~="bg-[#fff4e0]"] {
+  background-color: var(--theme-warning-bg);
+}
+
+:root[data-app-theme="dark"]
+  :is([class~="bg-[#eef4ff]"], [class~="bg-[#eaf3fd]"], [class~="bg-[#f2f8fe]"], [class~="bg-[#e8f3fd]"]) {
+  background-color: var(--theme-info-bg);
+}
+
+:root[data-app-theme="dark"]
+  :is(
+    [class~="text-[#1f2530]"],
+    [class~="text-[#2d3540]"],
+    [class~="text-[#3c4450]"],
+    [class~="text-[#3c4a57]"],
+    [class~="text-[#212529]"],
+    [class~="text-[#4a4a4a]"],
+    [class~="text-[#0d1b3e]"],
+    [class~="text-[#242437]"],
+    [class~="text-[#1f1f1f]"],
+    [class~="text-[#3d4654]"],
+    [class~="text-[#4b3f46]"],
+    .text-black
+  ):not(:where(.player.theme-gray *, .player.theme-sepia *, .paper-surface *)) {
+  color: var(--foreground);
+}
+
+:root[data-app-theme="dark"]
+  :is(
+    [class~="text-[#8d99a6]"],
+    [class~="text-[#596375]"],
+    [class~="text-[#8a93a0]"],
+    [class~="text-[#7a8494]"],
+    [class~="text-[#676a6c]"],
+    [class~="text-[#6b7482]"],
+    [class~="text-[#5d6672]"],
+    [class~="text-[#6b7280]"],
+    [class~="text-[#b6bec8]"],
+    [class~="text-[#65656a]"],
+    [class~="text-[#6b7480]"],
+    [class~="text-[#5b6875]"],
+    [class~="text-[#b9c0ca]"],
+    [class~="text-[#b3bac4]"],
+    [class~="text-[#b8c0c8]"]
+  ):not(:where(.player.theme-gray *, .player.theme-sepia *)) {
+  color: var(--muted-foreground);
+}
+
+:root[data-app-theme="dark"] :is([class~="text-[#1f8a4c]"], [class~="text-[#2d6149]"]) {
+  color: var(--success);
+}
+
+:root[data-app-theme="dark"] :is([class~="text-[#9a2232]"], [class~="text-[#c8202f]"], [class~="text-[#d9342b]"]) {
+  color: var(--destructive);
+}
+
+:root[data-app-theme="dark"] :is([class~="text-[#7a4a00]"], [class~="text-[#b26a00]"]) {
+  color: var(--theme-warning-fg);
+}
+
+:root[data-app-theme="dark"] [class~="text-[#1d3f80]"] {
+  color: var(--theme-info-fg);
+}
+
+:root[data-app-theme="dark"]
+  :is(
+    [class~="border-[#e7eaec]"],
+    [class~="border-[#e5e6e7]"],
+    [class~="border-[#e3e6ea]"],
+    [class~="border-[#f1f1f1]"],
+    [class~="border-[#eef0f2]"],
+    [class~="border-[#d5d8dc]"],
+    [class~="border-[#f0f0f0]"],
+    [class~="border-[#ccc]"],
+    [class~="border-[#c9ccd1]"],
+    [class~="border-[#e9ecef]"],
+    [class~="border-[#dadce0]"],
+    [class~="border-[#b6bcc2]"]
+  ):not(:where(.qbank-logo, .paper-surface, img, canvas, .player.theme-gray *, .player.theme-sepia *)) {
+  border-color: var(--border);
+}
+
+:root[data-app-theme="dark"] :is([class~="fill-[#4a4a4a]"], [class~="fill-[#8d99a6]"]) {
+  fill: var(--muted-foreground);
+}
+
+:root[data-app-theme="dark"] [class~="placeholder:text-[#8a93a0]"]::placeholder {
+  color: var(--muted-foreground);
+}
+
+:root[data-app-theme="dark"]
+  :is(
+    [class~="hover:bg-white"],
+    [class~="hover:bg-black/10"],
+    [class~="hover:bg-[#f8f9fa]"],
+    [class~="hover:bg-[#f4f5f7]"],
+    [class~="hover:bg-[#f1f3f5]"],
+    [class~="hover:bg-[#f3f3f4]"],
+    [class~="hover:bg-[#f0f0f0]"],
+    [class~="hover:bg-[#fafbfc]"],
+    [class~="hover:bg-[#f6f7f9]"],
+    [class~="hover:bg-[#f8f9fb]"],
+    [class~="hover:bg-[#e8eaed]"]
+  ):hover {
+  background-color: var(--muted);
+}
+
+:root[data-app-theme="dark"] :is([class~="hover:bg-[#e8f3fd]"], [class~="hover:bg-[#fbdcdd]"]):hover {
+  background-color: var(--accent);
+}
+
+:root[data-app-theme="dark"] :is([class~="hover:text-[#3c4a57]"], [class~="hover:text-[#212529]"]):hover {
+  color: var(--foreground);
+}
+
+:root[data-app-theme="dark"] :is([class~="hover:border-[#c9ced5]"], [class~="hover:border-[#cfd6dd]"]):hover {
+  border-color: var(--input);
+}
+
+:root[data-app-theme="dark"] [class~="focus:bg-white"]:focus,
+:root[data-app-theme="dark"] [class~="focus-within:bg-white"]:focus-within {
+  background-color: var(--card);
+}
+
+:root[data-app-theme="dark"] .skeleton {
+  background-image: linear-gradient(90deg, var(--card) 25%, var(--muted) 37%, var(--card) 63%);
+}
+
+:root[data-app-theme="dark"] .bg-primary.text-white {
+  color: var(--primary-foreground);
+}
+
+:root[data-app-theme="dark"] .prose-q img {
+  background-color: white;
+}

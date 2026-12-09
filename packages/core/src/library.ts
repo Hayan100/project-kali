@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Exam } from './question.ts';
 
 export const BookSlug = z.string().regex(/^[a-z0-9-]{1,80}$/);
 export const Sha256 = z.string().regex(/^[0-9a-f]{64}$/);
@@ -12,6 +13,7 @@ export const LibraryBook = z
     sha256: Sha256,
     sourceSha256: Sha256,
     catalogRevision: Sha256.optional(),
+    exams: z.array(Exam).optional(), // who sees it; none: every student
     parts: z
       .array(
         z

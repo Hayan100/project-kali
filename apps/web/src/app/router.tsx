@@ -31,7 +31,10 @@ export const router = createBrowserRouter([
       { index: true, element: <LauncherPage /> },
       { path: 'get', element: <GetQBanksPage /> },
       { path: 'profile', lazy: async () => ({ Component: (await workspace()).ProfilePage }) },
-      { path: 'support-education', lazy: async () => ({ Component: (await workspace()).SupportEducationPage }) },
+      {
+        path: 'support-education',
+        lazy: async () => ({ Component: (await import('@/features/support/support-page')).SupportEducationPage }),
+      },
       { path: 'feedback', lazy: async () => ({ Component: (await workspace()).FeedbackPage }) },
       {
         path: 'bank/:bankId',
@@ -78,6 +81,10 @@ export const router = createBrowserRouter([
           { path: 'crashes', lazy: async () => ({ Component: (await adminMore()).CrashesPage }) },
           { path: 'reports', lazy: async () => ({ Component: (await admin()).ReportsPage }) },
           { path: 'feedback', lazy: async () => ({ Component: (await admin()).StudentFeedbackPage }) },
+          {
+            path: 'support',
+            lazy: async () => ({ Component: (await import('@/features/support/admin-support-page')).AdminSupportPage }),
+          },
           { path: 'users', lazy: async () => ({ Component: (await admin()).UsersPage }) },
           { path: 'log', lazy: async () => ({ Component: (await admin()).LogPage }) },
           {

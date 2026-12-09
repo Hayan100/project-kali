@@ -21,7 +21,7 @@ type Props = { questions: QuestionMeta[]; tests: TestRecord[]; limit?: number };
 
 export function StudyRecommendations(props: Props) {
   const bank = useBank();
-  const nbme = nbmeBank();
+  const nbme = nbmeBank(bank);
   const { state } = useDownloads();
   // NBME Basis needs the NBME forms on this device; without them the column shows "-".
   const ready = nbme && nbme.id !== bank.id && (!remote || state[nbme.id] !== undefined);

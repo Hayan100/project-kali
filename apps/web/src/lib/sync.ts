@@ -27,7 +27,8 @@ export const useBackupReady = (bankId: string) =>
     },
     () => !remote || pulled.has(bankId),
   );
-const pending = new Set<string>(); // banks with local changes not yet sent
+const pending = new Map<string, number>(); // last local change not yet sent
+let revision = 0;
 
 /** Pure merge, exported for tests: what to write locally from a backup. */
 export function mergeBackup(local: TestRecord[], localDeleted: string[], backup: Backup) {
@@ -48,11 +49,24 @@ export const newer = <T extends { id: string; updatedAt: number }>(local: T[], i
   return incoming.filter(x => x.updatedAt > (mine.get(x.id) ?? -1));
 };
 
-async function pull(bankId: string) {
+/** Upload only edits that the backup does not already have. Optional tables may be absent in older backups. */
+export function hasBackupChanges(local: Backup, remote: Backup | null) {
+  if (!remote) return !!(local.tests.length || local.deleted.length || SYNCED.some(name => local[name]?.length));
+  const deleted = new Set(remote.deleted);
+  const times = new Map(remote.tests.map(test => [test.id, test.updatedAt ?? 0]));
+  return (
+    local.deleted.some(id => !deleted.has(id)) ||
+    local.tests.some(test => !deleted.has(test.id) && (test.updatedAt ?? 0) > (times.get(test.id) ?? -1)) ||
+    SYNCED.some(name => newer(remote[name] ?? [], local[name]).length > 0)
+  );
+}
+
+async function pull(bankId: string): Promise<Backup | null> {
   const res = await api(`/backup/${bankId}`);
   if (res.status === 404) {
     etags.set(bankId, undefined);
-    return markPulled(bankId);
+    markPulled(bankId);
+    return null;
   }
   if (!res.ok) throw new Error(`Backup read failed (${res.status})`);
   const backup = (await res.json()) as Backup;
@@ -71,15 +85,17 @@ async function pull(bankId: string) {
   });
   etags.set(bankId, res.headers.get('ETag') ?? undefined);
   markPulled(bankId);
+  return backup;
 }
 
-async function push(bankId: string) {
+async function push(bankId: string, saved: Backup | null) {
   const backup: Backup = {
     tests: await db.tests.where('bankId').equals(bankId).toArray(),
     deleted: (await db.deleted.where('bankId').equals(bankId).primaryKeys()) as string[],
   };
   const all = await Promise.all(items(bankId));
   for (const [i, name] of SYNCED.entries()) backup[name] = all[i];
+  if (!hasBackupChanges(backup, saved)) return true;
   const etag = etags.get(bankId);
   const res = await api(`/backup/${bankId}`, {
     method: 'PUT',
@@ -98,9 +114,10 @@ export function syncBank(bankId: string) {
   if (running) return running;
   const run = (async () => {
     for (let i = 0; i < 3; i++) {
-      await pull(bankId);
-      if (await push(bankId)) {
-        pending.delete(bankId);
+      const edit = pending.get(bankId);
+      const saved = await pull(bankId);
+      if (await push(bankId, saved)) {
+        if (edit === pending.get(bankId)) pending.delete(bankId);
         return;
       }
     }
@@ -125,7 +142,7 @@ export function startSync(bankId: string) {
   };
   const onChange = (e: Event) => {
     if ((e as CustomEvent).detail !== bankId) return;
-    pending.add(bankId);
+    pending.set(bankId, ++revision);
     timer ??= setTimeout(flush, 5 * 60_000);
   };
   const onHide = () => document.visibilityState === 'hidden' && timer && flush();
@@ -140,4 +157,4 @@ export function startSync(bankId: string) {
 }
 
 /** Sends every bank's unsaved changes now; used before sign-out so nothing made on this device is lost. */
-export const flushAll = () => Promise.all([...pending].map(syncBank));
+export const flushAll = () => Promise.all([...pending.keys()].map(syncBank));

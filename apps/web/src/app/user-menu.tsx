@@ -1,8 +1,19 @@
-import { ChevronDown, LogOut, RotateCcw, Shield, UserRound } from 'lucide-react';
+import { ChevronDown, HeartHandshake, LogOut, Monitor, RotateCcw, Shield, UserRound } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { useAccount } from '@/lib/account';
+import { type AppTheme, appThemes, useAppTheme } from '@/lib/app-theme';
 import { signOut, supabase, useSession } from '@/lib/supabase';
 import { flushAll } from '@/lib/sync';
 
@@ -10,6 +21,7 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
   const { email } = useSession();
   const { bankId } = useParams();
   const admin = useAccount(s => s.admin);
+  const { theme, setTheme } = useAppTheme();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -18,7 +30,9 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
           size={compact ? 'icon' : 'sm'}
           aria-label="Account menu"
           className={
-            compact ? 'size-11 shrink-0 rounded-full text-white hover:bg-white/15 hover:text-white' : 'min-w-0 max-w-[42%]'
+            compact
+              ? 'size-11 shrink-0 rounded-full text-primary-foreground hover:bg-black/10 hover:text-primary-foreground'
+              : 'min-w-0 max-w-[42%]'
           }
         >
           {compact ? (
@@ -37,6 +51,25 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
             <UserRound /> Profile settings
           </Link>
         </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link to="/support-education">
+            <HeartHandshake /> Support education
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>
+            <Monitor className="size-4" /> Appearance
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>
+            <DropdownMenuRadioGroup value={theme} onValueChange={value => setTheme(value as AppTheme)}>
+              {appThemes.map(([id, label]) => (
+                <DropdownMenuRadioItem key={id} value={id}>
+                  {label}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
         {bankId && (
           <DropdownMenuItem asChild>
             <Link to={`/bank/${bankId}/reset`}>

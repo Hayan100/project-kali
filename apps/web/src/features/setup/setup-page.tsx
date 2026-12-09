@@ -1,11 +1,11 @@
 import { Globe2, GraduationCap, MapPin } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
+import { AppLogo } from '@/components/app-logo';
 import { Combobox } from '@/components/combobox';
-import { APP_NAME } from '@/lib/brand';
 import { useSession } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import { INTERNATIONAL_COLLEGES, PAKISTAN_COLLEGES } from './colleges';
-import { type Exam, type Profile, STUDY_EXAMS, saveProfile } from './profile';
+import { CLASS_YEARS, type Exam, type Profile, STUDY_EXAMS, saveProfile } from './profile';
 
 export const sorted = (list: string[]) => [...list].sort((a, b) => a.localeCompare(b));
 const countryNames = new Intl.DisplayNames(['en'], { type: 'region' });
@@ -31,11 +31,12 @@ export function SetupPage() {
   const [country, setCountry] = useState('');
   const [college, setCollege] = useState('');
   const [exam, setExam] = useState<Exam>();
+  const [classYear, setClassYear] = useState('');
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
   const colleges = useMemo(() => sorted(origin === 'pk' ? PAKISTAN_COLLEGES : INTERNATIONAL_COLLEGES), [origin]);
   const phone = (origin === 'pk' ? `+92${whatsapp.replace(/^0/, '')}` : whatsapp).replace(/[\s-]/g, '');
-  const ready = name.trim() && /^\+?\d{9,15}$/.test(phone) && college && exam && (origin === 'pk' || country);
+  const ready = name.trim() && /^\+?\d{9,15}$/.test(phone) && college && classYear && exam && (origin === 'pk' || country);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -48,6 +49,7 @@ export function SetupPage() {
       student_origin: origin,
       country: origin === 'pk' ? 'Pakistan' : country,
       college,
+      class_year: classYear,
       exam,
     };
     try {
@@ -62,7 +64,7 @@ export function SetupPage() {
     <div className="min-h-dvh bg-[#f6f7f9] px-4 py-8 sm:py-14">
       <form onSubmit={submit} className="mx-auto max-w-xl space-y-6">
         <div className="text-center">
-          <img src="/logo.webp" alt={APP_NAME} width={1047} height={454} className="mx-auto mb-5 h-12 w-auto" />
+          <AppLogo className="mx-auto mb-5 h-12 w-auto" />
           <h1 className="text-3xl font-bold tracking-tight text-[#1f2530]">Let’s set up your account</h1>
           <p className="mt-2 text-[#596375]">A few details so we can show you the QBanks that matter to you.</p>
         </div>
@@ -140,10 +142,24 @@ export function SetupPage() {
             placeholder="Search your college"
             custom="Use"
           />
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-semibold text-[#2d3540]">Class year</span>
+            <select className={input} value={classYear} onChange={e => setClassYear(e.target.value)}>
+              <option value="" disabled>
+                Choose your year
+              </option>
+              {CLASS_YEARS.map(y => (
+                <option key={y}>{y}</option>
+              ))}
+            </select>
+          </label>
 
           <fieldset>
             <legend className="mb-1.5 text-sm font-semibold text-[#2d3540]">What are you preparing for?</legend>
-            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+            <p className="-mt-1 mb-2 text-xs text-[#8a93a0]">
+              This can't be changed later. Each account is for one exam; for another exam, create another account.
+            </p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
               {(Object.entries(STUDY_EXAMS) as [Exam, string][]).map(([value, label]) => (
                 <button
                   key={value}
@@ -156,8 +172,8 @@ export function SetupPage() {
                   )}
                 >
                   <GraduationCap className={cn('size-5', exam === value ? 'text-primary' : 'text-[#8a93a0]')} />
-                  <span className="font-semibold text-[#2d3540]">{label.replace('USMLE ', '')}</span>
-                  <span className="text-xs text-[#8a93a0]">USMLE</span>
+                  <span className="font-semibold text-[#2d3540]">{label.replace('USMLE ', '').replace(' (Pastest)', '')}</span>
+                  <span className="text-xs text-[#8a93a0]">{value === 'mrcpch' ? 'Pastest' : 'USMLE'}</span>
                 </button>
               ))}
             </div>

@@ -12,7 +12,7 @@ import type { QuestionMeta as Question } from '@/lib/content';
 import { useIndex } from '@/lib/content';
 import { db, type TestItem, type TestRecord } from '@/lib/db';
 import { useAnswerStats } from '@/lib/stats';
-import { cn } from '@/lib/utils';
+import { cn, groupBy } from '@/lib/utils';
 import { modeLabels } from './pools';
 
 const FILTERS = {
@@ -198,7 +198,7 @@ function Results({
 
 /** Rows for one test: each question once, as answered in this test. */
 function testRows(items: TestItem[], key: (i: TestItem) => string): Row[] {
-  return Object.entries(Object.groupBy(items, key)).map(([name, list = []]) => {
+  return Object.entries(groupBy(items, key)).map(([name, list = []]) => {
     const correct = list.filter(i => i.correct === true).length;
     const incorrect = list.filter(i => i.correct === false).length;
     return {

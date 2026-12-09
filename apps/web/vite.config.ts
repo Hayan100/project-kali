@@ -3,6 +3,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 import app from '../desktop/package.json' with { type: 'json' };
+import { isReleaseApi, usesContentCdn } from './content-origin';
 
 // Branding and on-device storage names live only in the private env file. A build without them would ship a
 // nameless app that opens a fresh, empty database, so refuse it.
@@ -20,6 +21,10 @@ export default defineConfig(({ command, mode }) => {
     const env = loadEnv(mode, process.cwd());
     const missing = BRAND.filter(k => !env[k]);
     if (missing.length) throw new Error(`Missing ${missing.join(', ')} in apps/web/.env.production`);
+    if (!isReleaseApi(env.VITE_API_URL))
+      throw new Error('Set VITE_API_URL to the custom HTTPS API origin before building a release.');
+    if (!usesContentCdn(env.VITE_API_URL, env.VITE_CONTENT_URL))
+      throw new Error('Set VITE_API_URL and a separate HTTPS R2 origin in VITE_CONTENT_URL in the release environment.');
   }
   return {
     plugins: [react(), tailwindcss()],

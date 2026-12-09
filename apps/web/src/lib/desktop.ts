@@ -1,9 +1,9 @@
 // Runs only inside the desktop app (Tauri).
 import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link';
 import { APP_SCHEME } from './brand';
-import { supabase } from './supabase';
+import { finishGoogleSignIn, supabase } from './supabase';
 
-/** Google sign-in finishes in the browser, which opens <scheme>://auth?code=… back into the app. */
+/** Google sign-in finishes in the browser, which opens <scheme>://auth?id_token=… (or ?code=…) back into the app. */
 function finishSignIn(urls: string[] | null) {
   for (const link of urls ?? []) {
     let url: URL;
@@ -13,8 +13,10 @@ function finishSignIn(urls: string[] | null) {
       continue;
     }
     if (url.protocol !== `${APP_SCHEME}:` || url.hostname !== 'auth') continue;
+    const token = url.searchParams.get('id_token');
     const code = url.searchParams.get('code');
-    if (code)
+    if (token) finishGoogleSignIn(token).catch(e => alert(`Sign-in failed: ${e instanceof Error ? e.message : e}`));
+    else if (code)
       supabase?.auth
         .exchangeCodeForSession(code)
         .then(({ error }) => {

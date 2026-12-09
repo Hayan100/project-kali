@@ -1,6 +1,6 @@
-import { type Bank, EXAMS } from '@app/core';
+import { type Bank, EXAMS, forExam } from '@app/core';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { BookOpen, Lock, MoreVertical, RefreshCw, Search } from 'lucide-react';
+import { ArrowRight, BookOpen, HeartHandshake, Lock, MoreVertical, RefreshCw, Search } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
@@ -15,11 +15,14 @@ import { useSession } from '@/lib/supabase';
 import { WorkspaceFrame } from './workspace-frame';
 
 const number = new Intl.NumberFormat();
-const bankLogos: Record<string, string> = {
-  'uworld-step-1': '/qbank-logos/uworld.png',
-  'amboss-usmle-step-1-2026': '/qbank-logos/amboss.png',
-  'nbme-step1': '/qbank-logos/nbme.jpg',
-};
+const bankLogos = [
+  [/^uworld(?:-|$)/i, 'uworld.png'],
+  [/^amboss(?:-|$)/i, 'amboss.png'],
+  [/^(?:nbme(?:-|[0-9]|$)|cms(?:-|$))/i, 'nbme.jpg'],
+  [/^mehlman(?:-|$)/i, 'mehlman.png'],
+  [/^pastest(?:-|$)/i, 'pastest.svg'],
+  [/^(?:abim|american-board-of-internal-medicine)(?:-|$)/i, 'abim.svg'],
+] as const;
 
 function useCatalog() {
   const access = useAccount(s => s.access);
@@ -136,6 +139,16 @@ export function LauncherPage() {
             )
           }
         />
+        <Link to="/support-education" className="flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-primary/50">
+          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-primary">
+            <HeartHandshake className="size-5" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">Support education in Pakistan</span>
+            <span className="block text-sm text-muted-foreground">Help keep free study resources available.</span>
+          </span>
+          <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        </Link>
         {installed.length ? (
           <div>
             <ExamGroups list={installed} revision={refresh.revision} />
@@ -170,7 +183,7 @@ export function GetQBanksPage() {
   const [search, setSearch] = useState('');
   const shown = all.filter(
     b =>
-      (exam === 'all' || b.exam === exam) &&
+      (exam === 'all' || forExam(b, exam)) &&
       [b.name, EXAMS[b.exam], b.description].join(' ').toLowerCase().includes(search.trim().toLowerCase()),
   );
   const chips = [['all', 'All'], ...Object.entries(STUDY_EXAMS).map(([k, v]) => [k, v.replace('USMLE ', '')])];
@@ -223,7 +236,13 @@ export function GetQBanksPage() {
 const mbFormat = new Intl.NumberFormat(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const mb = (bytes: number) => `${mbFormat.format(bytes / 1_000_000)} MB`;
 
+const numberedCms =
+  /^(?:emergency-medicine|family-medicine|medicine|neurology|ob-gyn|pediatrics|pedtiatrics|psychiatry|surgery|form)-[0-9]+$/i;
+
 function BankCard({ bank, revision }: { bank: Bank; revision: number }) {
+  const logo =
+    bankLogos.find(([matches]) => matches.test(bank.id))?.[1] ??
+    (bank.exam === 'step2ck' && numberedCms.test(bank.id) ? 'nbme.jpg' : undefined);
   const access = useAccount(s => s.access[bank.id]);
   const { state: downloads, partials, media, mediaPartials, progress } = useDownloads();
   const [m, setM] = useState<Manifest>();
@@ -325,16 +344,22 @@ function BankCard({ bank, revision }: { bank: Bank; revision: number }) {
       className={`relative min-w-0 overflow-hidden rounded-[10px] border border-[#e7eaec] bg-white p-5 text-[#1f2530] shadow-[0_8px_24px_-16px_rgba(16,24,40,0.25)] transition-shadow hover:shadow-[0_14px_32px_-16px_rgba(16,24,40,0.32)] ${locked ? 'opacity-75' : ''}`}
     >
       <div className="relative flex flex-wrap items-center gap-4">
-        <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg border border-[#eef0f2] bg-white text-primary shadow-sm">
-          {bankLogos[bank.id] ? (
-            <img className="size-13 object-contain" src={bankLogos[bank.id]} alt="" width={52} height={52} />
+        <div className="qbank-logo grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg border border-[#eef0f2] bg-white text-primary shadow-sm">
+          {logo ? (
+            <img className="h-12 w-14 object-contain" src={`/qbank-logos/${logo}`} alt="" width={56} height={48} />
           ) : (
             <BookOpen className="size-6" aria-hidden="true" />
           )}
         </div>
         <div className="min-w-0 flex-1">
           <div className="text-xl font-semibold tracking-tight">{bank.name}</div>
-          <div className="text-sm text-[#6b7482]">{locked ? 'Locked. Ask your administrator for access.' : coverage}</div>
+          <div className="text-sm text-[#6b7482]">
+            {locked
+              ? access?.reason === 'exam'
+                ? `For ${[bank.exam, ...(bank.exams ?? [])].map(e => EXAMS[e]).join(', ')} students. Use an account set up for that exam.`
+                : 'Locked. Ask your administrator for access.'
+              : coverage}
+          </div>
           {!locked && ready && (m || !remote) && total > 0 && (
             <div className="mt-2.5 max-w-64">
               <div className="h-1.5 overflow-hidden rounded-full bg-[#eef0f2]">

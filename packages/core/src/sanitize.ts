@@ -26,8 +26,15 @@ const BLOCK = {
     'h4',
     'hr',
     'img',
+    'span',
   ],
-  allowedAttributes: { td: ['colspan', 'rowspan'], th: ['colspan', 'rowspan'], img: ['data-fig', 'width', 'height'] },
+  // span[data-exhibit]: the explanation phrase that opens one of the question's exhibits (index in `images`)
+  allowedAttributes: {
+    td: ['colspan', 'rowspan'],
+    th: ['colspan', 'rowspan'],
+    img: ['data-fig', 'width', 'height'],
+    span: ['data-exhibit'],
+  },
   allowedSchemes: [],
   exclusiveFilter: (frame: { tag: string; attribs: Record<string, string> }) =>
     frame.tag === 'img' && !/^[a-z0-9-]{1,64}$/.test(frame.attribs['data-fig'] ?? ''),

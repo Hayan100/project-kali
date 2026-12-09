@@ -69,12 +69,26 @@ export type Question = z.infer<typeof Question>;
 export const BankFeature = z.enum(['flashcards', 'notebook', 'planner', 'labValues']);
 export type BankFeature = z.infer<typeof BankFeature>;
 
-export const EXAMS = { step1: 'USMLE Step 1', step2ck: 'USMLE Step 2 CK', step3: 'USMLE Step 3', other: 'Other' } as const;
+export const EXAMS = {
+  step1: 'USMLE Step 1',
+  step2ck: 'USMLE Step 2 CK',
+  step3: 'USMLE Step 3',
+  mrcpch: 'MRCPCH (Pastest)',
+  other: 'Other',
+} as const;
+export const Exam = z.enum(Object.keys(EXAMS) as [keyof typeof EXAMS]);
+
+/** Whether a student preparing for `exam` may use a bank or book. No exam yet, an "Other" bank or a book with no exams: open to all. */
+export function forExam(item: { exam?: string; exams?: readonly string[] }, exam: string | undefined) {
+  if (item.exam === 'other' || (!item.exam && !item.exams?.length)) return true;
+  return !!exam && (item.exam === exam || !!item.exams?.includes(exam));
+}
 
 export const Bank = z.object({
   id: z.string().regex(/^[a-z0-9-]{1,40}$/),
   name: text,
-  exam: z.enum(Object.keys(EXAMS) as [keyof typeof EXAMS]),
+  exam: Exam,
+  exams: z.array(Exam).optional(), // students of these exams may use it too
   description: z.string().default(''),
   features: z.array(BankFeature).default([]),
   // open: every signed-in student. restricted: only accounts the admin granted (see `pnpm grant`).

@@ -67,6 +67,15 @@ export class Content extends DurableObject {
     return [...(await this.ctx.storage.list<AdminBank>({ prefix: 'bank:' })).values()];
   }
 
+  async bank(bankId: string) {
+    return this.ctx.storage.get<AdminBank>(`bank:${bankId}`);
+  }
+
+  async studentCatalog() {
+    const [banks, announcement] = await Promise.all([this.banks(), this.announcement()]);
+    return { banks, announcement };
+  }
+
   async saveBank(bank: AdminBank, who: string) {
     const old = await this.ctx.storage.get<AdminBank>(`bank:${bank.id}`);
     await this.ctx.storage.put(`bank:${bank.id}`, {

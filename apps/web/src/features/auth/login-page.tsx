@@ -1,8 +1,9 @@
-import { ChevronDown, Eye, EyeOff, Lock, Mail } from 'lucide-react';
+import { ChevronDown, Eye, EyeOff, KeyRound, Lock, Mail } from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
+import { AppLogo } from '@/components/app-logo';
+import { ThemeSelect } from '@/components/theme-select';
 import { Button } from '@/components/ui/button';
-import { APP_NAME } from '@/lib/brand';
-import { sendReset, setPassword, signIn, signInWithGoogle, signUp } from '@/lib/supabase';
+import { type CodeKind, resendCode, sendReset, setPassword, signIn, signInWithGoogle, signUp, verifyCode } from '@/lib/supabase';
 
 type Mode = 'signin' | 'signup' | 'reset';
 const MIN_PASSWORD = 8;
@@ -26,9 +27,9 @@ const TEXT: Record<Mode, { title: string; sub: string; google: string; cta: stri
   },
   reset: {
     title: 'Reset your password',
-    sub: "Enter your email and we'll send you a reset link.",
+    sub: "Enter your email and we'll send you a 6-digit code.",
     google: '',
-    cta: 'Send reset link',
+    cta: 'Send code',
     switch: 'Remembered it?',
     to: 'Back to sign in',
   },
@@ -189,16 +190,19 @@ export function Shell({ title, sub, children }: { title: string; sub?: ReactNode
       <ArtPanel />
       <section className="relative grid min-w-0 place-items-center px-5 py-10 lg:px-12">
         <div className="w-full max-w-[440px]">
-          <img src="/logo.webp" alt={APP_NAME} width={1047} height={454} className="mx-auto mb-10 h-20 w-auto sm:h-24" />
+          <AppLogo className="mx-auto mb-10 h-20 w-auto sm:h-24" />
           <h1 className="text-[34px] leading-tight font-medium text-[#0d1b3e]">{title}</h1>
           {sub && <p className="mt-2 text-[17px] text-[#6b7280]">{sub}</p>}
           <div className="mt-8 space-y-5">{children}</div>
-          <p className="mt-10 text-xs text-muted-foreground">
-            Your progress syncs across your devices ·{' '}
-            <a href="/privacy.html" className="hover:underline">
-              Privacy
-            </a>
-          </p>
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-muted-foreground">
+              Your progress syncs across devices ·{' '}
+              <a href="/privacy.html" className="hover:underline">
+                Privacy
+              </a>
+            </p>
+            <ThemeSelect />
+          </div>
         </div>
       </section>
     </main>
@@ -322,7 +326,7 @@ function useSubmit() {
 }
 
 /** Email and password form for one mode. Sign-up asks for the password twice. */
-function EmailForm({ mode, onSent, aside }: { mode: Mode; onSent(text: string): void; aside?: ReactNode }) {
+function EmailForm({ mode, onCode, aside }: { mode: Mode; onCode(kind: CodeKind, email: string): void; aside?: ReactNode }) {
   const [email, setEmail] = useState('');
   const [password, setPw] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -334,10 +338,8 @@ function EmailForm({ mode, onSent, aside }: { mode: Mode; onSent(text: string): 
     if (mode === 'signup' && password !== confirm) return setMismatch(true);
     setMismatch(false);
     if (mode === 'signin') await run(() => signIn(email, password));
-    else if (mode === 'signup' && (await run(() => signUp(email, password))))
-      onSent(`We sent a link to ${email}. Open it to verify your email, then sign in.`);
-    else if (mode === 'reset' && (await run(() => sendReset(email))))
-      onSent(`If ${email} has an account, we sent a link to reset the password.`);
+    else if (mode === 'signup' && (await run(() => signUp(email, password)))) onCode('signup', email);
+    else if (mode === 'reset' && (await run(() => sendReset(email)))) onCode('recovery', email);
   }
 
   return (
@@ -393,14 +395,69 @@ const Or = () => (
   </div>
 );
 
+/** Asks for the 6-digit code from the email. A correct code signs the student in (or opens "Set a new password"). */
+function CodeStep({ kind, email, onBack }: { kind: CodeKind; email: string; onBack(): void }) {
+  const [code, setCode] = useState('');
+  const [resent, setResent] = useState(false);
+  const { busy, error, run } = useSubmit();
+  return (
+    <Shell
+      title="Check your email"
+      sub={
+        kind === 'signup'
+          ? `We sent a 6-digit code to ${email}. Enter it to verify your email.`
+          : `If ${email} has an account, we sent it a 6-digit code to reset the password.`
+      }
+    >
+      <form
+        onSubmit={e => {
+          e.preventDefault();
+          run(() => verifyCode(kind, email, code));
+        }}
+        className="space-y-5"
+      >
+        <Field
+          label="Code"
+          icon={KeyRound}
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          pattern="[0-9]{6,10}"
+          maxLength={10}
+          required
+          autoFocus
+          placeholder="123456"
+          value={code}
+          onChange={e => setCode(e.target.value.replace(/\D/g, ''))}
+        />
+        <Alert text={error} />
+        <Submit busy={busy}>{kind === 'signup' ? 'Verify email' : 'Continue'}</Submit>
+      </form>
+      <p className="text-center text-sm text-muted-foreground">
+        No email? Check spam, or{' '}
+        <button
+          type="button"
+          className={link}
+          disabled={busy || resent}
+          onClick={async () => setResent(await run(() => resendCode(kind, email)))}
+        >
+          {resent ? 'code sent again' : 'send a new code'}
+        </button>
+      </p>
+      <Button variant="outline" className="h-12 w-full rounded-lg" onClick={onBack}>
+        Back to sign in
+      </Button>
+    </Shell>
+  );
+}
+
 export function LoginPage() {
   const [mode, setMode] = useState<Mode>('signin');
-  const [sent, setSent] = useState('');
+  const [code, setCode] = useState<{ kind: CodeKind; email: string } | null>(null);
   const [emailOpen, setEmailOpen] = useState(false);
 
   const go = (m: Mode) => () => {
     setMode(m);
-    setSent('');
+    setCode(null);
   };
   const forgot = (
     <button type="button" className={`text-sm ${link}`} onClick={go('reset')}>
@@ -408,15 +465,7 @@ export function LoginPage() {
     </button>
   );
 
-  if (sent)
-    return (
-      <Shell title="Check your email">
-        <p className="text-sm">{sent}</p>
-        <Button variant="outline" className="h-12 w-full rounded-lg" onClick={go('signin')}>
-          Back to sign in
-        </Button>
-      </Shell>
-    );
+  if (code) return <CodeStep {...code} onBack={go('signin')} />;
 
   const t = TEXT[mode];
   const showForm = mode === 'reset' || emailOpen;
@@ -425,7 +474,12 @@ export function LoginPage() {
       {mode !== 'reset' && <GoogleButton label={t.google} />}
       {mode !== 'reset' && <Or />}
       {showForm ? (
-        <EmailForm key={mode} mode={mode} onSent={setSent} aside={mode === 'signin' && forgot} />
+        <EmailForm
+          key={mode}
+          mode={mode}
+          onCode={(kind, email) => setCode({ kind, email })}
+          aside={mode === 'signin' && forgot}
+        />
       ) : (
         <button
           type="button"
@@ -446,7 +500,7 @@ export function LoginPage() {
   );
 }
 
-/** Shown after opening a password-reset link. */
+/** Shown after entering a password-reset code. */
 export function NewPasswordPage() {
   const [password, setPw] = useState('');
   const { busy, error, run } = useSubmit();

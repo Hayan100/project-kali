@@ -3,9 +3,9 @@ import { ChevronUp, Printer } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useBank } from '@/app/bank-shell';
 import { useCompactLayout } from '@/app/mobile-navigation';
+import { AppLogo } from '@/components/app-logo';
 import { PageSkeleton } from '@/components/skeleton';
 import { COLORS, Donut, Dot, Pill, StatList } from '@/components/stats';
-import { APP_NAME } from '@/lib/brand';
 import { useIndex } from '@/lib/content';
 import { db } from '@/lib/db';
 import { percents, rank, usePeers } from '@/lib/stats';
@@ -35,7 +35,7 @@ export function Sheet({ title, children }: { title?: ReactNode; children: ReactN
     return (
       <div className="-m-3 min-h-[calc(100%+1.5rem)] bg-white px-4 py-4 text-sm text-[#212529]">
         <div className="mb-4 hidden items-end justify-between border-b-2 border-[#1b1c20] pb-2 print:flex">
-          <img src="/logo.webp" alt={APP_NAME} className="h-8 w-auto" />
+          <AppLogo className="h-8 w-auto" />
           <div className="text-right text-xs">
             <div className="font-semibold uppercase">{bank.name}</div>
             <div>Printed {new Date().toLocaleDateString(undefined, { dateStyle: 'medium' })}</div>
@@ -53,7 +53,7 @@ export function Sheet({ title, children }: { title?: ReactNode; children: ReactN
   return (
     <div className="mx-auto max-w-6xl rounded border border-[#e7eaec] bg-white px-10 py-8 text-sm text-[#212529] print:max-w-none print:border-0 print:p-0">
       <div className="mb-6 hidden items-end justify-between border-b-2 border-[#1b1c20] pb-3 print:flex">
-        <img src="/logo.webp" alt={APP_NAME} className="h-10 w-auto" />
+        <AppLogo className="h-10 w-auto" />
         <div className="text-right text-xs leading-5">
           <div className="font-semibold uppercase">{bank.name}</div>
           <div>Printed {new Date().toLocaleDateString(undefined, { dateStyle: 'medium' })}</div>
@@ -282,7 +282,7 @@ function BellCurve({ you, median }: { you: number | null; median: number | null 
       role="img"
       aria-label={`Percentile rank: you ${ordinal(you)}, median ${ordinal(median)}`}
     >
-      <path d={curve} fill="none" stroke="#bdbdbd" strokeWidth={2} />
+      <path d={curve} fill="none" stroke="var(--chart-guide)" strokeWidth={2} />
       {median !== null && (
         <>
           <line x1={x(0)} x2={x(0)} y1={y(0)} y2={base} stroke={COLORS.used} strokeWidth={1.5} />
@@ -296,7 +296,7 @@ function BellCurve({ you, median }: { you: number | null; median: number | null 
           <text x={x(zy)} y={y(zy) - 12} textAnchor="middle" className="fill-[#4a4a4a] text-[13px]">
             {ordinal(you)}
           </text>
-          <circle cx={x(zy)} cy={y(zy)} r={6} fill={COLORS.correct} stroke="#fff" strokeWidth={2} />
+          <circle cx={x(zy)} cy={y(zy)} r={6} fill={COLORS.correct} stroke="var(--card)" strokeWidth={2} />
         </>
       )}
       {median === null && (

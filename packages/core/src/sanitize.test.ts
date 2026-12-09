@@ -26,3 +26,9 @@ test('keeps an inline figure placeholder in its table cell', () => {
     ),
   ).toBe('<table><tr><td>A</td><td><img data-fig="question-1" width="320" /></td></tr></table>');
 });
+
+test('keeps the phrase that opens an exhibit, without other span attributes', () => {
+  expect(cleanBlock('<p>The <span data-exhibit="2" style="color:red" onclick="x()">action potential</span></p>')).toBe(
+    '<p>The <span data-exhibit="2">action potential</span></p>',
+  );
+});

@@ -23,6 +23,19 @@ describe('pools', () => {
     expect(qs.filter(inPools(poolsOf, ['unused', 'incorrect'])).map(x => x.id)).toEqual(['2', '4']);
   });
 
+  it('preserves question pools until a later attempt is submitted', () => {
+    const suspended = {
+      ...createTest({ bankId: 'b', mode: 'tutor', timed: false, questions: qs }),
+      status: 'suspended' as const,
+      createdAt: done.createdAt + 1,
+    };
+    suspended.items[3].marked = true;
+    const poolsOf = questionPools([done, suspended]);
+    expect([...poolsOf('1')]).toEqual(['correct']);
+    expect([...poolsOf('2')]).toEqual(['incorrect']);
+    expect([...poolsOf('4')].sort()).toEqual(['marked', 'unused']);
+  });
+
   it('counts a question under every source subject and its topic', () => {
     const renal = { ...q('5'), subjects: ['Pathology', 'Anatomy'], topic: 'Filtration' };
     expect(countBy([renal, q('6')], 'subject')).toEqual({ Pathology: 2, Anatomy: 1 });

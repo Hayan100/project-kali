@@ -8,6 +8,7 @@ import {
   Eraser,
   Highlighter,
   List,
+  Maximize2,
   MessageSquarePlus,
   MousePointer2,
   NotebookText,
@@ -26,6 +27,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useBank } from '@/app/bank-shell';
 import { useCompactLayout } from '@/app/mobile-navigation';
+import { Exhibit } from '@/components/exhibit';
 import { PageSkeleton } from '@/components/skeleton';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -33,7 +35,7 @@ import { CardDialog } from '@/features/flashcards/card-dialogs';
 import { ClipDialog } from '@/features/notebook/clip-dialog';
 import { contentOf, contentPages, flatten, loadCatalog, openBookPdf, type Pdf, type Subject, topicAt } from '@/lib/book';
 import { type Book, db, type HighlightColor, type Mark, type TocNode } from '@/lib/db';
-import { cn } from '@/lib/utils';
+import { cn, groupBy } from '@/lib/utils';
 import { LibraryShelf } from './library-shelf';
 import { MARK_COLORS, PdfPage, type Pen, type Rect, renderCrop } from './pdf-page';
 
@@ -359,7 +361,7 @@ function Reader({ book, subjects }: { book: Book; subjects: Subject[] }) {
         .toArray(),
     [book.id, bank.id],
   );
-  const byPage = useMemo(() => Object.groupBy(marks ?? [], m => m.page), [marks]);
+  const byPage = useMemo(() => groupBy(marks ?? [], m => m.page), [marks]);
 
   // Open the book once per book id (the record is rewritten as the student reads, which hands back a new Blob).
   const blob = useRef(book.blob);
@@ -1085,7 +1087,9 @@ function FigureDialog({
   onUse(use: 'notebook' | 'front' | 'back', f: Figure): void;
 }) {
   const [zoom, setZoom] = useState(1);
+  const [large, setLarge] = useState(false);
   if (!figure) return null;
+  if (large) return <Exhibit item={{ title: 'Captured figure', src: figure.src }} onClose={() => setLarge(false)} />;
   return (
     <Dialog open onOpenChange={o => !o && onClose()}>
       <DialogContent className="font-sans sm:max-w-3xl">
@@ -1108,6 +1112,9 @@ function FigureDialog({
           />
         </label>
         <DialogFooter>
+          <Button variant="outline" className="sm:mr-auto" onClick={() => setLarge(true)}>
+            <Maximize2 /> Open large
+          </Button>
           <Button variant="outline" onClick={() => onUse('notebook', figure)}>
             <NotebookText /> Add to My Notebook
           </Button>

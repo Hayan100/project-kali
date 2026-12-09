@@ -1,9 +1,11 @@
 import type { Letter, Question } from '@app/core';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { AlignLeft, Check, Clock, Flag, X } from 'lucide-react';
+import { AlignLeft, Check, Clock, Flag, Headphones, Loader2, Play, X } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { type ExhibitItem, useImageExhibit } from '@/components/exhibit';
 import { openQuestionMedia } from '@/lib/content';
+import { reportCrash } from '@/lib/crash';
 import { db, type TestItem } from '@/lib/db';
 import { safeHtml } from '@/lib/html';
 import { useAnswerStats } from '@/lib/stats';
@@ -11,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { type Clips, Highlightable } from './highlightable';
 import { usePlayer } from './player-store';
 import { useSettings } from './settings-store';
+import { MEDIA_REF, stemMedia } from './stem-media';
 
 const escapeText = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -62,9 +65,17 @@ export function QuestionView({
   const onHighlights = (where: 'stem' | 'explanation') => (list: Parameters<typeof setHighlights>[2]) =>
     setHighlights(item.qid, where, list);
   const strike = (l: Letter) => elimination && !reveal && toggleStrike(l);
+  const { onClick: openImage, open: openExhibit, exhibit } = useImageExhibit(onClip);
 
   const questionPane = (
-    <section className="space-y-5">
+    // biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/noStaticElementInteractions: a click on a picture opens it large
+    <section
+      className="space-y-5 [&_img]:cursor-zoom-in [&_u]:cursor-pointer"
+      onClick={e => {
+        openImage(e);
+        openMediaRef(e);
+      }}
+    >
       {nbme && !compact && (
         <label className="flex w-fit cursor-pointer items-center gap-2 text-[0.95em]">
           <input type="checkbox" checked={item.marked} onChange={toggleMark} className="size-4" />
@@ -80,7 +91,7 @@ export function QuestionView({
         saved={item.highlights}
         onChange={onHighlights('stem')}
       />
-      <Figures question={question} where="question" />
+      <Figures question={question} where="question" onOpen={openExhibit} />
       {!reveal && mode === 'tutor' && question.hint_html && (
         <details className="w-fit max-w-full rounded border p-3">
           <summary className="cursor-pointer">Hint</summary>
@@ -194,10 +205,26 @@ export function QuestionView({
     </section>
   );
 
-  if (!reveal) return <div className="p-[2.5em_2.5em]">{questionPane}</div>;
+  if (!reveal)
+    return (
+      <div className="p-[2.5em_2.5em]">
+        {questionPane}
+        {exhibit}
+      </div>
+    );
 
   const explanationPane = (
-    <section className="space-y-4">
+    // biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/noStaticElementInteractions: a click on a picture opens it large
+    <section
+      className="space-y-4 [&_img]:cursor-zoom-in"
+      onClick={e => {
+        const link = e.target instanceof Element ? e.target.closest<HTMLElement>('span[data-exhibit]') : null;
+        const figure = link && e.currentTarget.querySelector<HTMLElement>(`figure[data-exhibit="${link.dataset.exhibit}"]`);
+        if (!figure) return openImage(e);
+        // the linked figure is kept hidden in the list; its image or play button does the opening
+        (figure.querySelector('img, button') as HTMLElement | null)?.click();
+      }}
+    >
       <div className="border-b">
         <span className="inline-block rounded-t border border-b-0 bg-card px-4 py-2 text-[0.9em]">Explanation</span>
       </div>
@@ -211,7 +238,7 @@ export function QuestionView({
         saved={item.highlights}
         onChange={onHighlights('explanation')}
       />
-      <Figures question={question} where="explanation" />
+      <Figures question={question} where="explanation" onOpen={openExhibit} />
       <dl className={cn('grid gap-4 border-t pt-4', compact ? 'grid-cols-1' : 'grid-cols-3')}>
         <Meta label="Subject" value={question.subjects?.join(', ') ?? question.subject} />
         <Meta label="System" value={question.system} />
@@ -224,11 +251,13 @@ export function QuestionView({
     <div className="grid h-full grid-cols-2">
       <div className="overflow-y-auto p-[2.5em_2em_2.5em_2.5em]">{questionPane}</div>
       <div className="overflow-y-auto border-l p-[2em_2.5em]">{explanationPane}</div>
+      {exhibit}
     </div>
   ) : (
     <div className={cn('space-y-8', compact ? 'p-4' : 'p-[2.5em]')}>
       {questionPane}
       {explanationPane}
+      {exhibit}
     </div>
   );
 }
@@ -292,28 +321,80 @@ const Meta = ({ label, value }: { label: string; value: string }) => (
 );
 
 /** Question or explanation images with their label and credit. `file` is already a URL (decrypted blob or dev file). */
-function Figures({ question, where }: { question: Question; where: 'question' | 'explanation' }) {
+function Figures({
+  question,
+  where,
+  onOpen,
+}: {
+  question: Question;
+  where: 'question' | 'explanation';
+  onOpen(item: ExhibitItem): void;
+}) {
+  const linked = where === 'explanation' ? exhibitLinks(question) : new Set<number>();
   return (question.images ?? [])
-    .filter(img => img.where === where && !img.inlineId)
-    .map(img => (
-      <figure key={`${question.id}-${img.file}-${img.label}`} className="w-fit max-w-full">
+    .map((img, index) => ({ img, index }))
+    .filter(({ img }) => !img.inlineId && (where === 'question') === inQuestion(question, img))
+    .map(({ img, index }) => (
+      <figure
+        key={`${question.id}-${img.file}-${img.label}`}
+        className="w-fit max-w-full"
+        hidden={linked.has(index)}
+        data-exhibit={index}
+        data-media={stemMedia(question).get(img)}
+      >
         {img.mediaType ? (
-          <MediaExhibit question={question} image={img} />
+          <MediaExhibit question={question} image={img} onOpen={onOpen} />
         ) : (
-          <img src={img.file} alt={img.label} className="max-h-[60vh] max-w-full rounded border bg-white" draggable={false} />
+          <img
+            src={img.file}
+            alt={img.label}
+            data-credit={img.credit}
+            className="max-h-[60vh] max-w-full rounded border bg-white"
+            draggable={false}
+          />
         )}
         <figcaption className="mt-1 text-[0.8em] text-muted-foreground">
-          {img.label} <span className="opacity-70">· {img.credit}</span>
+          {!img.mediaType && <>{img.label} · </>}
+          <span className="opacity-70">{img.credit}</span>
         </figcaption>
       </figure>
     ));
 }
 
-function MediaExhibit({ question, image }: { question: Question; image: NonNullable<Question['images']>[number] }) {
+type Image = NonNullable<Question['images']>[number];
+
+/** Images the explanation opens from a phrase (UWorld's linked words), so they are not listed again below it. */
+const exhibitLinks = (question: Question) =>
+  new Set([...question.explanation_html.matchAll(/data-exhibit="(\d+)"/g)].map(m => Number(m[1])));
+
+const inQuestion = (question: Question, img: Image) => img.where === 'question' || stemMedia(question).has(img);
+
+/** A click on the stem's "Media N" text opens the Nth audio or video shown under the question. */
+function openMediaRef(e: React.MouseEvent<HTMLElement>) {
+  const ref = e.target instanceof HTMLElement && MEDIA_REF.exec(e.target.textContent?.trim() ?? '');
+  if (!ref || e.target === e.currentTarget) return;
+  const figure = e.currentTarget.querySelector<HTMLElement>(`figure[data-media="${Number(ref[1])}"]`);
+  if (!figure) return;
+  figure.scrollIntoView({ block: 'nearest' });
+  const open = figure.querySelector('button');
+  if (open) open.click();
+  else void figure.querySelector<HTMLMediaElement>('audio, video')?.play();
+}
+
+/** Audio or video as a compact card: decrypted on the first click, then played in the exhibit window. */
+function MediaExhibit({ question, image, onOpen }: { question: Question; image: Image; onOpen(item: ExhibitItem): void }) {
   const [attempt, setAttempt] = useState(0);
   const [url, setUrl] = useState<string>();
   const [error, setError] = useState<string>();
+  const show = (src: string) =>
+    onOpen({
+      title: image.label,
+      credit: image.credit,
+      kind: image.mediaType,
+      media: <MediaPlayer image={image} src={src} autoPlay onError={setError} />,
+    });
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per load; show is new each render
   useEffect(() => {
     if (!attempt) return;
     let cancelled = false;
@@ -324,6 +405,7 @@ function MediaExhibit({ question, image }: { question: Question; image: NonNulla
         else {
           close = exhibit.close;
           setUrl(exhibit.url);
+          show(exhibit.url);
         }
       },
       (reason: Error) => {
@@ -336,32 +418,61 @@ function MediaExhibit({ question, image }: { question: Question; image: NonNulla
     };
   }, [attempt, image.file, question]);
 
-  if (!url)
-    return (
-      <>
-        <button
-          type="button"
-          className="rounded border px-3 py-2"
-          disabled={attempt > 0 && !error}
-          onClick={() => {
-            setError(undefined);
-            setAttempt(value => value + 1);
-          }}
-        >
-          {attempt > 0 && !error ? 'Loading exhibit…' : `Open ${image.mediaType}`}
-        </button>
-        {error && (
-          <p role="alert" className="mt-2 text-sm text-destructive">
-            {error}
-          </p>
-        )}
-      </>
-    );
+  const loading = attempt > 0 && !url && !error;
+  const Icon = image.mediaType === 'audio' ? Headphones : Play;
+  return (
+    <>
+      <button
+        type="button"
+        disabled={loading}
+        onClick={() => {
+          setError(undefined);
+          if (url) show(url);
+          else setAttempt(value => value + 1);
+        }}
+        className="group flex w-72 max-w-full items-center gap-3 rounded-lg border bg-card p-2.5 pr-4 text-left shadow-sm transition hover:border-primary/60 hover:shadow disabled:opacity-70"
+      >
+        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary/10 text-primary transition group-hover:bg-primary group-hover:text-white">
+          {loading ? <Loader2 className="size-5 animate-spin" /> : <Icon className="size-5" />}
+        </span>
+        <span className="min-w-0 leading-tight">
+          <span className="block truncate font-medium">{image.label}</span>
+          <span className="text-[0.8em] text-muted-foreground">
+            {loading ? 'Loading…' : `${image.mediaType === 'audio' ? 'Audio' : 'Video'} · ${url ? 'Play again' : 'Play'}`}
+          </span>
+        </span>
+      </button>
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Reports a file this device can't play, so it shows up in Admin → Crashes with the device it failed on. */
+function MediaPlayer({
+  image,
+  src,
+  autoPlay,
+  onError,
+}: {
+  image: Image;
+  src: string;
+  autoPlay: boolean;
+  onError(message: string): void;
+}) {
+  const failed = (e: React.SyntheticEvent<HTMLMediaElement>) => {
+    const code = e.currentTarget.error?.code;
+    onError(`This ${image.mediaType} can't play on this device${code === 4 ? ' (format not supported)' : ''}.`);
+    reportCrash(new Error(`Media ${image.mediaType} failed (code ${code}): ${image.file}`));
+  };
   return image.mediaType === 'audio' ? (
     // biome-ignore lint/a11y/useMediaCaption: the source exhibit has no caption track
-    <audio src={url} aria-label={image.label} controls preload="metadata" />
+    <audio src={src} aria-label={image.label} controls autoPlay={autoPlay} preload="metadata" onError={failed} />
   ) : (
     // biome-ignore lint/a11y/useMediaCaption: the source exhibit has no caption track
-    <video src={url} aria-label={image.label} className="max-h-[60vh] max-w-full" controls preload="metadata" />
+    <video src={src} aria-label={image.label} controls playsInline autoPlay={autoPlay} preload="metadata" onError={failed} />
   );
 }

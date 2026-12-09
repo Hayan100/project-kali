@@ -5,6 +5,7 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { PracticePack } from '../packages/core/src/release.ts';
 
 const BUCKET =
   process.env.CONTENT_BUCKET ??
@@ -41,5 +42,14 @@ for (const sub of ['chunks', 'images'])
     );
     uploaded++;
   }
-put(`${bankId}/manifest.json`, join(dir, 'manifest.json'), 'application/json', 'no-cache');
+const manifestFile = join(dir, 'manifest.json');
+const manifest: { practicePacks?: PracticePack[] } = JSON.parse(readFileSync(manifestFile, 'utf8'));
+for (const { file } of manifest.practicePacks ?? []) {
+  if (!/^[0-9a-f]{32}\.bin$/.test(file)) throw new Error('Invalid practice pack name.');
+  const key = `${bankId}/packs/${file}`;
+  if (exists(key)) continue;
+  put(key, join(dir, 'packs', file), 'application/octet-stream', 'public, max-age=31536000, immutable');
+  uploaded++;
+}
+put(`${bankId}/manifest.json`, manifestFile, 'application/json', 'no-cache');
 console.log(`Uploaded ${uploaded} new files and the manifest for ${bankId} (${where.slice(2)}).`);

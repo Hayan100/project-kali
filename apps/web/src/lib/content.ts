@@ -1,9 +1,11 @@
 import { Bank, decryptBytes, decryptJson, fromB64, Question } from '@app/core';
-import type { ReleasedImage } from '@app/core/release';
+import type { PracticePack, ReleasedImage } from '@app/core/release';
 import { useEffect, useState } from 'react';
 import bankList from '../../../../content/banks.json';
-import { api, remote } from './api';
+import { usesContentCdn } from '../../content-origin';
+import { API_URL, api, remote } from './api';
 import { readLargeBankFile } from './bank-files';
+import { tidySystems } from './systems';
 
 // The only place the app reads question content from.
 // Remote (VITE_API_URL set): an encrypted release from the CDN, unlocked with per-question keys from the API.
@@ -16,7 +18,6 @@ export const setBanks = (list: Bank[]) => banks.splice(0, banks.length, ...list)
 /** What Create Test, the dashboard and results need. Not secret: no stem, choices or answer. */
 export type QuestionMeta = Pick<Question, 'id' | 'version' | 'subject' | 'subjects' | 'system' | 'topic' | 'form_position'>;
 type FileRef = { file: string; size: number };
-export type PracticePack = FileRef & { members: string[] };
 export type Manifest = {
   release: number;
   size: number;
@@ -26,7 +27,21 @@ export type Manifest = {
   questions: (QuestionMeta & { chunk: number })[];
 };
 
-export const CONTENT_URL = (import.meta.env.VITE_CONTENT_URL as string | undefined) ?? '/releases';
+export const CONTENT_URL = (import.meta.env.VITE_CONTENT_URL as string | undefined)?.replace(/\/+$/, '') || '/releases';
+export const directDownloads = !!API_URL && usesContentCdn(new URL(API_URL, location.href).href, CONTENT_URL);
+export const contentFileUrl = (bankId: string, path: string) => new URL(`${CONTENT_URL}/${bankId}/${path}`, location.href).href;
+
+export async function cachedContentFile(bankId: string, path: string, cache?: Cache) {
+  const lookup = (url: string) => (cache ? cache.match(url) : caches.match(url, { cacheName: `bank-${bankId}` }));
+  const cached = await lookup(contentFileUrl(bankId, path));
+  // Older installs keyed Cache Storage by the Worker URL. Only look there locally; never fetch it.
+  const oldBase =
+    (import.meta.env.VITE_LEGACY_CONTENT_URL as string | undefined)?.replace(/\/+$/, '') || (API_URL && `${API_URL}/content`);
+  return (
+    cached ??
+    (oldBase && oldBase !== CONTENT_URL ? lookup(new URL(`${oldBase}/${bankId}/${path}`, location.href).href) : undefined)
+  );
+}
 const devFiles = import.meta.env.DEV
   ? import.meta.glob<{ default: unknown }>(['../../../../content/*.json', '!**/banks.json'])
   : {};
@@ -65,15 +80,15 @@ const devQuestions = once(async bankId => {
 export const manifest = once(async (bankId): Promise<Manifest> => {
   const res = await fetch(`${CONTENT_URL}/${bankId}/manifest.json`, { cache: 'no-cache' });
   if (!res.ok) throw new Error(`Bank ${bankId} is not published yet.`);
-  return res.json();
+  const m = (await res.json()) as Manifest;
+  return { ...m, questions: tidySystems(m.questions) };
 });
 
 /** A release file: from the bank's download (Cache Storage) when there is one, else the network. */
 export async function contentFile(bankId: string, path: string) {
-  const url = `${CONTENT_URL}/${bankId}/${path}`;
   const disk = await readLargeBankFile(bankId, path);
-  const hit = disk ? undefined : await caches.match(new URL(url, location.href).href, { cacheName: `bank-${bankId}` });
-  const res = disk ? new Response(disk) : (hit ?? (await fetch(url, { cache: 'force-cache' })));
+  const hit = disk ? undefined : await cachedContentFile(bankId, path);
+  const res = disk ? new Response(disk) : (hit ?? (await fetch(contentFileUrl(bankId, path), { cache: 'force-cache' })));
   if (!res.ok) throw new Error(`Could not load ${path} (${res.status}).`);
   return res;
 }
@@ -137,12 +152,17 @@ export async function openQuestionMedia(question: Question, file: string) {
   if (!question.images?.some(img => img.mediaType && img.file === file)) throw new Error('Unknown media file.');
   if (!remote) return { url: file, close: () => {} };
   const scope = mediaAccess.get(question);
-  const access = scope && unlocked.get(scope.cacheId);
-  const allowed = () =>
-    scope && access && access.q === question && unlocked.get(scope.cacheId) === access && access.until >= Date.now();
-  if (!scope || !access || !allowed()) throw new Error('Reopen the test to unlock this exhibit.');
+  if (!scope) throw new Error('Reopen the test to unlock this exhibit.');
+  const current = () => {
+    const access = unlocked.get(scope.cacheId);
+    return access && access.until >= Date.now() ? access : undefined;
+  };
+  // The unlock lasts 2 hours, but a test can stay open longer: unlock the question again instead of failing.
+  if (!current()) await loadQuestions(scope.bankId, [question.id]);
+  const access = current();
+  if (!access) throw new Error('Reopen the test to unlock this exhibit.');
   const blob = await decryptAsset(scope.bankId, file, access.assetKeys.get(file) ?? access.key);
-  if (!allowed()) throw new Error('Reopen the test to unlock this exhibit.');
+  if (current() !== access) throw new Error('Reopen the test to unlock this exhibit.');
   const url = URL.createObjectURL(blob);
   access.mediaUrls.add(url);
   return {
@@ -213,7 +233,9 @@ export async function loadQuestions(bankId: string, ids: string[]): Promise<Ques
         const { chunk: _, ...rest } = meta;
         const q: Question = { ...questionData, ...rest, status: 'ready', ...(images.length && { images }) };
         const cacheId = `${bankId}/${meta.id}`;
-        forgetQuestion(cacheId);
+        // Re-unlocking an expired question: an open test may still show the old copy's pictures, so they are not
+        // revoked here (they go with forgetBank/clearUnlockedQuestions or when the app closes).
+        unlocked.delete(cacheId);
         unlocked.set(cacheId, {
           q,
           until: expiresAt,

@@ -134,7 +134,7 @@ function LineChart({
         >
           {[0, 20, 40, 60, 80, 100].map(v => (
             <g key={v}>
-              <line x1={left} x2={W - right} y1={y(v)} y2={y(v)} stroke="#eef0f2" />
+              <line x1={left} x2={W - right} y1={y(v)} y2={y(v)} stroke="var(--chart-grid)" />
               <text x={left - 10} y={y(v) + 4} textAnchor="end" className="fill-[#4a4a4a] text-[12px]">
                 {v}
               </text>
@@ -158,7 +158,9 @@ function LineChart({
           <text x={(left + W - right) / 2} y={H - 6} textAnchor="middle" className="fill-[#4a4a4a] text-[12px]">
             {xLabel}
           </text>
-          {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={top} y2={H - bottom} stroke="#c4ccd5" strokeDasharray="3 3" />}
+          {hover !== null && (
+            <line x1={x(hover)} x2={x(hover)} y1={top} y2={H - bottom} stroke="var(--chart-guide)" strokeDasharray="3 3" />
+          )}
           {series.map(s =>
             s.kind === 'line' ? (
               <path
@@ -180,7 +182,7 @@ function LineChart({
                       cy={y(v)}
                       r={hover === i ? 7 : 5}
                       fill={s.color}
-                      stroke="#fff"
+                      stroke="var(--card)"
                       strokeWidth={2}
                     />
                   ),

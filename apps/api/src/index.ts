@@ -1,6 +1,19 @@
 import { DurableObject } from 'cloudflare:workers';
-import { Bank, BookSlug, LibraryCatalog, Question, Sha256 } from '@app/core';
+import {
+  Bank,
+  BookSlug,
+  Exam,
+  forExam,
+  LibraryCatalog,
+  Question,
+  Sha256,
+  SUPPORT_PROOF_BYTES,
+  SupportReceiptSchema,
+  SupportSettingsSchema,
+  SupportSpendingSchema,
+} from '@app/core';
 import { questionKey, toB64 } from '@app/core/crypto';
+import { MAX_PRACTICE_PACK_BYTES } from '@app/core/release';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
@@ -9,6 +22,7 @@ import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { z } from 'zod';
 import { type AdminBank, Content } from './content';
 import { authenticatedAt, chooseDeviceSession, type DeviceSession } from './device-session';
+import { proofMime, Support } from './support';
 import { FLAG_AT, FLAGGED_BATCH, SLOW_AT, suspicion } from './suspicion';
 
 interface Env {
@@ -16,10 +30,10 @@ interface Env {
   SUPABASE_URL: string;
   ALLOWED_ORIGIN: string; // comma-separated
   DAILY_KEY_LIMIT: string;
+  REQUIRE_CONTENT_CDN?: string;
   ADMIN_TOKEN?: string; // secret for /admin from scripts (pnpm grant, pnpm security); unset = scripts can't use /admin
   ADMIN_EMAILS?: string; // comma-separated accounts that may open the admin portal
   TURNSTILE_SECRET?: string; // secret; unset = no bot check (local development)
-  DONATION_CHECKOUT_URL?: string;
   DEV_NO_AUTH?: string; // local only (.dev.vars): skips sign-in checks
   BACKUPS: R2Bucket;
   MEMBER: DurableObjectNamespace<Member>;
@@ -28,6 +42,7 @@ interface Env {
   USAGE: DurableObjectNamespace<Usage>;
   MARKS: DurableObjectNamespace<Marks>;
   CONTENT: DurableObjectNamespace<Content>;
+  SUPPORT: DurableObjectNamespace<Support>;
   CONTENT_FILES: R2Bucket; // published, encrypted releases served at /content
   LIMITER?: RateLimit;
 }
@@ -55,8 +70,8 @@ async function markOf(secret: string, user: string) {
 const marks = (env: Env) => env.MARKS.get(env.MARKS.idFromName('all'));
 const content = (env: Env) => env.CONTENT.get(env.CONTENT.idFromName('all'));
 /** Banks students see: published and not hidden. */
-const liveBanks = async (env: Env, supportsSharedMedia = true): Promise<Bank[]> =>
-  (await content(env).banks())
+const liveBanks = (banks: AdminBank[], supportsSharedMedia: boolean): Bank[] =>
+  banks
     .filter(b => b.release && !b.hidden && (supportsSharedMedia || !b.sharedMedia))
     .sort((a, b) => (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER))
     .map(({ hidden: _h, count: _c, publishedAt: _p, release: _r, sharedMedia: _s, ...b }) => b);
@@ -69,14 +84,15 @@ const isAdminEmail = (env: Env, email: string) =>
 
 const app = new Hono<{
   Bindings: Env;
-  Variables: { user: string; email: string; who: string; sessionId: string; authenticatedAt: number };
+  Variables: { user: string; email: string; who: string; sessionId: string; authenticatedAt: number; exam?: string };
 }>();
 
 app.use('*', (c, next) =>
   cors({
     origin: c.env.ALLOWED_ORIGIN.split(','),
+    maxAge: 7200,
     exposeHeaders: ['ETag'],
-    allowHeaders: ['Content-Type', 'Authorization', 'X-Device', 'If-Match'],
+    allowHeaders: ['Content-Type', 'Authorization', 'X-Device', 'If-Match', 'apikey', 'X-Client-Info', 'X-Supabase-Api-Version'],
   })(c, next),
 );
 
@@ -86,25 +102,42 @@ const flood = async (c: { env: Env; req: { header(n: string): string | undefined
   if (ip && c.env.LIMITER && !(await c.env.LIMITER.limit({ key: ip })).success)
     throw new HTTPException(429, { message: 'Too many requests. Wait a few seconds and try again.' });
 };
-// Content is checked in its route, on cache misses only: edge hits cost nothing, and a bank download is ~4,000 files.
+const updateMessage = 'Update the app to keep studying. Download the latest version from the app’s website.';
+
 app.use('*', async (c, next) => {
-  if (!(c.req.method === 'GET' && c.req.path.startsWith('/content/'))) await flood(c);
+  if (c.req.method === 'GET' && c.req.path.startsWith('/content/')) {
+    if (c.env.REQUIRE_CONTENT_CDN === '1') return c.json({ error: updateMessage }, 426);
+    return next(); // the legacy/local file route rate-limits its own cache misses
+  }
+  await flood(c);
   return next();
 });
 
-// Only a configured destination can be used. Browser handoffs carry no student session or payment details.
-function donationDestination(env: Env) {
-  const value = env.DONATION_CHECKOUT_URL?.trim();
-  if (!value) return null;
-  const url = URL.parse(value);
-  return url?.protocol === 'https:' && !url.username && !url.password ? url : null;
-}
-
-app.get('/support/donate', c => {
-  c.header('Cache-Control', 'no-store');
-  c.header('Referrer-Policy', 'no-referrer');
-  const destination = donationDestination(c.env);
-  return destination ? c.redirect(destination.href, 303) : c.text('Donations are not open yet.', 503);
+// Sign-in relay: some networks block the Supabase address, so the app falls back to calling Supabase Auth through
+// here (see web lib/supabase.ts). Only /auth/v1 is passed on, and only the headers Supabase Auth reads.
+const RELAY_HEADERS = ['apikey', 'authorization', 'content-type', 'x-client-info', 'x-supabase-api-version'];
+app.all('/auth/v1/*', async c => {
+  const url = new URL(c.req.url);
+  const headers = new Headers();
+  for (const h of RELAY_HEADERS) {
+    const v = c.req.header(h);
+    if (v) headers.set(h, v);
+  }
+  const ip = c.req.header('CF-Connecting-IP');
+  if (ip) headers.set('X-Forwarded-For', ip);
+  const hasBody = !['GET', 'HEAD'].includes(c.req.method);
+  const res = await fetch(`${c.env.SUPABASE_URL}${url.pathname}${url.search}`, {
+    method: c.req.method,
+    headers,
+    body: hasBody ? await c.req.arrayBuffer() : undefined,
+    redirect: 'manual',
+  });
+  const type = res.headers.get('Content-Type');
+  const location = res.headers.get('Location');
+  return new Response(res.body, {
+    status: res.status,
+    headers: { 'Cache-Control': 'no-store', ...(type && { 'Content-Type': type }), ...(location && { Location: location }) },
+  });
 });
 
 // Protected routes require a Supabase sign-in token; the user id is the token's subject.
@@ -128,6 +161,8 @@ async function signedIn(env: Env, header: string | undefined, dev: { user?: stri
       email: z.string().parse(payload.email).toLowerCase(),
       sessionId: z.uuid().parse(payload.session_id),
       authenticatedAt: authenticatedAt(payload.amr),
+      // The exam picked at setup (Supabase user_metadata); it decides which banks and books the student can use.
+      exam: Exam.safeParse((payload.user_metadata as { exam?: unknown } | undefined)?.exam).data,
     };
   } catch {
     return null;
@@ -156,14 +191,110 @@ app.use('*', async (c, next) => {
   c.set('who', me.email);
   c.set('sessionId', me.sessionId);
   c.set('authenticatedAt', me.authenticatedAt);
+  if ('exam' in me) c.set('exam', me.exam);
   if (c.req.path !== '/checkin' && c.env.DEV_NO_AUTH !== '1' && !(await member(c).allows(device(c), me.sessionId)))
     return c.json({ error: 'Sign in again to use the app on this device.', code: 'SESSION_REPLACED' }, 409);
   return next();
 });
 
-app.get('/support/donations', c => {
-  c.header('Cache-Control', 'no-store');
-  return c.json({ checkoutHost: donationDestination(c.env)?.hostname ?? null });
+const support = (env: Env) => env.SUPPORT.get(env.SUPPORT.idFromName('education'));
+const privateSupport = { 'Cache-Control': 'private, no-store' };
+const supportProofLimit = bodyLimit({
+  maxSize: SUPPORT_PROOF_BYTES + 16_384,
+  onError: () => {
+    throw new HTTPException(413, { message: 'Proof image is too large.' });
+  },
+});
+
+app.get('/support', async c => c.json(await support(c.env).studentPage(c.get('user')), 200, privateSupport));
+app.post('/support/receipts', supportProofLimit, async c => {
+  const form = await c.req.formData().catch(() => null);
+  const receipt = SupportReceiptSchema.safeParse({
+    amount: form?.get('amount'),
+    reference: form?.get('reference'),
+    publicName: form?.get('publicName') ?? undefined,
+  });
+  const image = form?.get('proof');
+  if (!receipt.success || !(image instanceof File) || !image.size || image.size > SUPPORT_PROOF_BYTES)
+    throw new HTTPException(400, { message: 'Enter an amount and reference, then attach a receipt under 750 KB.' });
+  const bytes = await image.arrayBuffer();
+  const mime = proofMime(bytes);
+  if (!mime) throw new HTTPException(400, { message: 'Upload a PNG, JPEG or WebP receipt image.' });
+  const result = await support(c.env).submit(c.get('user'), receipt.data, mime, bytes);
+  if (result === 'closed') throw new HTTPException(403, { message: 'Manual contributions are currently paused.' });
+  if (result === 'duplicate') throw new HTTPException(409, { message: 'That transfer reference is already in use.' });
+  if (result === 'full')
+    throw new HTTPException(503, { message: 'The review queue is full. Your transfer can be submitted later.' });
+  return c.json({ received: true }, 200, privateSupport);
+});
+
+app.get('/support/spending/:id/proof', async c => {
+  const id = z.uuid().safeParse(c.req.param('id'));
+  const image = id.success && (await support(c.env).spendingProof(id.data));
+  if (!image) return c.body(null, 404, privateSupport);
+  return c.body(image.proof, 200, { ...privateSupport, 'Content-Type': image.mime, 'X-Content-Type-Options': 'nosniff' });
+});
+
+app.get('/admin/support/spending', async c => c.json(await support(c.env).spending(), 200, privateSupport));
+app.post('/admin/support/spending', supportProofLimit, async c => {
+  const form = await c.req.formData().catch(() => null);
+  const result = SupportSpendingSchema.safeParse({
+    title: form?.get('title'),
+    summary: form?.get('summary'),
+    category: form?.get('category'),
+    amount: form?.get('amount'),
+    spentOn: form?.get('spentOn'),
+  });
+  const image = form?.get('proof');
+  if (
+    !result.success ||
+    form?.get('redacted') !== 'on' ||
+    !(image instanceof File) ||
+    !image.size ||
+    image.size > SUPPORT_PROOF_BYTES
+  )
+    throw new HTTPException(400, { message: 'Enter the case details, attach proof under 750 KB, and confirm it is redacted.' });
+  const bytes = await image.arrayBuffer();
+  const mime = proofMime(bytes);
+  if (!mime) throw new HTTPException(400, { message: 'Upload PNG, JPEG or WebP proof.' });
+  const published = await support(c.env).publishSpending(result.data, mime, bytes);
+  if (published === 'balance')
+    throw new HTTPException(409, { message: 'The amount exceeds verified contributions available for published cases.' });
+  if (published === 'full') throw new HTTPException(503, { message: 'Spending proof storage is full.' });
+  return c.body(null, 204);
+});
+app.delete('/admin/support/spending/:id', async c => {
+  const id = z.uuid().safeParse(c.req.param('id'));
+  if (!id.success || !(await support(c.env).unpublishSpending(id.data))) return c.body(null, 404);
+  return c.body(null, 204);
+});
+
+app.get('/admin/support/settings', async c => c.json(await support(c.env).settings(), 200, privateSupport));
+app.put('/admin/support/settings', async c => {
+  const settings = SupportSettingsSchema.safeParse(await c.req.json().catch(() => null));
+  if (!settings.success) throw new HTTPException(400, { message: 'Check the transfer details before saving.' });
+  await support(c.env).saveSettings(settings.data);
+  return c.body(null, 204);
+});
+
+app.get('/admin/support/receipts', async c => {
+  const status = z.enum(['pending', 'confirmed', 'rejected']).safeParse(c.req.query('status') ?? 'pending');
+  if (!status.success) throw new HTTPException(400);
+  return c.json(await support(c.env).reviewQueue(status.data), 200, privateSupport);
+});
+app.get('/admin/support/receipts/:id/proof', async c => {
+  const id = z.uuid().safeParse(c.req.param('id'));
+  const image = id.success && (await support(c.env).proof(id.data));
+  if (!image) return c.body(null, 404, privateSupport);
+  return c.body(image.proof, 200, { ...privateSupport, 'Content-Type': image.mime, 'X-Content-Type-Options': 'nosniff' });
+});
+app.put('/admin/support/receipts/:id', async c => {
+  const id = z.uuid().safeParse(c.req.param('id'));
+  if (!id.success) throw new HTTPException(404);
+  const { status } = await body(c.req.raw, z.object({ status: z.enum(['confirmed', 'rejected']) }));
+  if (!(await support(c.env).review(id.data, status)))
+    throw new HTTPException(409, { message: 'This receipt was already reviewed.' });
+  return c.body(null, 204);
 });
 
 const body = async <T extends z.ZodType>(req: Request, schema: T): Promise<z.infer<T>> => {
@@ -172,26 +303,22 @@ const body = async <T extends z.ZodType>(req: Request, schema: T): Promise<z.inf
   return parsed.data;
 };
 const member = (c: { env: Env; get(k: 'user'): string }) => c.env.MEMBER.get(c.env.MEMBER.idFromName(c.get('user')));
+/** The account's exam as first recorded, not as the token now says (students can edit their own metadata). */
+const examOf = (c: { env: Env; get(k: 'user'): string; get(k: 'exam'): string | undefined }) => member(c).examOf(c.get('exam'));
 const device = (c: { req: { header(n: string): string | undefined } }) => {
   const id = DeviceId.safeParse(c.req.header('X-Device'));
   if (!id.success) throw new HTTPException(400, { message: 'Missing device id.' });
   return id.data;
 };
 
-/** Which banks this account can open: open banks, plus restricted ones with a live grant. */
-async function accessFor(env: Env, email: string, banks: Bank[]) {
-  const out: Record<string, { state: 'open' | 'granted' | 'locked'; expiresAt?: number | null }> = {};
-  await Promise.all(
-    banks.map(async b => {
-      if (b.access === 'open') {
-        out[b.id] = { state: 'open' };
-        return;
-      }
-      const g = await env.ACCESS.get(env.ACCESS.idFromName(b.id)).check(email);
-      out[b.id] = g ? { state: 'granted', expiresAt: g.expiresAt } : { state: 'locked' };
-    }),
-  );
-  return out;
+/** Which banks this account can open: open banks of its exam, plus restricted ones with a live grant. Admins: every bank. */
+type BankAccess = { state: 'open' | 'granted' | 'locked'; expiresAt?: number | null; reason?: 'exam' };
+
+async function bankAccess(env: Env, email: string, exam: string | undefined, bank: Bank): Promise<BankAccess> {
+  if (!isAdminEmail(env, email) && !forExam(bank, exam)) return { state: 'locked', reason: 'exam' };
+  if (bank.access === 'open') return { state: 'open' };
+  const grant = await accessOf(env, bank.id).check(email);
+  return grant ? { state: 'granted', expiresAt: grant.expiresAt } : { state: 'locked' };
 }
 
 async function isHuman(secret: string, token: string, ip: string | undefined) {
@@ -210,22 +337,44 @@ const Profile = z.object({
   student_origin: z.enum(['pk', 'intl']),
   country: z.string().max(80),
   college: z.string().max(160),
-  exam: z.enum(['step1', 'step2ck', 'step3']),
+  class_year: z.string().max(40).optional(),
+  exam: Exam.exclude(['other']),
 });
 
 app.post('/checkin', async c => {
-  const { label, turnstile, sharedMedia, profile, version } = await body(
+  const { label, turnstile, sharedMedia, contentCdn, heartbeat, profile, version } = await body(
     c.req.raw,
     z.object({
       label: z.string().max(80).default(''),
       turnstile: z.string().max(4096).optional(),
       sharedMedia: z.boolean().default(false),
+      contentCdn: z.boolean().default(false),
+      heartbeat: z.boolean().default(false),
       profile: Profile.optional().catch(undefined),
       version: z.string().max(20).default(''),
     }),
   );
+  // Older apps mount their updater only after check-in. Give them an upgrade notice without a catalog or DO calls.
+  if (c.env.REQUIRE_CONTENT_CDN === '1' && !contentCdn) {
+    return c.json({
+      status: 'ok',
+      devices: [],
+      banks: [],
+      access: {},
+      needsHuman: false,
+      announcement: { text: updateMessage, tone: 'warning', at: 0 },
+    });
+  }
   const m = member(c);
   const incoming = { deviceId: device(c), sessionId: c.get('sessionId'), authenticatedAt: c.get('authenticatedAt') };
+  if (heartbeat && !turnstile) {
+    const status = await m.heartbeat(incoming);
+    return c.json({
+      heartbeat: true,
+      status: status.state,
+      needsHuman: status.state === 'ok' && !!c.env.TURNSTILE_SECRET && !status.human,
+    });
+  }
   let session = await m.checkin(incoming, label);
   if (session.status !== 'ok') return c.json({ ...session, banks: [], access: {}, needsHuman: false });
   if (
@@ -236,20 +385,26 @@ app.post('/checkin', async c => {
     const human = await m.markHuman(incoming, Date.now() + HUMAN_FOR_MS);
     session = { ...session, human };
   }
-  const banks = await liveBanks(c.env, sharedMedia);
-  const mark = await markOf(c.env.CONTENT_MASTER_KEY, c.get('user'));
+  const [{ banks: catalog, announcement }, exam, mark] = await Promise.all([
+    content(c.env).studentCatalog(),
+    examOf(c),
+    markOf(c.env.CONTENT_MASTER_KEY, c.get('user')),
+  ]);
+  const banks = liveBanks(catalog, sharedMedia);
   if (await m.rememberMark(mark)) await marks(c.env).save(mark, c.get('user'), c.get('email'));
   c.executionCtx.waitUntil(
     marks(c.env).seen({ user: c.get('user'), email: c.get('email'), mark, profile, version, platform: label }),
   );
   return c.json({
-    announcement: await content(c.env).announcement(),
+    announcement,
     ...session,
     mark,
     needsHuman: !!c.env.TURNSTILE_SECRET && !session.human,
     banks,
     admin: isAdminEmail(c.env, c.get('email')),
-    access: await accessFor(c.env, c.get('email'), banks),
+    access: Object.fromEntries(
+      await Promise.all(banks.map(async bank => [bank.id, await bankAccess(c.env, c.get('email'), exam, bank)])),
+    ),
   });
 });
 
@@ -259,8 +414,12 @@ app.post('/keys', async c => {
     c.req.raw,
     z.object({ bankId: BankId, questions: z.array(z.object({ id: Qid, version: z.number().int().positive() })).max(60) }),
   );
-  const access = (await accessFor(c.env, c.get('email'), await liveBanks(c.env)))[bankId];
-  if (!access || access.state === 'locked') throw new HTTPException(403, { message: 'You no longer have access to this bank.' });
+  const bank = await content(c.env).bank(bankId);
+  const access = bank?.release && !bank.hidden ? await bankAccess(c.env, c.get('email'), await examOf(c), bank) : undefined;
+  if (!access || access.state === 'locked')
+    throw new HTTPException(403, {
+      message: access?.reason === 'exam' ? 'This QBank is for another exam.' : 'You no longer have access to this bank.',
+    });
   const result = await member(c).take(
     device(c),
     c.get('sessionId'),
@@ -440,18 +599,33 @@ app.post('/admin/release/:bankId/missing', async c => {
   const bankId = BankId.parse(c.req.param('bankId'));
   const { files } = await body(
     c.req.raw,
-    z.object({ files: z.array(z.string().regex(/^(chunks|images)\/[0-9a-f]{32}\.\w+$/)).max(20000) }),
+    z.object({
+      files: z.array(z.string().regex(/^(?:(chunks|images)\/[0-9a-f]{32}\.\w+|packs\/[0-9a-f]{32}\.bin)$/)).max(20000),
+    }),
   );
   const found = await Promise.all(files.map(f => c.env.CONTENT_FILES.head(`${bankId}/${f}`)));
   return c.json(files.filter((_, i) => !found[i]));
 });
 app.put('/admin/release/:bankId/:kind/:file', mediaUploadLimit, async c => {
   const bankId = BankId.parse(c.req.param('bankId'));
-  const kind = z.enum(['chunks', 'images']).parse(c.req.param('kind'));
-  const file = HashFile.parse(c.req.param('file'));
+  const kind = z.enum(['chunks', 'images', 'packs']).parse(c.req.param('kind'));
+  const file =
+    kind === 'packs'
+      ? z
+          .string()
+          .regex(/^[0-9a-f]{32}\.bin$/)
+          .parse(c.req.param('file'))
+      : HashFile.parse(c.req.param('file'));
+  if (kind === 'packs' && Number(c.req.header('Content-Length')) > MAX_PRACTICE_PACK_BYTES)
+    throw new HTTPException(413, { message: 'Practice pack exceeds its upload limit.' });
   const payload = kind === 'images' && videoFile(file) ? videoBody(c.req.raw, MAX_VIDEO_BYTES + 28) : await c.req.arrayBuffer();
+  if (kind === 'packs' && payload instanceof ArrayBuffer && (!payload.byteLength || payload.byteLength > MAX_PRACTICE_PACK_BYTES))
+    throw new HTTPException(413, { message: 'Practice pack is empty or exceeds its upload limit.' });
   await c.env.CONTENT_FILES.put(`${bankId}/${kind}/${file}`, payload, {
-    httpMetadata: { contentType: kind === 'chunks' ? 'application/json' : 'application/octet-stream' },
+    httpMetadata: {
+      contentType: kind === 'chunks' ? 'application/json' : 'application/octet-stream',
+      cacheControl: 'public, max-age=31536000, immutable',
+    },
   });
   return c.body(null, 204);
 });
@@ -539,6 +713,13 @@ app.post('/crash', async c => {
   return c.body(null, 204);
 });
 app.get('/admin/students', async c => c.json(await marks(c.env).students()));
+/** Admin: let an account pick its exam again (its next exam choice sticks). */
+app.post('/admin/exam/reset', async c => {
+  const { user } = await body(c.req.raw, z.object({ user: UserId }));
+  await c.env.MEMBER.get(c.env.MEMBER.idFromName(user)).resetExam();
+  await content(c.env).log(c.get('who'), 'reset exam', user);
+  return c.body(null, 204);
+});
 app.post('/admin/devices/reset', async c => {
   const { user } = await body(c.req.raw, z.object({ user: UserId }));
   await c.env.MEMBER.get(c.env.MEMBER.idFromName(user)).resetDevices();
@@ -584,16 +765,19 @@ async function libraryCatalog(bucket: R2Bucket) {
   return entry ? LibraryCatalog.parse(await entry.json()) : [];
 }
 
-app.get('/library/books', async c =>
-  c.json(await libraryCatalog(c.env.CONTENT_FILES), 200, { 'Cache-Control': 'private, no-store' }),
-);
+const booksFor = async (c: { env: Env; get(k: 'email' | 'user'): string; get(k: 'exam'): string | undefined }) => {
+  const admin = isAdminEmail(c.env, c.get('email'));
+  const exam = admin ? undefined : await examOf(c);
+  return (await libraryCatalog(c.env.CONTENT_FILES)).filter(b => admin || forExam(b, exam));
+};
+app.get('/library/books', async c => c.json(await booksFor(c), 200, { 'Cache-Control': 'private, no-store' }));
 
 app.get('/library/books/:id/:version/:file', async c => {
   const id = BookSlug.safeParse(c.req.param('id'));
   const version = Sha256.safeParse(c.req.param('version'));
   const file = c.req.param('file');
   if (!id.success || !version.success) return c.body(null, 404);
-  const books = await libraryCatalog(c.env.CONTENT_FILES);
+  const books = await booksFor(c);
   const book = books.find(book => book.id === id.data && book.sha256 === version.data);
   if (!book) return c.body(null, 404);
   const part = /^part-(0|[1-9][0-9]?)\.pdf$/.exec(file);
@@ -710,7 +894,7 @@ app.onError((err, c) =>
 );
 
 export default app;
-export { Content };
+export { Content, Support };
 
 type Device = { id: string; label: string; lastSeen: number };
 
@@ -721,6 +905,15 @@ export class Member extends DurableObject {
   async allows(deviceId: string, sessionId: string) {
     const active = await this.get<DeviceSession>('activeSession');
     return active?.deviceId === deviceId && active?.sessionId === sessionId;
+  }
+
+  async heartbeat(incoming: DeviceSession) {
+    const values = await this.ctx.storage.get(['banned', 'activeSession', 'humanUntil']);
+    if (values.get('banned')) return { state: 'banned' as const, human: false };
+    const active = values.get('activeSession') as DeviceSession | undefined;
+    if (active?.deviceId !== incoming.deviceId || active.sessionId !== incoming.sessionId)
+      return { state: 'elsewhere' as const, human: false };
+    return { state: 'ok' as const, human: Number(values.get('humanUntil')) > Date.now() };
   }
 
   async checkin(incoming: DeviceSession, label: string) {
@@ -751,6 +944,21 @@ export class Member extends DurableObject {
       await tx.put('humanUntil', until);
       return true;
     });
+  }
+
+  /** The exam this account is for. The first one seen sticks: studying for another exam needs another account. */
+  async examOf(claimed: string | undefined) {
+    const existing = await this.get<string>('exam');
+    if (existing || !claimed) return existing;
+    return this.ctx.storage.transaction(async tx => {
+      const kept = await tx.get<string>('exam');
+      if (kept) return kept;
+      await tx.put('exam', claimed);
+      return claimed;
+    });
+  }
+  async resetExam() {
+    await this.ctx.storage.delete('exam');
   }
 
   /** True the first time this account's mark is seen, so the caller records it once. */

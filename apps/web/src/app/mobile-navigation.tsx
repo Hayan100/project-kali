@@ -17,7 +17,7 @@ export const useCompactLayout = () => useSyncExternalStore(subscribe, () => phon
 /** The phone top bar, as in UWorld's app: a coloured bar with the menu button, the page title and a few icons. */
 export function MobileHeader({ title, children, start }: { title?: string; children?: ReactNode; start?: ReactNode }) {
   return (
-    <header className="mobile-app-header shrink-0 bg-primary text-white print:hidden">
+    <header className="mobile-app-header shrink-0 bg-primary text-primary-foreground print:hidden">
       <div className="flex min-h-14 min-w-0 items-center gap-1">
         {start ?? (
           <Link to="/" aria-label={`${APP_NAME} home`} className="flex min-h-11 shrink-0 items-center px-1">
@@ -38,7 +38,7 @@ export function MenuButton({ open, onOpen }: { open: boolean; onOpen(): void }) 
       aria-label="Open menu"
       aria-expanded={open}
       onClick={onOpen}
-      className="grid size-11 shrink-0 place-items-center rounded-full text-white active:bg-white/15"
+      className="grid size-11 shrink-0 place-items-center rounded-full text-primary-foreground active:bg-black/10"
     >
       <Menu className="size-6" />
     </button>

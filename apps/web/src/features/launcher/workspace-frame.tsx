@@ -2,7 +2,9 @@ import { HeartHandshake, LibraryBig, List, LogOut, type LucideIcon, MessageSquar
 import { type ReactNode, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 import { MenuButton, MobileHeader, useCompactLayout } from '@/app/mobile-navigation';
+import { NavbarActions } from '@/app/navbar-actions';
 import { UserMenu } from '@/app/user-menu';
+import { AppLogo } from '@/components/app-logo';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { profileOf } from '@/features/setup/profile';
 import { useAccount } from '@/lib/account';
@@ -26,11 +28,12 @@ export function WorkspaceFrame({ children }: { children: ReactNode }) {
   const [menuAt, setMenuAt] = useState<string>(); // closes itself when a link changes the page
   if (compact) {
     return (
-      <div className="flex h-dvh min-w-0 flex-col bg-[#f3f3f4] text-[#242437]">
+      <div className="flex h-dvh min-w-0 flex-col bg-background text-[#242437]">
         <MobileHeader
           title={links.find(([to]) => to === pathname)?.[1]}
           start={<MenuButton open={menuAt === pathname} onOpen={() => setMenuAt(pathname)} />}
         >
+          <NavbarActions mode="switch" />
           <UserMenu compact />
         </MobileHeader>
         <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip px-4 pt-5 pb-10">{children}</main>
@@ -90,12 +93,15 @@ function AccountLayout({ children }: { children: ReactNode }) {
   const name = profileOf(session)?.display_name || session?.user.user_metadata?.full_name || email || '';
   const first = String(name).split(/[\s@]/)[0];
   return (
-    <div className="min-h-dvh bg-[#f3f3f4] text-[#1f2530]">
+    <div className="min-h-dvh bg-background text-[#1f2530]">
       <header className="flex h-20 items-center justify-between bg-white px-6 lg:px-8">
         <Link to="/" aria-label={`${APP_NAME} home`}>
-          <img src="/logo.webp" alt={APP_NAME} width={1047} height={454} className="h-11 w-auto" />
+          <AppLogo className="h-11 w-auto" />
         </Link>
-        <UserMenu />
+        <div className="flex min-w-0 items-center justify-end gap-2">
+          <NavbarActions mode="switch" />
+          <UserMenu />
+        </div>
       </header>
       <div className="mx-auto grid max-w-6xl grid-cols-[minmax(220px,300px)_1fr] gap-10 px-6 pt-14 pb-20 lg:gap-16 lg:px-8">
         <aside>

@@ -10,6 +10,7 @@ import { ClipDialog } from '@/features/notebook/clip-dialog';
 import { Calculator } from '@/features/tools/calculator';
 import { LabValues } from '@/features/tools/lab-values';
 import { remote } from '@/lib/api';
+import { useAppTheme } from '@/lib/app-theme';
 import { banks } from '@/lib/content';
 import { cn } from '@/lib/utils';
 import { selectionHtml } from './highlightable';
@@ -40,6 +41,8 @@ export function PlayerPage() {
   const [questionError, setQuestionError] = useState<string>();
   const [retry, setRetry] = useState(0);
   const { fontSize, theme, appearance } = useSettings();
+  const appDark = useAppTheme(s => s.dark);
+  const playerTheme = theme === 'white' && appDark ? 'black' : theme;
   const player = usePlayer.getState();
 
   useEffect(() => {
@@ -148,6 +151,8 @@ export function PlayerPage() {
   const item = test.items[test.position];
   const nbme = appearance === 'nbme';
   const chrome: ChromeProps = {
+    dark: playerTheme === 'black',
+    onDarkMode: () => useSettings.getState().set({ theme: 'white' }),
     test,
     features: banks.find(b => b.id === bankId)?.features ?? [],
     onSettings: () => setPanel('settings'),
@@ -167,7 +172,7 @@ export function PlayerPage() {
   return (
     <div
       data-compact-player={compact || undefined}
-      className={cn('player flex h-dvh flex-col bg-background text-foreground', `theme-${theme}`, nbme && 'player-nbme')}
+      className={cn('player flex h-dvh flex-col bg-background text-foreground', `theme-${playerTheme}`, nbme && 'player-nbme')}
     >
       {compact ? <MobilePlayerHeader {...chrome} /> : nbme ? <NbmeTopBar {...chrome} /> : <UWorldTopBar {...chrome} />}
       {actionError && (

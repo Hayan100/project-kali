@@ -79,19 +79,35 @@ export const usePlayer = create<PlayerState>((set, get) => {
       const request = openRequest;
       const start = Math.floor(test.position / LOAD_GROUP) * LOAD_GROUP;
       let group = loading.get(start);
+      let first: Promise<Question[]> | undefined;
       if (!group) {
         const ids = test.items
           .slice(start, start + LOAD_GROUP)
           .filter(item => !questions.has(item.qid))
           .map(item => item.qid);
-        group = loadQuestions(test.bankId, ids).finally(() => {
-          if (request === openRequest) loading.delete(start);
-        });
+        // The current question is unlocked on its own so it shows at once; the rest of its group follows behind it.
+        const own = loadQuestions(test.bankId, [qid]);
+        first = own;
+        const others = ids.filter(id => id !== qid);
+        group = own
+          .then(async mine => [...mine, ...(others.length ? await loadQuestions(test.bankId, others) : [])])
+          .finally(() => {
+            if (request === openRequest) loading.delete(start);
+          });
         loading.set(start, group);
+        group.then(
+          all => {
+            if (request !== openRequest) return;
+            const current = new Map(get().questions);
+            for (const question of all) current.set(question.id, question);
+            set({ questions: current });
+          },
+          () => {}, // a question still missing is asked for again when the student opens it
+        );
       }
       let batch: Question[];
       try {
-        batch = await group;
+        batch = await (first ?? group);
       } catch (error) {
         // A smaller request can fit the remaining daily allowance near the end of a session.
         if (

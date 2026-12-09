@@ -16,9 +16,16 @@ const authLink = /access_token|[?&]code=|error_description|type=recovery/.test(l
 const dev = import.meta.env.DEV && !location.search.includes('landing');
 
 const root = createRoot(document.getElementById('root') as HTMLElement);
-if (desktop || dev) {
+// index.html already showed an "update your device" message on engines too old for the app.
+if ('__oldBrowser' in window) {
+} else if (desktop || dev) {
   document.documentElement.classList.add('native-app');
-  const [{ RouterProvider }, { router }] = await Promise.all([import('react-router/dom'), import('./app/router')]);
+  const [{ RouterProvider }, { router }, { initAppTheme }] = await Promise.all([
+    import('react-router/dom'),
+    import('./app/router'),
+    import('./lib/app-theme'),
+  ]);
+  initAppTheme();
   root.render(
     <StrictMode>
       <RouterProvider router={router} />

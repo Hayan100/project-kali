@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TestRecord } from './db';
-import { mergeBackup, newer } from './sync';
+import { hasBackupChanges, mergeBackup, newer } from './sync';
 
 const t = (id: string, updatedAt: number) => ({ id, updatedAt }) as TestRecord;
 
@@ -21,5 +21,18 @@ describe('newer', () => {
     const n = (id: string, updatedAt: number) => ({ id, updatedAt });
     expect(newer([n('a', 5), n('b', 5)], [n('a', 9), n('b', 1), n('c', 1)]).map(x => x.id)).toEqual(['a', 'c']);
     expect(newer([n('a', 5)])).toEqual([]);
+  });
+});
+
+describe('hasBackupChanges', () => {
+  it('skips empty or unchanged backups and writes new progress or deletions', () => {
+    const empty = { tests: [], deleted: [] };
+    const saved = { tests: [t('a', 5)], deleted: ['c'] };
+    expect(hasBackupChanges(empty, null)).toBe(false);
+    expect(hasBackupChanges(saved, null)).toBe(true);
+    expect(hasBackupChanges({ ...saved, tests: [t('c', 8), t('a', 5)] }, saved)).toBe(false);
+    expect(hasBackupChanges({ ...saved, tests: [t('a', 6)] }, saved)).toBe(true);
+    expect(hasBackupChanges({ ...saved, deleted: ['c', 'd'] }, saved)).toBe(true);
+    expect(hasBackupChanges({ ...saved, cards: [{ id: 'new', updatedAt: 1 }] }, saved)).toBe(true);
   });
 });

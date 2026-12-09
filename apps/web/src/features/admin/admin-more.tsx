@@ -25,6 +25,7 @@ export type Student = {
     student_origin: 'pk' | 'intl';
     country: string;
     college: string;
+    class_year?: string;
     exam: string;
   };
 };
@@ -231,6 +232,7 @@ export function StudentsPage() {
       'Origin',
       'Country',
       'College',
+      'Class year',
       'Exam',
       'Joined',
       'Last seen',
@@ -245,6 +247,7 @@ export function StudentsPage() {
         s.profile?.student_origin,
         s.profile?.country,
         s.profile?.college,
+        s.profile?.class_year,
         EXAM_NAMES[s.profile?.exam ?? ''],
         new Date(s.joined).toISOString(),
         new Date(s.lastSeen).toISOString(),
@@ -333,7 +336,9 @@ export function StudentsPage() {
                 </td>
                 <td className="max-w-64 px-4 py-3">
                   <div className="truncate">{s.profile?.college || '—'}</div>
-                  <div className="text-xs text-[#7a8494]">{s.profile?.country}</div>
+                  <div className="text-xs text-[#7a8494]">
+                    {[s.profile?.country, s.profile?.class_year].filter(Boolean).join(' · ')}
+                  </div>
                 </td>
                 <td className="px-4 py-3">{EXAM_NAMES[s.profile?.exam ?? ''] ?? '—'}</td>
                 <td className="px-4 py-3 whitespace-nowrap">{new Date(s.joined).toLocaleDateString()}</td>

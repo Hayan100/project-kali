@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Bug,
   Flag as FlagIcon,
+  HeartHandshake,
   History,
   Images,
   LayoutDashboard,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router';
+import { NavbarActions } from '@/app/navbar-actions';
 import { UserMenu } from '@/app/user-menu';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -33,6 +35,7 @@ const TABS = [
   ['/admin/media', 'Media', Images],
   ['/admin/reports', 'Question reports', FlagIcon],
   ['/admin/feedback', 'Student feedback', MessageSquare],
+  ['/admin/support', 'Education support', HeartHandshake],
   ['/admin/users', 'Security', ShieldAlert],
   ['/admin/crashes', 'Crashes', Bug],
   ['/admin/log', 'Activity log', History],
@@ -48,7 +51,7 @@ export function AdminLayout() {
   if (!remote || !admin)
     return <p className="p-10 text-center text-muted-foreground">The admin portal is only for admin accounts.</p>;
   return (
-    <div className="flex min-h-dvh flex-col bg-[#f3f3f4] lg:flex-row">
+    <div className="flex min-h-dvh flex-col bg-background lg:flex-row">
       <aside className="flex shrink-0 flex-col bg-[#1b1c20] lg:sticky lg:top-0 lg:h-dvh lg:w-[240px]">
         <div className="flex items-center justify-between gap-3 bg-[#26272c] px-4 py-4 lg:flex-col lg:py-6">
           <img src="/logo-dark.webp" alt={APP_NAME} width={1047} height={454} className="h-9 w-auto lg:h-auto lg:w-36" />
@@ -85,6 +88,7 @@ export function AdminLayout() {
           <Link to="/" className="text-sm text-muted-foreground hover:text-foreground lg:hidden">
             My QBanks
           </Link>
+          <NavbarActions mode="switch" />
           <UserMenu />
         </header>
         <main className="mx-auto max-w-6xl p-4 sm:p-6">
@@ -222,6 +226,25 @@ function BankDialog(p: { bank: AdminBank; isNew: boolean; taken: string[]; onClo
               ))}
             </select>
           </label>
+          <fieldset className="grid gap-1">
+            <legend className="mb-1">Also for students of</legend>
+            <div className="flex flex-wrap gap-4">
+              {(Object.keys(EXAMS) as AdminBank['exam'][])
+                .filter(k => k !== b.exam && k !== 'other')
+                .map(k => (
+                  <label key={k} className="flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={!!b.exams?.includes(k)}
+                      onChange={e =>
+                        set({ exams: e.target.checked ? [...(b.exams ?? []), k] : (b.exams ?? []).filter(x => x !== k) })
+                      }
+                    />
+                    {EXAMS[k]}
+                  </label>
+                ))}
+            </div>
+          </fieldset>
           <label className="grid gap-1">
             Description
             <input className={input} value={b.description} onChange={e => set({ description: e.target.value })} />
@@ -545,6 +568,8 @@ export function UserDialog({
             <span>{student.profile.college}</span>
             <span className="text-muted-foreground">Country</span>
             <span>{student.profile.country}</span>
+            <span className="text-muted-foreground">Class year</span>
+            <span>{student.profile.class_year || '—'}</span>
             <span className="text-muted-foreground">Preparing for</span>
             <span>{student.profile.exam}</span>
             <span className="text-muted-foreground">Joined</span>

@@ -1,9 +1,12 @@
 @import "tailwindcss";
 @import "@fontsource-variable/open-sans";
+@import "./dark-theme.css";
+
+@custom-variant dark (&:where([data-app-theme="dark"], [data-app-theme="dark"] *));
 
 /* Our own palette. shadcn components read these variables; change colours here only. */
 :root {
-  --background: #f4f6f9;
+  --background: #fafbfc;
   --foreground: #1c2530;
   --card: #ffffff;
   --card-foreground: #1c2530;
@@ -19,7 +22,7 @@
   --accent-foreground: #a3262c;
   --destructive: #c62828;
   --success: #15803d;
-  --border: #dbe2ea;
+  --border: #dce3ec;
   --input: #dbe2ea;
   --ring: #e5484d;
   --radius: 0.5rem;
@@ -28,6 +31,8 @@
   --incorrect: #f05a5b;
   --omitted: #689bf7;
   --used: #1e88e5;
+  --chart-grid: #eef0f2;
+  --chart-guide: #bdbdbd;
   /* App chrome: sidebar and the test player's top/bottom toolbars. */
   --chrome: #1b1c20; /* graphite: neutral partner for the logo red */
   --chrome-foreground: #dfe7f0;
@@ -163,9 +168,9 @@
   --background: #000000;
   --card: #151515;
   --foreground: #f1f1f1;
-  --border: #3a3a3a;
+  --border: #505050;
   --muted: #222222;
-  --muted-foreground: #a3a3a3;
+  --muted-foreground: #c2c2c2;
   --success: #4ade80;
   --destructive: #f87171;
   color-scheme: dark;
@@ -256,4 +261,11 @@
   li {
     break-inside: avoid;
   }
+}
+
+/* An explanation phrase that opens an exhibit (UWorld's linked words). */
+span[data-exhibit] {
+  color: var(--primary);
+  text-decoration: underline;
+  cursor: pointer;
 }

@@ -58,7 +58,10 @@ export function Calculator({ onClose }: { onClose(): void }) {
         </button>
       </header>
       <output className="m-2 block truncate rounded border border-[#c9ccd1] bg-white px-2 py-2 text-right text-xl tabular-nums">
-        {calc.memory !== 0 && <span className="float-left text-xs text-[#8d99a6]">M</span>}
+        <span className="block h-4 text-xs text-[#8d99a6]">
+          {calc.memory !== 0 && <span className="float-left">M</span>}
+          {calc.op !== null && calc.acc !== null && `${String(Number.parseFloat(calc.acc.toPrecision(12)))} ${calc.op}`}
+        </span>
         {calc.display}
       </output>
       <div className="grid grid-cols-5 gap-1 p-2 pt-0">
@@ -67,9 +70,11 @@ export function Calculator({ onClose }: { onClose(): void }) {
             key={k}
             type="button"
             onClick={() => key(k)}
+            aria-pressed={calc.op === k && calc.fresh ? true : undefined}
             className={cn(
-              'h-9 rounded border border-[#c9ccd1] bg-white text-sm hover:bg-[#e8eaed]',
+              'h-9 rounded border border-[#c9ccd1] bg-white text-sm hover:bg-[#e8eaed] active:bg-[#d5d8dc]',
               /^[0-9.]$/.test(k) && 'font-semibold',
+              calc.op === k && calc.fresh && 'border-primary bg-primary/10 font-semibold text-primary hover:bg-primary/15',
             )}
           >
             {k}

@@ -78,6 +78,7 @@ export function PdfPage({
       c.style.height = `${viewport.height}px`;
       const render = p.render({ canvas: c, viewport, transform: ratio === 1 ? undefined : [ratio, 0, 0, ratio, 0, 0] });
       task = render;
+      render.promise.catch(() => {}); // cancelled while awaiting annotations below would otherwise go unhandled
       t.replaceChildren();
       t.style.setProperty('--scale-factor', String(scale));
       t.style.setProperty('--total-scale-factor', String(scale));
@@ -152,7 +153,7 @@ export function PdfPage({
   };
 
   return (
-    <div className="relative mx-auto bg-white shadow" style={vp && { width: vp.width, height: vp.height }}>
+    <div className="paper-surface relative mx-auto bg-white shadow" style={vp && { width: vp.width, height: vp.height }}>
       <canvas ref={canvas} className="block" />
       {vp &&
         marks

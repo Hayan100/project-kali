@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decryptBytes, decryptJson, fromB64, questionKey, toB64 } from './crypto.ts';
+import { decryptBytes, decryptJson, fromB64, questionKey, sha256Hex, toB64 } from './crypto.ts';
 import { contentOf, type Question } from './question.ts';
 import { buildRelease, type ReleasedImage } from './release.ts';
 
@@ -46,6 +46,33 @@ describe('buildRelease', () => {
       topic: 'Filtration',
       form_position: 3,
     });
+  });
+
+  it('packs encrypted practice files in manifest order and keeps audio separate', async () => {
+    const key = (x: Question) => questionKey(master, 'b', x.id, x.version);
+    const image = { label: 'Original', credit: 'Own work', where: 'question' } as const;
+    const questions = Array.from({ length: 8 }, (_, i) => ({
+      ...q(`q${i}`),
+      images: [{ ...image, file: `original-${i}.png` }],
+    }));
+    const audio = { ...q('audio'), images: [{ ...image, file: 'audio.mp3', mediaType: 'audio' as const }] };
+    const { manifest, files } = await buildRelease('b', 1, [...questions, audio], key, async () => new Uint8Array([1, 4, 9]));
+    expect(manifest.practicePacks).toHaveLength(1);
+    const pack = manifest.practicePacks?.[0];
+    if (!pack) throw new Error('Practice pack is missing');
+    const bytes = files.find(f => f.path === `packs/${pack.file}`)?.bytes;
+    if (!bytes) throw new Error('Practice pack bytes are missing');
+    expect(pack.members).toHaveLength(9);
+    expect(pack.members.some(path => path.endsWith('.mp3'))).toBe(false);
+    expect(pack.file).toBe(`${(await sha256Hex(bytes)).slice(0, 32)}.bin`);
+    let offset = 0;
+    for (const path of pack.members) {
+      const member = files.find(f => f.path === path)?.bytes;
+      if (!member) throw new Error('Practice pack member is missing');
+      expect(bytes.slice(offset, offset + member.length)).toEqual(member);
+      offset += member.length;
+    }
+    expect(offset).toBe(pack.size);
   });
 
   it('shares encrypted copies while preserving each question’s figure placement', async () => {

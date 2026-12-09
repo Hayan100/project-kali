@@ -1,13 +1,14 @@
-import { HeartHandshake, Pencil } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Combobox } from '@/components/combobox';
+import { ThemeSelect } from '@/components/theme-select';
 import { Button } from '@/components/ui/button';
 import { INTERNATIONAL_COLLEGES, PAKISTAN_COLLEGES } from '@/features/setup/colleges';
-import { type Exam, type Profile, STUDY_EXAMS, saveProfile } from '@/features/setup/profile';
+import { CLASS_YEARS, type Exam, type Profile, STUDY_EXAMS, saveProfile } from '@/features/setup/profile';
 import { COUNTRIES, sorted } from '@/features/setup/setup-page';
-import { api, donationCheckout } from '@/lib/api';
+import { api } from '@/lib/api';
 import { APP_NAME, SITE_URL } from '@/lib/brand';
-import { desktop, sendReset, setPassword, supabase, useSession } from '@/lib/supabase';
+import { desktop, setPassword, supabase, useSession } from '@/lib/supabase';
 import { WorkspaceFrame } from './workspace-frame';
 
 const field = 'mt-1.5 block w-full rounded-lg border border-input bg-white px-3 py-2.5 text-base';
@@ -36,7 +37,10 @@ export function ProfilePage() {
   const [country, setCountry] = useState('');
   const [college, setCollege] = useState('');
   const [exam, setExam] = useState<Exam>('step1');
+  const [classYear, setClassYear] = useState('');
   const [nextEmail, setNextEmail] = useState('');
+  const [codeFor, setCodeFor] = useState(''); // the address whose emailed code we are waiting for
+  const [emailCode, setEmailCode] = useState('');
   const [password, setNewPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [status, setStatus] = useState<{ section: string } & NonNullable<Status>>();
@@ -49,14 +53,24 @@ export function ProfilePage() {
     setOrigin(saved?.student_origin ?? 'pk');
     setCountry(saved?.country ?? '');
     setCollege(saved?.college ?? '');
+    setClassYear(saved?.class_year ?? '');
     if (saved?.exam && saved.exam in STUDY_EXAMS) setExam(saved.exam);
   };
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reload the form only when the saved profile changes
-  useEffect(reset, [saved?.display_name, saved?.whatsapp, saved?.student_origin, saved?.country, saved?.college, saved?.exam]);
+  useEffect(reset, [
+    saved?.display_name,
+    saved?.whatsapp,
+    saved?.student_origin,
+    saved?.country,
+    saved?.college,
+    saved?.class_year,
+    saved?.exam,
+  ]);
   const edit = (section: typeof editing) => () => {
     setStatus(undefined);
     reset();
     setNextEmail('');
+    setCodeFor('');
+    setEmailCode('');
     setNewPassword('');
     setConfirmation('');
     setEditing(section);
@@ -118,6 +132,14 @@ export function ProfilePage() {
           </div>
         </section>
 
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border bg-card p-5 sm:p-6">
+          <div>
+            <h2 className="font-semibold">Appearance</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Choose how the app looks on this device.</p>
+          </div>
+          <ThemeSelect />
+        </section>
+
         <form
           className={card}
           onSubmit={submit('profile', async () => {
@@ -128,6 +150,7 @@ export function ProfilePage() {
               student_origin: origin,
               country: origin === 'pk' ? 'Pakistan' : country,
               college,
+              class_year: classYear || undefined,
               exam,
             });
             return 'Profile saved.';
@@ -145,6 +168,7 @@ export function ProfilePage() {
                 />
                 <Detail label="Country" value={saved?.country} />
                 <Detail label="Medical college" value={saved?.college} />
+                <Detail label="Class year" value={saved?.class_year} />
                 <Detail label="Preparing for" value={saved?.exam && STUDY_EXAMS[saved.exam]} />
               </dl>
               {status?.section === 'profile' && <CardFooter>{note('profile')}</CardFooter>}
@@ -205,14 +229,19 @@ export function ProfilePage() {
                   placeholder="Search your college"
                   custom="Use"
                 />
-                <Field label="Preparing for">
-                  <select className={field} value={exam} onChange={e => setExam(e.target.value as Exam)}>
-                    {(Object.entries(STUDY_EXAMS) as [Exam, string][]).map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
+                <Field label="Class year">
+                  <select className={field} value={classYear} onChange={e => setClassYear(e.target.value)}>
+                    <option value="">Not set</option>
+                    {CLASS_YEARS.map(y => (
+                      <option key={y}>{y}</option>
                     ))}
                   </select>
+                </Field>
+                <Field label="Preparing for">
+                  <input className={`${field} bg-[#f8f9fb]`} value={STUDY_EXAMS[exam]} readOnly aria-describedby="exam-note" />
+                  <span id="exam-note" className="mt-1 block text-xs text-[#8d99a6]">
+                    Each account is for one exam. To study for another, create a new account.
+                  </span>
                 </Field>
               </div>
               <CardFooter>
@@ -229,13 +258,29 @@ export function ProfilePage() {
             className={card}
             onSubmit={submit('email', async () => {
               if (!supabase) throw new Error('Sign in to change your email.');
-              const { error } = await supabase.auth.updateUser(
-                { email: nextEmail.trim() },
-                { emailRedirectTo: desktop ? SITE_URL : location.origin },
-              );
-              if (error) throw error;
+              const next = nextEmail.trim();
+              if (!codeFor) {
+                const { error } = await supabase.auth.updateUser(
+                  { email: next },
+                  { emailRedirectTo: desktop ? SITE_URL : location.origin },
+                );
+                if (error) throw error;
+                setCodeFor(next);
+                return `We sent a 6-digit code to ${next}. Enter it below.`;
+              }
+              const { error } = await supabase.auth.verifyOtp({ email: codeFor, token: emailCode, type: 'email_change' });
+              if (error)
+                throw new Error(/expired|invalid/i.test(error.message) ? 'That code is wrong or has expired.' : error.message);
+              setEmailCode('');
+              const { data } = await supabase.auth.getUser();
+              // Supabase's secure email change also sends a code to the old address; both must be entered.
+              if (data.user?.email !== next && email && codeFor !== email) {
+                setCodeFor(email);
+                return `Code accepted. Now enter the code we sent to ${email}.`;
+              }
+              setCodeFor('');
               setNextEmail('');
-              return 'Check your email for confirmation instructions.';
+              return 'Email changed.';
             })}
           >
             <CardTitle action={editButton('email')}>Email address</CardTitle>
@@ -243,24 +288,41 @@ export function ProfilePage() {
               <dl>
                 <Detail label="Current email" value={email} />
               </dl>
-              {editing === 'email' && (
-                <Field label="New email address">
+              {codeFor ? (
+                <Field label={`Code sent to ${codeFor}`}>
                   <input
                     className={field}
-                    type="email"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9]{6,10}"
+                    maxLength={10}
                     required
-                    value={nextEmail}
-                    autoComplete="email"
-                    onChange={e => setNextEmail(e.target.value)}
+                    value={emailCode}
+                    onChange={e => setEmailCode(e.target.value.replace(/\D/g, ''))}
                   />
                 </Field>
+              ) : (
+                editing === 'email' && (
+                  <Field label="New email address">
+                    <input
+                      className={field}
+                      type="email"
+                      required
+                      value={nextEmail}
+                      autoComplete="email"
+                      onChange={e => setNextEmail(e.target.value)}
+                    />
+                  </Field>
+                )
               )}
             </div>
-            {(editing === 'email' || status?.section === 'email') && (
+            {(editing === 'email' || codeFor || status?.section === 'email') && (
               <CardFooter>
                 {note('email')}
-                {editing === 'email' && cancel}
-                {editing === 'email' && <Button disabled={pending || !supabase}>Change email</Button>}
+                {(editing === 'email' || codeFor) && cancel}
+                {(editing === 'email' || codeFor) && (
+                  <Button disabled={pending || !supabase}>{codeFor ? 'Verify code' : 'Change email'}</Button>
+                )}
               </CardFooter>
             )}
           </form>
@@ -311,31 +373,6 @@ export function ProfilePage() {
             </div>
             <CardFooter>
               {note('password')}
-              {email && supabase && (
-                <Button
-                  variant="ghost"
-                  type="button"
-                  disabled={pending}
-                  onClick={async () => {
-                    setPending(true);
-                    try {
-                      const { error } = await sendReset(email);
-                      if (error) throw error;
-                      setStatus({ section: 'password', text: 'Check your email for a password reset link.' });
-                    } catch (error) {
-                      setStatus({
-                        section: 'password',
-                        error: true,
-                        text: error instanceof Error ? error.message : 'Could not send the reset link.',
-                      });
-                    } finally {
-                      setPending(false);
-                    }
-                  }}
-                >
-                  Email me a reset link
-                </Button>
-              )}
               {editing === 'password' && cancel}
               {editing === 'password' && <Button disabled={pending || !supabase}>Change password</Button>}
             </CardFooter>
@@ -434,80 +471,6 @@ export function FeedbackPage() {
           <Message status={status} />
         </form>
       </div>
-    </WorkspaceFrame>
-  );
-}
-
-export function SupportEducationPage() {
-  const checkout = donationCheckout;
-  const [checkoutHost, setCheckoutHost] = useState<string | null>(null);
-  const [status, setStatus] = useState<Status>(null);
-  const [loading, setLoading] = useState(!!donationCheckout);
-
-  useEffect(() => {
-    if (!donationCheckout) return;
-    const request = new AbortController();
-    void (async () => {
-      try {
-        const response = await api('/support/donations', { cache: 'no-store', signal: request.signal });
-        if (!response.ok) throw new Error('Checkout unavailable');
-        const { checkoutHost } = (await response.json()) as { checkoutHost: string | null };
-        if (!request.signal.aborted) setCheckoutHost(checkoutHost);
-      } catch {
-        if (!request.signal.aborted) setStatus({ text: 'Could not check donation availability.', error: true });
-      } finally {
-        if (!request.signal.aborted) setLoading(false);
-      }
-    })();
-    return () => request.abort();
-  }, []);
-
-  const openCheckout = async (url: string) => {
-    setStatus(null);
-    try {
-      const { openUrl } = await import('@tauri-apps/plugin-opener');
-      await openUrl(url);
-    } catch {
-      setStatus({ text: 'Could not open the donation page in your browser. Try again.', error: true });
-    }
-  };
-
-  return (
-    <WorkspaceFrame>
-      <section className={`${panel} mx-auto max-w-3xl space-y-4`}>
-        <HeartHandshake className="size-10 text-[#a42539]" aria-hidden="true" />
-        <h1 className="text-3xl font-bold tracking-tight">Support a student’s education</h1>
-        <p className="max-w-xl leading-relaxed text-muted-foreground">
-          {APP_NAME} is free to use. Optional donations are intended to help students who face financial barriers access
-          educational resources.
-        </p>
-        {checkoutHost && checkout ? (
-          <div className="space-y-2">
-            <Button asChild>
-              <a
-                href={checkout}
-                target="_blank"
-                rel="noreferrer noopener"
-                onClick={event => {
-                  if (!desktop) return;
-                  event.preventDefault();
-                  void openCheckout(checkout);
-                }}
-              >
-                Donate to support education
-              </a>
-            </Button>
-            <p className="text-sm text-muted-foreground">Checkout opens in your browser at {checkoutHost}.</p>
-          </div>
-        ) : loading ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            Checking donation availability…
-          </p>
-        ) : !status ? (
-          <p className="border-t pt-4 text-sm text-muted-foreground">Donations will open when the payment page is ready.</p>
-        ) : null}
-        <Message status={status} />
-      </section>
     </WorkspaceFrame>
   );
 }

@@ -8,19 +8,25 @@ export type Pool = (typeof POOLS)[number];
 
 /** Pools each seen question belongs to, from its latest attempt. Questions never seen are 'unused'. */
 export function questionPools(tests: TestRecord[]) {
+  const unused = new Set<Pool>(['unused']);
   const seen = new Map<string, Set<Pool>>();
   for (const t of [...tests].sort((a, b) => a.createdAt - b.createdAt))
     for (const it of t.items) {
-      const pools = new Set<Pool>();
+      if (!it.submitted) {
+        if (it.marked) seen.set(it.qid, new Set([...(seen.get(it.qid) ?? unused), 'marked']));
+        continue;
+      }
+      const pools = new Set<Pool>([it.correct === true ? 'correct' : it.correct === false ? 'incorrect' : 'omitted']);
       if (it.marked) pools.add('marked');
-      if (it.submitted) pools.add(it.correct === true ? 'correct' : it.correct === false ? 'incorrect' : 'omitted');
       seen.set(it.qid, pools);
     }
-  return (qid: string): Set<Pool> => seen.get(qid) ?? new Set(['unused']);
+  return (qid: string): ReadonlySet<Pool> => seen.get(qid) ?? unused;
 }
 
-export const inPools = (poolsOf: (qid: string) => Set<Pool>, chosen: Pool[]) => (q: Question) =>
-  chosen.some(p => poolsOf(q.id).has(p));
+export const inPools = (poolsOf: (qid: string) => ReadonlySet<Pool>, chosen: Pool[]) => (q: Question) => {
+  const pools = poolsOf(q.id);
+  return chosen.some(p => pools.has(p));
+};
 
 export const subjectsOf = (q: Question) => q.subjects ?? [q.subject];
 

@@ -2,7 +2,6 @@ import {
   Calculator,
   CircleArrowLeft,
   CircleArrowRight,
-  CircleHelp,
   CirclePause,
   CircleX,
   Columns2,
@@ -15,6 +14,7 @@ import {
   SquarePen,
   Zap,
 } from 'lucide-react';
+import { NavbarActions } from '@/app/navbar-actions';
 import { cn } from '@/lib/utils';
 import { BarButton } from './bar-button';
 import { EndBlockDialog } from './player-dialogs';
@@ -29,7 +29,16 @@ const hms = (ms: number) => {
   return [s / 3600, (s % 3600) / 60, s % 60].map(n => String(Math.floor(n)).padStart(2, '0')).join(':');
 };
 
-export function NbmeTopBar({ test, features, onSettings, onNotes, onLabs, onCalculator }: ChromeProps) {
+export function NbmeTopBar({
+  test,
+  features,
+  onSettings,
+  onNotes,
+  onLabs,
+  onCalculator,
+  dark,
+  onDarkMode,
+}: ChromeProps) {
   const { goTo } = usePlayer.getState();
   return (
     <header className="flex h-[60px] shrink-0 items-center bg-(--bar) px-2 text-white">
@@ -58,8 +67,8 @@ export function NbmeTopBar({ test, features, onSettings, onNotes, onLabs, onCalc
         onClick={() => goTo(test.position + 1)}
         disabled={test.position === test.items.length - 1}
       />
-      <div className="flex flex-1 justify-end">
-        <BarButton icon={CircleHelp} label="Tutorial" text="below" disabled />
+      <div className="flex flex-1 items-center justify-end">
+        <NavbarActions mode="player" dark={dark} onDarkMode={onDarkMode} />
         <BarButton
           icon={FlaskConical}
           label="Lab Values"
