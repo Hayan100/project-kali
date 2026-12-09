@@ -17,6 +17,7 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router';
 import { NavbarActions } from '@/app/navbar-actions';
 import { UserMenu } from '@/app/user-menu';
+import { Conversation, type Reply } from '@/components/conversation';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useAccount } from '@/lib/account';
@@ -412,6 +413,14 @@ export function ReportsPage() {
               <td className={td}>
                 <div className="font-medium">{REASONS[r.reason] ?? r.reason}</div>
                 <div className="whitespace-pre-wrap">{r.text}</div>
+                <Conversation
+                  replies={r.replies ?? []}
+                  me="admin"
+                  onSend={async text => {
+                    await send('/admin/feedback/reply', 'POST', { key: r.key, text });
+                    reload();
+                  }}
+                />
               </td>
               <td className={td}>{r.email}</td>
               <td className={td}>{when(r.at)}</td>
@@ -677,6 +686,7 @@ type StudentFeedback = {
   email: string;
   at: number;
   status: 'open' | 'done';
+  replies?: Reply[];
 };
 
 export function StudentFeedbackPage() {
@@ -726,6 +736,14 @@ export function StudentFeedbackPage() {
             </Button>
           </div>
           <p className="mt-3 whitespace-pre-wrap break-words">{entry.message}</p>
+          <Conversation
+            replies={entry.replies ?? []}
+            me="admin"
+            onSend={async text => {
+              await send('/admin/feedback/reply', 'POST', { key: entry.key, text });
+              reload();
+            }}
+          />
         </article>
       ))}
     </section>

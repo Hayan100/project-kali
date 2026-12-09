@@ -15,6 +15,7 @@ export type Report = {
   email: string;
   at: number;
   status: 'open' | 'done';
+  replies?: Reply[];
 };
 export type StudentFeedback = {
   key: string;
@@ -25,7 +26,14 @@ export type StudentFeedback = {
   email: string;
   at: number;
   status: 'open' | 'done';
+  replies?: Reply[];
 };
+/** One message in the conversation under a report or feedback (Admin ↔ the student who sent it). */
+export type Reply = { from: 'admin' | 'student'; text: string; at: number };
+/** What a student sees in Messages: their own report or feedback and the replies, never other students' details. */
+export type Thread = { key: string; title: string; text: string; at: number; status: 'open' | 'done'; replies: Reply[] };
+/** A student's own reports and feedback (newest last) and how many admin replies they haven't read. */
+type Inbox = { keys: string[]; unread: number };
 /** One group of identical crashes (same message and first stack line), counted instead of stored again. */
 export type Crash = {
   key: string;
@@ -43,6 +51,21 @@ export type Crash = {
 export type Announcement = { text: string; tone: 'info' | 'warning'; at: number };
 export type LogEntry = { at: number; who: string; action: string; target: string; detail?: string };
 
+const inboxKey = (user: string) => `inbox:${user}`;
+const MAX_INBOX = 100;
+const MAX_REPLIES = 50;
+const withKey = (inbox: Inbox | undefined, key: string): Inbox => {
+  const keys = (inbox?.keys ?? []).filter(k => k !== key);
+  return { keys: [...keys, key].slice(-MAX_INBOX), unread: inbox?.unread ?? 0 };
+};
+const threadOf = (item: Report | StudentFeedback): Thread => ({
+  key: item.key,
+  title: 'qid' in item ? `Question report: ${item.qid}` : item.subject,
+  text: 'qid' in item ? item.text : item.message,
+  at: item.at,
+  status: item.status,
+  replies: item.replies ?? [],
+});
 const stamp = () => `${Date.now().toString(36).padStart(9, '0')}-${crypto.randomUUID().slice(0, 6)}`;
 const qKey = (bankId: string, id: string) => `q:${bankId}:${id}`;
 const sameContent = (a: Question, b: Question) => JSON.stringify({ ...a, version: 0 }) === JSON.stringify({ ...b, version: 0 });
@@ -71,9 +94,14 @@ export class Content extends DurableObject {
     return this.ctx.storage.get<AdminBank>(`bank:${bankId}`);
   }
 
-  async studentCatalog() {
-    const [banks, announcement] = await Promise.all([this.banks(), this.announcement()]);
-    return { banks, announcement };
+  /** `unread`: admin replies the student hasn't opened yet, sent with check-in so the app needs no extra request. */
+  async studentCatalog(user?: string) {
+    const [banks, announcement, inbox] = await Promise.all([
+      this.banks(),
+      this.announcement(),
+      user ? this.ctx.storage.get<Inbox>(inboxKey(user)) : undefined,
+    ]);
+    return { banks, announcement, unread: inbox?.unread ?? 0 };
   }
 
   async saveBank(bank: AdminBank, who: string) {
@@ -157,7 +185,12 @@ export class Content extends DurableObject {
     return this.ctx.storage.transaction(async tx => {
       const recent = ((await tx.get<number[]>(limitsKey)) ?? []).filter(at => now - at < 3600_000);
       if (recent.length >= 5) return false;
-      await tx.put({ [key]: { ...entry, key, at: now, status: 'open' }, [limitsKey]: [...recent, now] });
+      const inbox = withKey(await tx.get<Inbox>(inboxKey(entry.user)), key);
+      await tx.put({
+        [key]: { ...entry, key, at: now, status: 'open' },
+        [limitsKey]: [...recent, now],
+        [inboxKey(entry.user)]: inbox,
+      });
       return true;
     });
   }
@@ -182,7 +215,8 @@ export class Content extends DurableObject {
     return this.ctx.storage.transaction(async tx => {
       const recent = ((await tx.get<number[]>(limitsKey)) ?? []).filter(at => now - at < 3600_000);
       if (recent.length >= 20) return false;
-      await tx.put({ [key]: { ...r, key, at: now, status: 'open' }, [limitsKey]: [...recent, now] });
+      const inbox = withKey(await tx.get<Inbox>(inboxKey(r.user)), key);
+      await tx.put({ [key]: { ...r, key, at: now, status: 'open' }, [limitsKey]: [...recent, now], [inboxKey(r.user)]: inbox });
       return true;
     });
   }
@@ -196,6 +230,48 @@ export class Content extends DurableObject {
     if (!r) return;
     await this.ctx.storage.put(key, { ...r, status });
     await this.log(who, `report ${status}`, `${r.bankId}/${r.qid}`);
+  }
+
+  /** The student's conversations, newest activity first. Opening them marks the admin's replies as read. */
+  async inbox(user: string) {
+    return this.ctx.storage.transaction(async tx => {
+      const inbox = await tx.get<Inbox>(inboxKey(user));
+      if (!inbox) return [];
+      const items = await tx.get<Report | StudentFeedback>(inbox.keys);
+      if (inbox.unread) await tx.put(inboxKey(user), { ...inbox, unread: 0 });
+      const last = (t: Thread) => t.replies.at(-1)?.at ?? t.at;
+      return [...items.values()].map(threadOf).sort((a, b) => last(b) - last(a));
+    });
+  }
+
+  /**
+   * Adds a message under a report or feedback. A student may only answer their own, at most 20 times an hour; their
+   * answer reopens it. An admin answer counts as unread for the student. 'missing' when it doesn't exist (or isn't
+   * theirs), 'busy' at the limits.
+   */
+  async reply(key: string, text: string, by: { admin: string } | { user: string }) {
+    const now = Date.now();
+    return this.ctx.storage.transaction(async tx => {
+      const item = await tx.get<Report | StudentFeedback>(key);
+      if (!item || ('user' in by && item.user !== by.user)) return 'missing' as const;
+      const replies = item.replies ?? [];
+      if (replies.length >= MAX_REPLIES) return 'busy' as const;
+      const reply: Reply = { from: 'admin' in by ? 'admin' : 'student', text, at: now };
+      const updates: Record<string, unknown> = {
+        [key]: { ...item, replies: [...replies, reply], ...('user' in by && { status: 'open' }) },
+      };
+      if ('user' in by) {
+        const limitsKey = `reply-limit:${by.user}`;
+        const recent = ((await tx.get<number[]>(limitsKey)) ?? []).filter(at => now - at < 3600_000);
+        if (recent.length >= 20) return 'busy' as const;
+        updates[limitsKey] = [...recent, now];
+      } else {
+        const inbox = withKey(await tx.get<Inbox>(inboxKey(item.user)), key); // older items weren't in an inbox yet
+        updates[inboxKey(item.user)] = { ...inbox, unread: inbox.unread + 1 };
+      }
+      await tx.put(updates);
+      return 'ok' as const;
+    });
   }
 
   async crash(c: Pick<Crash, 'message' | 'stack' | 'where' | 'version' | 'platform'>, email: string | undefined) {

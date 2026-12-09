@@ -6,6 +6,7 @@ import { NavbarActions } from '@/app/navbar-actions';
 import { UserMenu } from '@/app/user-menu';
 import { AppLogo } from '@/components/app-logo';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
+import { UnreadDot } from '@/components/unread-dot';
 import { profileOf } from '@/features/setup/profile';
 import { useAccount } from '@/lib/account';
 import { APP_NAME } from '@/lib/brand';
@@ -18,7 +19,7 @@ const links: [string, string, LucideIcon][] = [
   ['/get', 'QBank Library', LibraryBig],
   ['/profile', 'Profile', UserRound],
   ['/support-education', 'Support education', HeartHandshake],
-  ['/feedback', 'Feedback', MessageSquareText],
+  ['/feedback', 'Messages', MessageSquareText],
 ];
 const item = 'flex items-center gap-3 rounded-xl px-5 py-3.5 text-[15px] tracking-[0.01em] transition-colors';
 
@@ -58,6 +59,7 @@ export function WorkspaceFrame({ children }: { children: ReactNode }) {
 
 function AccountNav({ className }: { className?: string }) {
   const admin = useAccount(s => s.admin);
+  const unread = useAccount(s => s.unread ?? 0);
   return (
     <nav aria-label="Account" className={`space-y-1 ${className ?? ''}`}>
       {links.map(([to, label, Icon]) => (
@@ -68,6 +70,7 @@ function AccountNav({ className }: { className?: string }) {
           className={({ isActive }) => `${item} ${isActive ? 'bg-accent text-primary' : 'text-[#2d3540] hover:bg-white'}`}
         >
           <Icon className="size-5" aria-hidden="true" /> {label}
+          {to === '/feedback' && unread > 0 && <UnreadDot count={unread} />}
         </NavLink>
       ))}
       {admin && (

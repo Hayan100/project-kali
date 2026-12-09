@@ -422,8 +422,8 @@ app.post('/checkin', async c => {
     const human = await m.markHuman(incoming, Date.now() + HUMAN_FOR_MS);
     session = { ...session, human };
   }
-  const [{ banks: catalog, announcement }, exam, mark] = await Promise.all([
-    content(c.env).studentCatalog(),
+  const [{ banks: catalog, announcement, unread }, exam, mark] = await Promise.all([
+    content(c.env).studentCatalog(c.get('user')),
     examOf(c),
     markOf(c.env.CONTENT_MASTER_KEY, c.get('user')),
   ]);
@@ -434,6 +434,7 @@ app.post('/checkin', async c => {
   );
   return c.json({
     announcement,
+    unread,
     ...session,
     mark,
     needsHuman: !!c.env.TURNSTILE_SECRET && !session.human,
@@ -702,6 +703,17 @@ app.post('/admin/feedback/status', async c => {
   if (!(await content(c.env).resolveFeedback(key, status, c.get('who')))) throw new HTTPException(404);
   return c.body(null, 204);
 });
+const ThreadKey = z.string().regex(/^(feedback|rep):[a-z0-9-]{1,40}$/);
+const ReplyText = z.string().trim().min(1).max(3000);
+/** Admin answers a student's report or feedback; the student sees it in Messages. */
+app.post('/admin/feedback/reply', async c => {
+  const { key, text } = await body(c.req.raw, z.object({ key: ThreadKey, text: ReplyText }));
+  const result = await content(c.env).reply(key, text, { admin: c.get('who') });
+  if (result === 'missing') throw new HTTPException(404);
+  if (result === 'busy') throw new HTTPException(429, { message: 'This conversation is full. Mark it done.' });
+  await content(c.env).log(c.get('who'), 'reply', key);
+  return c.body(null, 204);
+});
 app.get('/admin/log', async c => c.json(await content(c.env).logs()));
 app.get('/admin/users', async c =>
   c.json(
@@ -731,6 +743,18 @@ app.post('/feedback', async c => {
   if (!(await content(c.env).addFeedback({ ...entry, user: c.get('user'), email: c.get('email') })))
     throw new HTTPException(429, { message: 'You have sent several requests. Please try again later.' });
   return c.body(null, 201);
+});
+
+/** The student's own reports and feedback with the admin's replies. Paths sit under /feedback for the edge allowlist. */
+app.get('/feedback/inbox', async c =>
+  c.json(await content(c.env).inbox(c.get('user')), 200, { 'Cache-Control': 'private, no-store' }),
+);
+app.post('/feedback/reply', async c => {
+  const { key, text } = await body(c.req.raw, z.object({ key: ThreadKey, text: ReplyText }));
+  const result = await content(c.env).reply(key, text, { user: c.get('user') });
+  if (result === 'missing') throw new HTTPException(404, { message: 'This conversation no longer exists.' });
+  if (result === 'busy') throw new HTTPException(429, { message: 'You have sent many messages. Please try again later.' });
+  return c.body(null, 204);
 });
 
 /** Crash reports from the app, signed in or not. Grouped and counted by the Content object; read in Admin → Crashes. */

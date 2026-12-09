@@ -23,6 +23,7 @@ interface AccountState {
   mark?: string; // this account's copy mark (see core/mark.ts)
   admin?: boolean; // may open the admin portal
   announcement?: Announcement | null; // the admin's message to every student
+  unread?: number; // admin replies in Messages the student hasn't opened
   checkin(opts?: { turnstile?: string; heartbeat?: boolean }): Promise<boolean>;
 }
 
@@ -64,6 +65,7 @@ export const useAccount = create<AccountState>((set, get) => ({
         admin?: boolean;
         banks: Bank[];
         announcement: Announcement | null;
+        unread?: number;
       };
       if (attempt !== generation) return false;
       if (data.status === 'elsewhere') {

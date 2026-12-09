@@ -1,6 +1,7 @@
 import { type Bank, fromB64, type Question } from '@app/core';
 import { buildRelease, type ReleaseFile } from '@app/core/release';
 import { useCallback, useEffect, useState } from 'react';
+import type { Reply } from '@/components/conversation';
 import { api } from '@/lib/api';
 import { CONTENT_URL, type Manifest } from '@/lib/content';
 
@@ -17,6 +18,7 @@ export type Report = {
   email: string;
   at: number;
   status: 'open' | 'done';
+  replies?: Reply[];
 };
 
 export const getJson = async <T>(path: string): Promise<T> => (await api(path)).json();

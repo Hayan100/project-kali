@@ -1,11 +1,13 @@
 import { Pencil } from 'lucide-react';
-import { type FormEvent, type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { Combobox } from '@/components/combobox';
+import { Conversation, type Reply } from '@/components/conversation';
 import { ThemeSelect } from '@/components/theme-select';
 import { Button } from '@/components/ui/button';
 import { INTERNATIONAL_COLLEGES, PAKISTAN_COLLEGES } from '@/features/setup/colleges';
 import { CLASS_YEARS, type Exam, type Profile, STUDY_EXAMS, saveProfile } from '@/features/setup/profile';
 import { COUNTRIES, sorted } from '@/features/setup/setup-page';
+import { useAccount } from '@/lib/account';
 import { api } from '@/lib/api';
 import { APP_NAME, SITE_URL } from '@/lib/brand';
 import { desktop, setPassword, supabase, useSession } from '@/lib/supabase';
@@ -409,7 +411,54 @@ const Field = ({ label, children }: { label: string; children: ReactNode }) => (
   </div>
 );
 
+type Thread = { key: string; title: string; text: string; at: number; status: 'open' | 'done'; replies: Reply[] };
+
+/** The student's reports and feedback with the team's replies. Opening it clears the unread badge. */
+function MyMessages() {
+  const [threads, setThreads] = useState<Thread[]>();
+  const [error, setError] = useState('');
+  const load = useCallback(async () => {
+    try {
+      setThreads((await (await api('/feedback/inbox')).json()) as Thread[]);
+      useAccount.setState({ unread: 0 });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not load your messages.');
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  if (error) return <p className="text-sm text-destructive">{error}</p>;
+  if (!threads?.length) return null;
+  return (
+    <section className="space-y-3">
+      <h2 className="pt-2 text-xl font-semibold">Your messages</h2>
+      {threads.map(t => (
+        <article key={t.key} className={panel}>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="break-words font-semibold">{t.title}</h3>
+            <span className="text-xs text-muted-foreground">
+              {new Date(t.at).toLocaleString()} · {t.status === 'open' ? 'Open' : 'Resolved'}
+            </span>
+          </div>
+          {t.text && <p className="mt-2 whitespace-pre-wrap break-words text-sm text-[#596375]">{t.text}</p>}
+          <Conversation
+            replies={t.replies}
+            me="student"
+            onSend={async text => {
+              const res = await api('/feedback/reply', { method: 'POST', body: JSON.stringify({ key: t.key, text }) });
+              if (res.status === 404) throw new Error('This conversation no longer exists.');
+              await load();
+            }}
+          />
+        </article>
+      ))}
+    </section>
+  );
+}
+
 export function FeedbackPage() {
+  const [sent, setSent] = useState(0);
   const [category, setCategory] = useState('bug');
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
@@ -421,7 +470,8 @@ export function FeedbackPage() {
     setStatus(null);
     try {
       await api('/feedback', { method: 'POST', body: JSON.stringify({ category, subject, message }) });
-      setStatus({ text: `Your feedback was sent to the ${APP_NAME} team.` });
+      setStatus({ text: `Your message was sent to the ${APP_NAME} team. Their replies appear above.` });
+      setSent(n => n + 1);
       setSubject('');
       setMessage('');
     } catch (error) {
@@ -433,8 +483,12 @@ export function FeedbackPage() {
   return (
     <WorkspaceFrame>
       <div className="mx-auto max-w-3xl space-y-4">
-        <h1 className="text-3xl font-bold tracking-tight">Feedback</h1>
-        <p className="text-muted-foreground">Report a problem, request a feature, or submit a complaint.</p>
+        <h1 className="text-3xl font-bold tracking-tight">Messages</h1>
+        <p className="text-muted-foreground">
+          Report a problem, request a feature, or submit a complaint. The {APP_NAME} team replies here.
+        </p>
+        <MyMessages key={sent} />
+        <h2 className="pt-4 text-xl font-semibold">New message</h2>
         <form className={`${panel} space-y-4`} onSubmit={submit}>
           <label className="block text-sm font-semibold">
             Type of feedback

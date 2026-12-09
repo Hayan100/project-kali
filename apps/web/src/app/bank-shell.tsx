@@ -28,6 +28,7 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation, useMatches, useNavigate, useOutletContext, useParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
+import { UnreadDot } from '@/components/unread-dot';
 import { useAccount } from '@/lib/account';
 import { remote } from '@/lib/api';
 import { APP_NAME } from '@/lib/brand';
@@ -78,7 +79,7 @@ const NAV: NavItem[] = [
   },
   { label: 'Flashcards', icon: Zap, to: 'flashcards', feature: 'flashcards' },
   { label: 'My Notebook', icon: NotebookText, to: 'notebook', feature: 'notebook' },
-  { label: 'Help & Feedback', icon: MessageSquare, to: '/feedback' },
+  { label: 'Help & Messages', icon: MessageSquare, to: '/feedback' },
 ];
 
 // Sized like UWorld's sidebar (measured 2026-12-08): 16px labels on 48px rows.
@@ -208,6 +209,7 @@ export function BankShell() {
 function Item({ item, depth = 0 }: { item: NavItem & { to: string }; depth?: number }) {
   const Icon = item.icon;
   const pad = ['', 'pl-10', 'pl-14'][depth];
+  const unread = useAccount(s => (item.to === '/feedback' ? (s.unread ?? 0) : 0));
   return (
     <NavLink
       to={item.to}
@@ -215,6 +217,7 @@ function Item({ item, depth = 0 }: { item: NavItem & { to: string }; depth?: num
       className={({ isActive }) => cn(itemClass, pad, isActive && 'bg-[#26272c] text-white')}
     >
       <Icon className="size-4" /> {item.label}
+      {unread > 0 && <UnreadDot count={unread} />}
     </NavLink>
   );
 }
