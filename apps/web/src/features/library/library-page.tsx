@@ -433,6 +433,7 @@ function Reader({ book, subjects }: { book: Book; subjects: Subject[] }) {
 
   // First open: the topic, mark or page in the link, else where the student left off.
   const opened = useRef(false);
+  const [placed, setPlaced] = useState(false); // pages are drawn only once the first jump is done, not the book's start first
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once, when the book is open and its page size known
   useEffect(() => {
     if (!size || !pdf || opened.current) return;
@@ -443,6 +444,7 @@ function Reader({ book, subjects }: { book: Book; subjects: Subject[] }) {
       if (t) goTopic(t);
       else if (mark) goTo(mark.page, (mark.rects[0]?.[3] ?? 0) + 20);
       else goTo(Number(params.get('page')) || book.at?.page || pages[0] || 1);
+      setPlaced(true);
       if (params.get('q')) runSearch(params.get('q') as string);
     });
   }, [size, pdf]);
@@ -530,6 +532,13 @@ function Reader({ book, subjects }: { book: Book; subjects: Subject[] }) {
   // Only the pages in and near the view are drawn; the rest are empty space of the right height.
   const from = Math.max(0, Math.floor(scrollTop / H) - 1);
   const to = size ? Math.ceil((scrollTop + viewH) / H) + 1 : -1;
+  // The page in view comes first, so it is drawn first; the neighbours drawn ahead of scrolling come after it.
+  const near = placed
+    ? pages
+        .slice(from, to + 1)
+        .map((p, k) => ({ p, i: from + k }))
+        .sort((a, b) => Math.abs(a.i - at) - Math.abs(b.i - at))
+    : [];
   const idx = topic ? flat.findIndex(x => x.node.id === topic.id) : -1;
   const strokeTool = mode === 'pen' || mode === 'highlighter' ? mode : null;
 
@@ -746,12 +755,8 @@ function Reader({ book, subjects }: { book: Book; subjects: Subject[] }) {
             <p className="p-6 text-sm text-[#8d99a6]">Opening the book…</p>
           ) : (
             <div className="relative mx-auto" style={{ height: pages.length * H, width: size.w * scale }}>
-              {pages.slice(from, to + 1).map((p, k) => (
-                <div
-                  key={p}
-                  className="absolute left-0"
-                  style={{ top: (from + k) * H, width: size.w * scale, height: size.h * scale }}
-                >
+              {near.map(({ p, i }) => (
+                <div key={p} className="absolute left-0" style={{ top: i * H, width: size.w * scale, height: size.h * scale }}>
                   <PdfPage
                     pdf={pdf}
                     page={p}
