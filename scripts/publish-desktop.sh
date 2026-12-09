@@ -6,7 +6,8 @@ cd "$(dirname "$0")/.."
 env_of() { grep -m1 "^$1=" apps/web/.env.production | cut -d= -f2-; }
 name=$(env_of VITE_DOWNLOAD_PREFIX); site=$(env_of VITE_SITE_URL)
 [ -n "$name" ] && [ -n "$site" ] || { echo "Set VITE_DOWNLOAD_PREFIX and VITE_SITE_URL in apps/web/.env.production"; exit 1; }
-run=$(gh run list -w desktop.yml -s success -L 1 --json databaseId -q '.[0].databaseId')
+# RUN / ARUN pick a build; default: the latest successful one.
+run=${RUN:-$(gh run list -w desktop.yml -s success -L 1 --json databaseId -q '.[0].databaseId')}
 [ -n "$run" ] || { echo "No successful desktop build yet"; exit 1; }
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 gh run download "$run" -D "$tmp"
@@ -24,7 +25,7 @@ cp "$(pick '*.deb')" "$out/$name.deb"
 cp "$(pick '*.rpm')" "$out/$name.rpm"
 
 # The Android APK from the latest Android build: the app checks android-release.json for updates.
-arun=$(gh run list -w android.yml -s success -L 1 --json databaseId -q '.[0].databaseId')
+arun=${ARUN:-$(gh run list -w android.yml -s success -L 1 --json databaseId -q '.[0].databaseId')}
 [ -n "$arun" ] || { echo "No successful Android build yet"; exit 1; }
 gh run download "$arun" -D "$tmp/android"
 apk=$(find "$tmp/android" -name '*.apk' | head -1)
