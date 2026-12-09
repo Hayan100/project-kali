@@ -29,6 +29,8 @@ interface Env {
   CONTENT_MASTER_KEY: string;
   SUPABASE_URL: string;
   ALLOWED_ORIGIN: string; // comma-separated
+  LEGACY_UPDATE_VERSION?: string;
+  LEGACY_UPDATE_AT?: string;
   DAILY_KEY_LIMIT: string;
   REQUIRE_CONTENT_CDN?: string;
   ADMIN_TOKEN?: string; // secret for /admin from scripts (pnpm grant, pnpm security); unset = scripts can't use /admin
@@ -105,6 +107,31 @@ const flood = async (c: { env: Env; req: { header(n: string): string | undefined
 const updateMessage = 'Update the app to keep studying. Download the latest version from the app’s website.';
 
 app.use('*', async (c, next) => {
+  if (new URL(c.req.url).hostname.endsWith('.workers.dev')) {
+    const version = c.env.LEGACY_UPDATE_VERSION;
+    const at = Number(c.env.LEGACY_UPDATE_AT);
+    c.header('Cache-Control', 'no-store');
+    if (!version || !Number.isFinite(at) || at <= 0 || c.req.method !== 'POST' || c.req.path !== '/checkin')
+      return c.json({ error: updateMessage }, 426);
+
+    await flood(c);
+    const user = await signedIn(c.env, c.req.header('Authorization'), {});
+    if (!user) throw new HTTPException(401, { message: 'Please sign in again.' });
+
+    // 0.3.3 only mounts its update banner after a successful check-in. No study access or device writes.
+    return c.json({
+      status: 'ok',
+      devices: [],
+      access: {},
+      banks: [],
+      needsHuman: false,
+      announcement: {
+        text: `Version ${version} is available. Update Aorta Med now to continue studying. Your progress and downloads stay on this device.`,
+        tone: 'warning',
+        at,
+      },
+    });
+  }
   if (c.req.method === 'GET' && c.req.path.startsWith('/content/')) {
     if (c.env.REQUIRE_CONTENT_CDN === '1') return c.json({ error: updateMessage }, 426);
     return next(); // the legacy/local file route rate-limits its own cache misses
