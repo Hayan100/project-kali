@@ -379,7 +379,7 @@ const Profile = z.object({
 });
 
 app.post('/checkin', async c => {
-  const { label, turnstile, sharedMedia, contentCdn, heartbeat, profile, version } = await body(
+  const { label: sent, turnstile, sharedMedia, contentCdn, heartbeat, profile, version } = await body(
     c.req.raw,
     z.object({
       label: z.string().max(80).default(''),
@@ -391,6 +391,8 @@ app.post('/checkin', async c => {
       version: z.string().max(20).default(''),
     }),
   );
+  // Apps before 0.3.5 called every Android phone "Linux" (Android's user agent says "Linux; Android").
+  const label = /Android/.test(c.req.header('User-Agent') ?? '') ? sent.replace(/\bLinux$/, 'Android') : sent;
   // Older apps mount their updater only after check-in. Give them an upgrade notice without a catalog or DO calls.
   if (c.env.REQUIRE_CONTENT_CDN === '1' && !contentCdn) {
     return c.json({

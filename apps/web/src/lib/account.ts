@@ -4,6 +4,7 @@ import { profileOf } from '@/features/setup/profile';
 import { api, remote, SESSION_REPLACED } from './api';
 import { APP_NAME } from './brand';
 import { clearUnlockedQuestions, directDownloads, forgetBank, setBanks } from './content';
+import { osOf } from './os';
 import { signOut, supabase } from './supabase';
 
 // Check the active device on start, when the app regains focus, and while it is open.
@@ -30,7 +31,7 @@ interface AccountState {
 const label = () => {
   const ua = navigator.userAgent;
   const browser = ua.match(/Edg|Firefox|Chrome|Safari/)?.[0].replace('Edg', 'Edge') ?? 'Browser';
-  const os = ua.match(/Windows|Android|iPhone|iPad|Mac|Linux/)?.[0] ?? 'device';
+  const os = osOf(ua);
   return '__TAURI_INTERNALS__' in window ? `${APP_NAME} app on ${os}` : `${browser} on ${os}`;
 };
 
