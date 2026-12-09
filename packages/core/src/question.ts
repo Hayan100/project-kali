@@ -84,6 +84,18 @@ export function forExam(item: { exam?: string; exams?: readonly string[] }, exam
   return !!exam && (item.exam === exam || !!item.exams?.includes(exam));
 }
 
+/**
+ * The fixed-forms bank (NBME forms, MRCPCH past papers) shown under "NBME Exams" inside `bank`. One made for the same
+ * exam always wins, so a Step 1 QBank never shows Step 2 forms just because they are shared with Step 1 students.
+ */
+export function formsBankFor<B extends { id: string; exam: string; exams?: readonly string[]; testMode?: string }>(
+  bank: B,
+  banks: readonly B[],
+) {
+  const forms = banks.filter(b => b.testMode === 'forms' && b.id !== bank.id);
+  return forms.find(b => b.exam === bank.exam) ?? forms.find(b => !!b.exams?.includes(bank.exam));
+}
+
 export const Bank = z.object({
   id: z.string().regex(/^[a-z0-9-]{1,40}$/),
   name: text,

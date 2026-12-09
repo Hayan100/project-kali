@@ -1,4 +1,4 @@
-import type { Bank, BankFeature } from '@app/core';
+import { type Bank, type BankFeature, formsBankFor } from '@app/core';
 import {
   ArrowLeftRight,
   BarChart3,
@@ -85,8 +85,7 @@ const NAV: NavItem[] = [
 // Sized like UWorld's sidebar (measured 2026-12-08): 16px labels on 48px rows.
 const itemClass = 'flex min-h-12 w-full items-center gap-3 px-5 py-2 text-left text-base text-[#a7b1c2] hover:text-white';
 /** The fixed-forms bank for this bank's exam (NBME forms, or the MRCPCH past papers), shown under "NBME Exams". */
-export const nbmeBank = (bank: Bank) =>
-  banks.find(b => b.testMode === 'forms' && b.id !== bank.id && (b.exam === bank.exam || !!b.exams?.includes(bank.exam)));
+export const nbmeBank = (bank: Bank) => formsBankFor(bank, banks);
 
 /** Layout for everything inside one bank. Pages read the bank with useBank() and set their title with route `handle.title`. */
 export function BankShell() {
