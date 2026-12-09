@@ -19,6 +19,8 @@ import { APP_NAME, DOWNLOAD_PREFIX } from '@/lib/brand';
 
 type PlatformId = 'windows' | 'macos' | 'linux' | 'android';
 
+const downloadUrl = (file: string) => `/downloads/${file}?version=${import.meta.env.VITE_APP_VERSION}`;
+
 const code = (text: string) => <code className="am-code">{text}</code>;
 
 const platforms: {
@@ -287,7 +289,7 @@ export function LandingPage() {
                 No trial and no catch.
               </p>
               <div className="am-hero-actions">
-                <a className="am-button am-button-primary" href={`/downloads/${minePlatform.files[0].file}`} download>
+                <a className="am-button am-button-primary" href={downloadUrl(minePlatform.files[0].file)} download>
                   <Download size={19} /> Download for {minePlatform.name}
                 </a>
                 <a className="am-button am-button-ghost" href="#downloads">
@@ -384,7 +386,7 @@ export function LandingPage() {
                       <a
                         key={file}
                         className={`am-button ${i === 0 ? 'am-button-primary' : 'am-button-outline'}`}
-                        href={`/downloads/${file}`}
+                        href={downloadUrl(file)}
                         download
                       >
                         <Download size={17} /> {label}
