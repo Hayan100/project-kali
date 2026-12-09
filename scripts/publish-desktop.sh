@@ -23,6 +23,16 @@ cp "$(pick '*.app.tar.gz.sig')" "$out/$name.app.tar.gz.sig"
 cp "$(pick '*.deb')" "$out/$name.deb"
 cp "$(pick '*.rpm')" "$out/$name.rpm"
 
+# The Android APK from the latest Android build: the app checks android-release.json for updates.
+arun=$(gh run list -w android.yml -s success -L 1 --json databaseId -q '.[0].databaseId')
+[ -n "$arun" ] || { echo "No successful Android build yet"; exit 1; }
+gh run download "$arun" -D "$tmp/android"
+apk=$(find "$tmp/android" -name '*.apk' | head -1)
+version=$(node -p 'require("./apps/desktop/package.json").version')
+cp "$apk" "$out/$name.apk"
+cp "$apk" "$out/$name-$version.apk"
+printf '{\n  "version": "%s",\n  "file": "%s",\n  "sha256": "%s"\n}\n' "$version" "$name-$version.apk" "$(sha256sum "$apk" | cut -d' ' -f1)" > "$out/android-release.json"
+
 # Cloudflare Pages serves files up to 25 MiB.
 for f in "$out"/*; do [ "$(stat -c %s "$f")" -lt 26214400 ] || { echo "Too big for Pages: $f"; exit 1; }; done
 
