@@ -229,7 +229,13 @@ app.use('*', async (c, next) => {
   c.set('sessionId', me.sessionId);
   c.set('authenticatedAt', me.authenticatedAt);
   if ('exam' in me) c.set('exam', me.exam);
-  if (c.req.path !== '/checkin' && c.env.DEV_NO_AUTH !== '1' && !(await member(c).allows(device(c), me.sessionId)))
+  // One device at a time for students; admin accounts may stay signed in on several devices.
+  if (
+    c.req.path !== '/checkin' &&
+    c.env.DEV_NO_AUTH !== '1' &&
+    !isAdminEmail(c.env, me.email) &&
+    !(await member(c).allows(device(c), me.sessionId))
+  )
     return c.json({ error: 'Sign in again to use the app on this device.', code: 'SESSION_REPLACED' }, 409);
   return next();
 });
@@ -418,22 +424,23 @@ app.post('/checkin', async c => {
   }
   const m = member(c);
   const incoming = { deviceId: device(c), sessionId: c.get('sessionId'), authenticatedAt: c.get('authenticatedAt') };
+  const multi = isAdminEmail(c.env, c.get('email'));
   if (heartbeat && !turnstile) {
-    const status = await m.heartbeat(incoming);
+    const status = await m.heartbeat(incoming, multi);
     return c.json({
       heartbeat: true,
       status: status.state,
       needsHuman: status.state === 'ok' && !!c.env.TURNSTILE_SECRET && !status.human,
     });
   }
-  let session = await m.checkin(incoming, label);
+  let session = await m.checkin(incoming, label, multi);
   if (session.status !== 'ok') return c.json({ ...session, banks: [], access: {}, needsHuman: false });
   if (
     turnstile &&
     c.env.TURNSTILE_SECRET &&
     (await isHuman(c.env.TURNSTILE_SECRET, turnstile, c.req.header('CF-Connecting-IP')))
   ) {
-    const human = await m.markHuman(incoming, Date.now() + HUMAN_FOR_MS);
+    const human = await m.markHuman(incoming, Date.now() + HUMAN_FOR_MS, multi);
     session = { ...session, human };
   }
   const [{ banks: catalog, announcement, unread, appVersion }, exam, mark] = await Promise.all([
@@ -794,6 +801,7 @@ app.post('/crash', async c => {
   return c.body(null, 204);
 });
 app.get('/admin/students', async c => c.json(await marks(c.env).students()));
+app.get('/admin/online', async c => c.json(await marks(c.env).online()));
 app.get('/admin/app-version', async c => c.json(await content(c.env).appVersion()));
 app.put('/admin/app-version', async c => {
   const rule = await body(
@@ -1020,19 +1028,29 @@ export class Member extends DurableObject {
     return active?.deviceId === deviceId && active?.sessionId === sessionId;
   }
 
-  async heartbeat(incoming: DeviceSession) {
+  /** multi: an admin account, which may stay signed in on several devices at once. */
+  async heartbeat(incoming: DeviceSession, multi = false) {
     const values = await this.ctx.storage.get(['banned', 'activeSession', 'humanUntil']);
     if (values.get('banned')) return { state: 'banned' as const, human: false };
     const active = values.get('activeSession') as DeviceSession | undefined;
-    if (active?.deviceId !== incoming.deviceId || active.sessionId !== incoming.sessionId)
+    if (!multi && (active?.deviceId !== incoming.deviceId || active.sessionId !== incoming.sessionId))
       return { state: 'elsewhere' as const, human: false };
     return { state: 'ok' as const, human: Number(values.get('humanUntil')) > Date.now() };
   }
 
-  async checkin(incoming: DeviceSession, label: string) {
+  async checkin(incoming: DeviceSession, label: string, multi = false) {
     const now = Date.now();
     return this.ctx.storage.transaction(async tx => {
       if (await tx.get<boolean>('banned')) return { status: 'banned' as const, devices: [], human: false };
+      if (multi) {
+        // Admins: never sign another device out. Keep each device in the list (newest first, at most 8).
+        const old = ((await tx.get<Device[]>('devices')) ?? []).filter(d => d.id !== incoming.deviceId);
+        const devices = [{ id: incoming.deviceId, label: label || 'Device', lastSeen: now }, ...old].slice(0, 8);
+        await tx.put({ activeSession: incoming, devices });
+        await tx.delete('active');
+        const human = ((await tx.get<number>('humanUntil')) ?? 0) > now;
+        return { status: 'ok' as const, devices, human };
+      }
       const active = await tx.get<DeviceSession>('activeSession');
       const legacyDevice = await tx.get<string>('active');
       const decision = chooseDeviceSession(active, legacyDevice, incoming, now);
@@ -1050,10 +1068,10 @@ export class Member extends DurableObject {
     });
   }
 
-  async markHuman(incoming: DeviceSession, until: number) {
+  async markHuman(incoming: DeviceSession, until: number, multi = false) {
     return this.ctx.storage.transaction(async tx => {
       const active = await tx.get<DeviceSession>('activeSession');
-      if (active?.deviceId !== incoming.deviceId || active.sessionId !== incoming.sessionId) return false;
+      if (!multi && (active?.deviceId !== incoming.deviceId || active.sessionId !== incoming.sessionId)) return false;
       await tx.put('humanUntil', until);
       return true;
     });
@@ -1326,12 +1344,44 @@ export class Marks extends DurableObject {
   async flags() {
     return [...(await this.ctx.storage.list<Flag>({ prefix: 'f:' })).values()].sort((a, b) => b.at - a.at);
   }
+  // Admin → Online now: who did a full check-in recently (apps do one every ~15 minutes while open). Kept in memory
+  // only, so it costs no storage writes or extra requests. It starts empty when this object restarts (a deploy, or a
+  // quiet spell with no check-ins); `since` tells the admin page how long it has been counting.
+  private live = new Map<string, Online>();
+  private liveSince = Date.now();
+  private peak = { day: '', count: 0, at: 0 };
+
+  private noteOnline(student: Omit<Student, 'joined' | 'lastSeen' | 'days' | 'nudge'>, old: Student | undefined, now: number) {
+    const prev = this.live.get(student.user);
+    this.live.set(student.user, {
+      user: student.user,
+      email: student.email,
+      platform: student.platform,
+      version: student.version,
+      profile: student.profile ?? prev?.profile ?? old?.profile,
+      at: now,
+      // Start of this stretch of use: carried over while check-ins keep coming, reset after a gap.
+      start: prev && now - prev.at < ONLINE_FOR ? prev.start : now,
+    });
+    for (const [user, o] of this.live) if (now - o.at >= ONLINE_FOR) this.live.delete(user);
+    const day = today();
+    if (this.peak.day !== day || this.live.size > this.peak.count) this.peak = { day, count: this.live.size, at: now };
+  }
+
+  /** Students seen in the last ONLINE_FOR, most recent first. */
+  async online() {
+    const now = Date.now();
+    const students = [...this.live.values()].filter(o => now - o.at < ONLINE_FOR).sort((a, b) => b.at - a.at);
+    return { students, since: this.liveSince, window: ONLINE_FOR, peak: this.peak.day === today() ? this.peak : null };
+  }
+
   /** The admin's student directory: one record per account, refreshed at most hourly from check-ins. */
   /** Returns when the admin last nudged this student to update (0 for never). */
   async seen(student: Omit<Student, 'joined' | 'lastSeen' | 'days' | 'nudge'>) {
     const key = `s:${student.user}`;
     const old = await this.ctx.storage.get<Student>(key);
     const now = Date.now();
+    this.noteOnline(student, old, now);
     const day = today();
     const firstToday = old?.days?.at(-1) !== day;
     if (
@@ -1386,6 +1436,9 @@ export type Student = {
   nudge?: number; // when the admin last asked this student to update
 };
 type DayCounts = { active: number; joined: number };
+/** A full check-in comes every 15 minutes while the app is open, plus a little jitter and retry time. */
+const ONLINE_FOR = 20 * 60_000;
+type Online = Pick<Student, 'user' | 'email' | 'platform' | 'version' | 'profile'> & { at: number; start: number };
 const today = () => new Date().toISOString().slice(0, 10);
 const dayAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
 

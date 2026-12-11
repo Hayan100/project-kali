@@ -21,8 +21,7 @@ cp "$(pick '*-setup.exe.sig')" "$out/$name-Setup.exe.sig"
 cp "$(pick '*.dmg')" "$out/$name.dmg"
 cp "$(pick '*.app.tar.gz')" "$out/$name.app.tar.gz"
 cp "$(pick '*.app.tar.gz.sig')" "$out/$name.app.tar.gz.sig"
-cp "$(pick '*.deb')" "$out/$name.deb"
-cp "$(pick '*.rpm')" "$out/$name.rpm"
+# No Linux build any more (dropped 2026-12-11): the .deb and .rpm are no longer published.
 
 # The Android APK from the latest Android build: the app checks android-release.json for updates.
 arun=${ARUN:-$(gh run list -w android.yml -s success -L 1 --json databaseId -q '.[0].databaseId')}

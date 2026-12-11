@@ -13,6 +13,7 @@ import {
   Library,
   MessageSquare,
   Plus,
+  Radio,
   Search,
   ShieldAlert,
   Smartphone,
@@ -40,6 +41,7 @@ const GROUPS = [
     'Insights',
     [
       ['/admin', 'Overview', LayoutDashboard],
+      ['/admin/online', 'Online now', Radio],
       ['/admin/activity', 'Activity', Activity],
       ['/admin/students', 'Students', Users],
       ['/admin/usage', 'Usage & storage', Gauge],

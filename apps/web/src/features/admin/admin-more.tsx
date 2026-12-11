@@ -1,5 +1,17 @@
 import type { LibraryBook } from '@app/core';
-import { AlertTriangle, BookOpen, Bug, Copy, Download, Images, Megaphone, MessageSquare, Search, Users } from 'lucide-react';
+import {
+  AlertTriangle,
+  BookOpen,
+  Bug,
+  Copy,
+  Download,
+  Images,
+  Megaphone,
+  MessageSquare,
+  RefreshCw,
+  Search,
+  Users,
+} from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/button';
@@ -370,6 +382,179 @@ export function StudentsPage() {
           Show more
         </Button>
       )}
+      {open && <UserDialog user={open.user} email={open.email} student={open} onClose={() => setOpen(undefined)} />}
+    </div>
+  );
+}
+
+type Online = Pick<Student, 'user' | 'email' | 'platform' | 'version' | 'profile'> & { at: number; start: number };
+type OnlineNow = { students: Online[]; since: number; window: number; peak: { count: number; at: number } | null };
+
+const minutes = (ms: number) => {
+  const m = Math.floor(ms / 60_000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min`;
+  return `${Math.floor(m / 60)} h ${m % 60} min`;
+};
+const deviceOf = (platform: string) => platform.split(' ').at(-1) || 'Unknown';
+
+/** Admin → Online now: students whose app checked in during the last ~20 minutes, refreshed every 30 seconds. */
+export function OnlinePage() {
+  const { data, error, reload } = useAdmin<OnlineNow>('/admin/online');
+  const directory = useAdmin<Student[]>('/admin/students');
+  const [q, setQ] = useState('');
+  const [exam, setExam] = useState('');
+  const [open, setOpen] = useState<Student>();
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') reload();
+      setNow(Date.now());
+    }, 30_000);
+    return () => clearInterval(timer);
+  }, [reload]);
+  const all = data?.students ?? [];
+  const rows = useMemo(() => {
+    const text = q.trim().toLowerCase();
+    return all.filter(
+      s =>
+        (!exam || s.profile?.exam === exam) &&
+        (!text ||
+          [s.email, s.profile?.display_name, s.profile?.college, s.profile?.country, s.platform]
+            .join(' ')
+            .toLowerCase()
+            .includes(text)),
+    );
+  }, [all, q, exam]);
+  // The server keeps this list in memory; right after it restarts the list is still filling up.
+  const filling = data && now - data.since < data.window;
+  const show = (o: Online) => {
+    const known = directory.data?.find(s => s.user === o.user);
+    setOpen(known ?? { ...o, mark: '', joined: o.start, lastSeen: o.at });
+  };
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="flex items-center gap-3 text-[28px] font-light text-[#3c4450]">
+            <span className="relative flex size-3">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#1f8a4c] opacity-60" />
+              <span className="relative inline-flex size-3 rounded-full bg-[#1f8a4c]" />
+            </span>
+            Online now
+          </h1>
+          <p className="text-sm text-[#7a8494]">
+            Students with the app open in the last {Math.round((data?.window ?? 1_200_000) / 60_000)} minutes. Updates every 30
+            seconds.
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          onClick={() => {
+            reload();
+            setNow(Date.now());
+          }}
+        >
+          <RefreshCw /> Refresh
+        </Button>
+      </div>
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      {filling && (
+        <p className="rounded-lg border border-[#f3d9a4] bg-[#fff8e8] px-4 py-3 text-sm text-[#7a5a12]">
+          The server started counting at {new Date(data.since).toLocaleTimeString()}, so this list is still filling up. Everyone
+          with the app open will show by {new Date(data.since + data.window).toLocaleTimeString()}.
+        </p>
+      )}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label="Online now" value={data ? all.length : '…'} icon={<Users className="size-4" />} />
+        <Stat
+          label="Most at once today"
+          value={data?.peak?.count ?? '—'}
+          hint={data?.peak ? `at ${new Date(data.peak.at).toLocaleTimeString()} (since the server started counting)` : undefined}
+        />
+        <div className={cn(card, 'lg:col-span-2')}>
+          <div className="mb-2 text-sm font-semibold text-[#596375]">By exam and device</div>
+          <div className="flex flex-wrap gap-2 text-sm">
+            {[
+              ...countBy(all.map(s => EXAM_NAMES[s.profile?.exam ?? ''] ?? 'Exam not set')),
+              ...countBy(all.map(s => deviceOf(s.platform))),
+            ].map(([k, n]) => (
+              <span key={k} className="rounded-full bg-[#f1f2f4] px-3 py-1 text-[#3c4450]">
+                {k} <b className="tabular-nums">{n}</b>
+              </span>
+            ))}
+            {!all.length && <span className="text-muted-foreground">Nobody right now.</span>}
+          </div>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <div className="relative min-w-60 flex-1">
+          <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#8a93a0]" />
+          <input
+            className={cn(field, 'w-full pl-9')}
+            placeholder="Search name, email, college, device"
+            value={q}
+            onChange={e => setQ(e.target.value)}
+          />
+        </div>
+        <select className={field} value={exam} onChange={e => setExam(e.target.value)} aria-label="Exam">
+          <option value="">All exams</option>
+          {Object.entries(EXAM_NAMES).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="overflow-x-auto rounded-[10px] border border-[#e7eaec] bg-white">
+        <table className="w-full min-w-[820px] text-sm">
+          <thead className="bg-[#f8f9fb] text-left text-xs tracking-wide text-[#7a8494] uppercase">
+            <tr>
+              {['Student', 'College', 'Exam', 'Device', 'Using for', 'Last check-in'].map(h => (
+                <th key={h} className="px-4 py-3 font-semibold">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#eef0f2]">
+            {rows.map(s => (
+              <tr key={s.user} className="cursor-pointer hover:bg-[#fafbfc]" onClick={() => show(s)}>
+                <td className="px-4 py-3">
+                  <div className="font-semibold text-[#1f2530]">{s.profile?.display_name || '—'}</div>
+                  <div className="text-xs text-[#7a8494]">{s.email}</div>
+                </td>
+                <td className="max-w-64 px-4 py-3">
+                  <div className="truncate">{s.profile?.college || '—'}</div>
+                  <div className="text-xs text-[#7a8494]">
+                    {[s.profile?.country, s.profile?.class_year].filter(Boolean).join(' · ')}
+                  </div>
+                </td>
+                <td className="px-4 py-3">{EXAM_NAMES[s.profile?.exam ?? ''] ?? '—'}</td>
+                <td className="px-4 py-3 text-xs text-[#7a8494]">
+                  {s.version && `v${s.version} · `}
+                  {s.platform}
+                </td>
+                <td className="px-4 py-3 whitespace-nowrap tabular-nums">{minutes(now - s.start)}</td>
+                <td className="px-4 py-3 whitespace-nowrap tabular-nums">
+                  {now - s.at < 60_000 ? 'just now' : `${minutes(now - s.at)} ago`}
+                </td>
+              </tr>
+            ))}
+            {data && !rows.length && (
+              <tr>
+                <td colSpan={6} className="p-8 text-center text-muted-foreground">
+                  {all.length ? 'No one online matches.' : 'No students online right now.'}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-[#8a93a0]">
+        Apps check in every 15 minutes while open, so someone who just closed the app stays listed for up to 20 minutes. Click a
+        student for their devices, today’s questions and account actions.
+      </p>
       {open && <UserDialog user={open.user} email={open.email} student={open} onClose={() => setOpen(undefined)} />}
     </div>
   );

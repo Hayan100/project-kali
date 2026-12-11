@@ -12,6 +12,7 @@ export const adminRoutes: RouteObject | null = {
     { index: true, lazy: async () => ({ Component: (await adminMore()).OverviewPage }) },
     { path: 'banks', lazy: async () => ({ Component: (await admin()).BanksPage }) },
     { path: 'students', lazy: async () => ({ Component: (await adminMore()).StudentsPage }) },
+    { path: 'online', lazy: async () => ({ Component: (await adminMore()).OnlinePage }) },
     { path: 'activity', lazy: async () => ({ Component: (await insights()).ActivityPage }) },
     { path: 'usage', lazy: async () => ({ Component: (await insights()).UsagePage }) },
     { path: 'versions', lazy: async () => ({ Component: (await insights()).VersionsPage }) },

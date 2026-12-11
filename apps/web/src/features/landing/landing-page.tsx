@@ -4,7 +4,6 @@ import {
   ClipboardList,
   Download,
   Highlighter,
-  Laptop,
   LibraryBig,
   Monitor,
   RefreshCw,
@@ -17,7 +16,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import './landing-page.css';
 import { APP_NAME, DOWNLOAD_PREFIX } from '@/lib/brand';
 
-type PlatformId = 'windows' | 'macos' | 'linux' | 'android';
+type PlatformId = 'windows' | 'macos' | 'android';
 
 const downloadUrl = (file: string) => `/downloads/${file}?version=${import.meta.env.VITE_APP_VERSION}`;
 
@@ -75,24 +74,6 @@ const platforms: {
         </>
       ),
     },
-  },
-  {
-    id: 'linux',
-    name: 'Linux',
-    icon: Laptop,
-    note: 'Ubuntu, Debian, Mint and Fedora',
-    files: [
-      { label: 'Download .deb', file: `${DOWNLOAD_PREFIX}.deb` },
-      { label: 'Download .rpm', file: `${DOWNLOAD_PREFIX}.rpm` },
-    ],
-    steps: [
-      'Ubuntu, Debian or Mint: download the .deb. Fedora: download the .rpm.',
-      'Double-click the file to open it in your Software app, then click Install.',
-      <>
-        Or install from a terminal in your Downloads folder: {code(`sudo apt install ./${DOWNLOAD_PREFIX}.deb`)} or{' '}
-        {code(`sudo dnf install ./${DOWNLOAD_PREFIX}.rpm`)}
-      </>,
-    ],
   },
   {
     id: 'android',
@@ -187,7 +168,6 @@ function detectPlatform(): PlatformId {
   const ua = navigator.userAgent;
   if (/Android/i.test(ua)) return 'android';
   if (/Mac/i.test(ua)) return 'macos';
-  if (/Linux/i.test(ua)) return 'linux';
   return 'windows';
 }
 
@@ -297,7 +277,7 @@ export function LandingPage() {
                 </a>
               </div>
               <ul className="am-trust">
-                <li>Windows, Mac, Linux, Android</li>
+                <li>Windows, Mac, Android</li>
                 <li>No card, no ads</li>
               </ul>
             </div>
